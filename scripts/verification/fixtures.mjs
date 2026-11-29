@@ -7,6 +7,9 @@ export const games = [
 ].map(([id, name, minPlayers, maxPlayers, playTime, rating], index) => ({
   pageId: id, bggId: index + 1, name, image: "", minPlayers, maxPlayers,
   playTime, rating, complexity: 2, bestPlayers: "4", playCount: 0,
+  mechanics: id === "harbor" ? ["路線建設"] : id === "meadow" ? [] : ["擲骰"],
+  description: id === "meadow" ? "共築一片牧場" : "",
+  playFeel: id === "harbor" ? ["緊湊"] : [],
   type: "Base", ownership: "Owned", bggLink: "",
 }));
 

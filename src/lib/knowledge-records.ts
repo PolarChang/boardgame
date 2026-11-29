@@ -7,6 +7,7 @@ export const answerSchema = z.object({
   answer: z.string(), citations: z.array(z.string()), kind: z.string(),
   visual_citations: z.array(visualSchema).optional(), missing_context: z.array(z.string()).optional(),
   candidates: z.array(z.string()).optional(), resolution_status: z.string().optional(), cache_status: z.string().optional(),
+  stop_reason: z.string().optional(),
 });
 export type KnowledgeAnswer = z.infer<typeof answerSchema>;
 export const contextSchema = z.object({ role: z.string(), players: z.string(), expansion: z.string(), stage: z.string() });

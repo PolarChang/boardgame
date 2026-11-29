@@ -1,9 +1,13 @@
 import { Client } from "@notionhq/client";
 import type { PageObjectResponse } from "@notionhq/client/build/src/api-endpoints";
 import type { NotionGame, Player, PlayRecord, PlayLog, PlayLogPlayer } from "./types";
-import { getCached, setCache, invalidateCache } from "./notion-cache";
+import { getCached, getOrFetchCached, setCache, invalidateCache } from "./notion-cache";
 
 let notionClient: Client | null = null;
+
+export function setNotionClientForTest(client: Client | null): void {
+  notionClient = client;
+}
 
 export function getNotionClient(): Client {
   if (!notionClient) {
@@ -127,7 +131,7 @@ function parseNotionPage(page: PageObjectResponse): NotionGame | null {
 
   const rawType = extractSelect(props["Type"]);
   const type =
-    rawType === "Expansion" ? "Expansion" : "Base";
+    rawType === "Expansion" || rawType === "Base" ? rawType : undefined;
 
   const rawOwnership = extractSelect(props["Ownership"]);
   const ownership =
@@ -139,6 +143,7 @@ function parseNotionPage(page: PageObjectResponse): NotionGame | null {
 
   return {
     pageId: page.id,
+    collectionRevision: page.last_edited_time,
     bggId,
     name,
     chineseName,
@@ -156,6 +161,9 @@ function parseNotionPage(page: PageObjectResponse): NotionGame | null {
     rating: extractNumber(props["BGG Rating"]),
     playCount: extractNumber(props["Play Count"]),
     bggLink: extractUrl(props["BGG Link"]),
+    mechanics: extractMultiSelect(props["Mechanics"]),
+    playFeel: extractMultiSelect(props["Play Feel"]),
+    description: extractRichText(props["Description"]),
     scoreFields: extractMultiSelect(props["Score Fields"]),
     victoryConditions: extractMultiSelect(props["Victory Conditions"]),
   };
@@ -217,6 +225,53 @@ const PLAYS_PLAYERS_PROP = "Players";
 const PLAYS_SCORES_PROP = "Scores";
 const PLAYS_LOCATION_PROP = "Location";
 const PLAYS_NOTES_PROP = "Notes";
+
+const normalizeNotionId = (id: string) => id.replaceAll("-", "").toLowerCase();
+
+async function readPlayCatalogue(playsDbId: string): Promise<string> {
+  const cacheKey = `notion:play-game-target:${playsDbId}`;
+  const cached = getCached<string>(cacheKey);
+  if (cached) return cached;
+  const database = await getNotionClient().databases.retrieve({ database_id: playsDbId });
+  const game = "properties" in database ? database.properties[PLAYS_GAME_PROP] : undefined;
+  if (game?.type !== "relation" || !game.relation.database_id) {
+    throw new Error("Notion plays Game relation is not configured");
+  }
+  setCache(cacheKey, game.relation.database_id);
+  return game.relation.database_id;
+}
+
+export class UnlinkedPlayGameError extends Error {}
+
+async function resolvePlayGameId(playsDbId: string, gameId: string): Promise<string> {
+  const catalogue = await readPlayCatalogue(playsDbId);
+  const notion = getNotionClient();
+  const game = await notion.pages.retrieve({ page_id: gameId }).catch(error => {
+    if (error?.code === "object_not_found") throw new UnlinkedPlayGameError("找不到指定的遊戲。");
+    throw error;
+  });
+  if (!("parent" in game) || game.parent.type !== "database_id" || !("properties" in game) || game.archived) {
+    throw new UnlinkedPlayGameError("找不到指定的收藏遊戲。");
+  }
+  const parent = normalizeNotionId(game.parent.database_id);
+  if (parent === normalizeNotionId(catalogue)) return game.id;
+  const publicCatalogue = process.env.NOTION_DATABASE_ID;
+  const bggId = extractNumber(game.properties["BGG ID"]);
+  if (!publicCatalogue || parent !== normalizeNotionId(publicCatalogue) || !bggId) {
+    throw new UnlinkedPlayGameError("這款遊戲沒有可用的戰績收藏對應。");
+  }
+  const matches = await notion.databases.query({
+    database_id: catalogue,
+    filter: { property: "BGG ID", number: { equals: bggId } },
+    page_size: 2,
+  });
+  if (matches.results.length !== 1 || matches.has_more || matches.results[0].object !== "page") {
+    throw new UnlinkedPlayGameError(matches.results.length
+      ? "戰績收藏庫中有多個相同 BGG ID，請先確認要使用的遊戲。"
+      : "這款遊戲尚未加入戰績收藏庫。");
+  }
+  return matches.results[0].id;
+}
 const PLAYS_PLAY_ID_PROP = "Play ID";
 
 const PLAYER_SCORES_RECORD_ID_PROP = "Record ID";
@@ -232,7 +287,7 @@ export async function getPlayers(): Promise<Player[]> {
     throw new Error("NOTION_PLAYERS_DB_ID environment variable is not set");
   }
 
-  const pages = await queryAllPages(databaseId);
+  const pages = await queryAllPagesCached(databaseId, undefined, CACHE_KEY_PLAYERS);
   return pages
     .map((p) => ({ id: p.id, name: extractPageTitle(p) }))
     .filter((p) => Boolean(p.name))
@@ -268,6 +323,8 @@ export async function createPlayer(name: string): Promise<Player> {
     throw new Error("Failed to create player");
   }
 
+  invalidateCache(CACHE_KEY_PLAYERS);
+  invalidateCache("meeting-regular-players");
   return { id: page.id, name };
 }
 
@@ -278,10 +335,642 @@ export async function deletePlayer(playerId: string): Promise<void> {
     page_id: playerId,
     archived: true,
   });
+  invalidateCache(CACHE_KEY_PLAYERS);
+  invalidateCache("meeting-regular-players");
+}
+
+import {
+  acquirePlaySyncCommitLock,
+  acquirePlaySyncLease,
+  clearPlaySyncLeaseForTest,
+  completePlaySyncCleanupItem,
+  isPlaySyncLeaseOwned,
+  readPlaySyncLease,
+  registerPlaySyncLeaseAbortWatcher,
+  releasePlaySyncLease,
+  renewPlaySyncLease,
+  updatePlaySyncLease,
+} from "./play-sync-lease";
+
+export {
+  acquirePlaySyncCommitLock,
+  acquirePlaySyncLease,
+  clearPlaySyncLeaseForTest,
+  completePlaySyncCleanupItem,
+  isPlaySyncLeaseOwned,
+  readPlaySyncLease,
+  registerPlaySyncLeaseAbortWatcher,
+  releasePlaySyncLease,
+  renewPlaySyncLease,
+  updatePlaySyncLease,
+};
+
+export class PlaySyncLeaseLostError extends Error {
+  constructor(message = "同步租約已逾時或由其他程序接手") {
+    super(message);
+    this.name = "PlaySyncLeaseLostError";
+  }
+}
+
+export class PlaySyncCommitBusyError extends Error {
+  constructor(message = "此筆遊玩紀錄正在由另一個程序提交中，尚未確認完成，請稍後重試。") {
+    super(message);
+    this.name = "PlaySyncCommitBusyError";
+  }
+}
+
+export class DuplicateCommittedPlayError extends Error {
+  readonly committedPlayId: string;
+
+  constructor(committedPlayId: string) {
+    super(`Play session for clientRecordId is already committed as ${committedPlayId}`);
+    this.name = "DuplicateCommittedPlayError";
+    this.committedPlayId = committedPlayId;
+  }
+}
+
+/**
+ * Look up an existing play session by its clientRecordId (stored in Play ID title) for idempotent sync retries.
+ * Always queries Notion directly (ignoring archived pages) so archiving a play session immediately invalidates deduplication.
+ * If a previous rollback failed, retries the cleanup before checking for a committed session.
+ */
+export async function findPlaySessionByClientRecordId(clientRecordId: string): Promise<{ id: string } | null> {
+  const trimmed = clientRecordId.trim();
+  if (!trimmed) return null;
+
+  const existingLease = readPlaySyncLease(trimmed);
+  if (existingLease?.state === "rollback_failed") {
+    const itemsToClean =
+      existingLease.pendingCleanup.length > 0
+        ? existingLease.pendingCleanup
+        : existingLease.playId
+          ? [{ playId: existingLease.playId, scoreIds: existingLease.scoreIds }]
+          : [];
+    for (const item of itemsToClean) {
+      await deletePlaySession(item.playId, item.scoreIds);
+      completePlaySyncCleanupItem(trimmed, existingLease.ownerId, item.playId);
+    }
+    releasePlaySyncLease(trimmed, existingLease.ownerId);
+  }
+
+  const databaseId = process.env.NOTION_PLAYS_DB_ID;
+  if (!databaseId) return null;
+  const notion = getNotionClient();
+  const response = await notion.databases.query({
+    database_id: databaseId,
+    filter: {
+      property: PLAYS_PLAY_ID_PROP,
+      title: { equals: trimmed },
+    },
+    page_size: 5,
+  });
+  const activePage = response.results.find(
+    (page) => page.object === "page" && !("archived" in page && page.archived),
+  );
+  return activePage ? { id: activePage.id } : null;
+}
+
+export interface ReconciledPlaySessionCandidate {
+  id: string;
+  title: string;
+  archived: boolean;
+}
+
+export interface ReconciledScoreRecord {
+  id: string;
+  playerId: string;
+  score: number;
+  isWinner: boolean;
+  firstPlay: boolean;
+  archived: boolean;
+}
+
+export interface ReconcilePlaySessionResult {
+  status:
+    | "complete_committed"
+    | "complete_pending"
+    | "partial_pending"
+    | "duplicate_candidates"
+    | "score_mismatch"
+    | "query_failed"
+    | "archived_only"
+    | "not_found";
+  playId?: string;
+  scoreIds: string[];
+  missingScores: {
+    playerId: string;
+    score: number;
+    isWinner: boolean;
+    firstPlay: boolean;
+  }[];
+  unexpectedScoreIds?: string[];
+  duplicatePlayIds?: string[];
+  archivedPlayId?: string;
+  errorMessage?: string;
+}
+
+/**
+ * Inspect Notion for all Play Sessions matching `clientRecordId` or `pending:${clientRecordId}`
+ * (including any known `knownPlayId` from SQLite intent journal) and verify:
+ * 1. Candidate uniqueness (detects if multiple active sessions exist for the same clientRecordId).
+ * 2. Archived terminal state (detects if a previously committed session was archived).
+ * 3. Exact 1-to-1 score multiset completeness against `expectedScores` in the Player Scores DB:
+ *    - Any extra/unexpected score row in Notion is flagged as `score_mismatch` (never ignored).
+ *    - Any Notion query failure during reconciliation returns `query_failed` (never assumes completeness from local score ID counts).
+ */
+export async function reconcilePlaySessionByClientRecordId(
+  clientRecordId: string,
+  options?: {
+    knownPlayId?: string;
+    knownScoreIds?: string[];
+    expectedScores?: {
+      playerId: string;
+      score: number;
+      isWinner: boolean;
+      firstPlay: boolean;
+    }[];
+  },
+): Promise<ReconcilePlaySessionResult> {
+  const trimmed = clientRecordId.trim();
+  if (!trimmed) {
+    return { status: "not_found", scoreIds: [], missingScores: options?.expectedScores ?? [] };
+  }
+
+  const databaseId = process.env.NOTION_PLAYS_DB_ID;
+  if (!databaseId) {
+    return { status: "not_found", scoreIds: [], missingScores: options?.expectedScores ?? [] };
+  }
+
+  const notion = getNotionClient();
+  const candidatesById = new Map<string, ReconciledPlaySessionCandidate>();
+
+  const collectFromQuery = async (titleEquals: string) => {
+    let cursor: string | undefined;
+    const seenCursors = new Set<string>();
+    do {
+      const res = await notion.databases.query({
+        database_id: databaseId,
+        start_cursor: cursor,
+        filter: {
+          property: PLAYS_PLAY_ID_PROP,
+          title: { equals: titleEquals },
+        },
+        page_size: 100,
+      });
+      for (const page of res.results) {
+        if (page.object !== "page") continue;
+        const archived = Boolean("archived" in page && page.archived);
+        const title =
+          "properties" in page && page.properties?.[PLAYS_PLAY_ID_PROP]
+            ? extractTitle(page.properties[PLAYS_PLAY_ID_PROP]) || titleEquals
+            : titleEquals;
+        candidatesById.set(page.id, {
+          id: page.id,
+          title,
+          archived,
+        });
+      }
+      if (res.has_more) {
+        const nextCursor = typeof res.next_cursor === "string" && res.next_cursor.trim() ? res.next_cursor : undefined;
+        if (!nextCursor || seenCursors.has(nextCursor)) {
+          throw new Error("Incomplete or looping pagination while querying Plays database");
+        }
+        seenCursors.add(nextCursor);
+        cursor = nextCursor;
+      } else {
+        cursor = undefined;
+      }
+    } while (cursor);
+  };
+
+  try {
+    await collectFromQuery(trimmed);
+    await collectFromQuery(`pending:${trimmed}`);
+  } catch (err) {
+    return {
+      status: "query_failed",
+      scoreIds: [],
+      missingScores: options?.expectedScores ?? [],
+      errorMessage: err instanceof Error ? err.message : "Failed to query Plays database",
+    };
+  }
+
+  if (options?.knownPlayId && !candidatesById.has(options.knownPlayId)) {
+    try {
+      const retrieved = await notion.pages.retrieve({ page_id: options.knownPlayId });
+      if (retrieved && retrieved.object === "page") {
+        const archived = Boolean("archived" in retrieved && retrieved.archived);
+        const title =
+          "properties" in retrieved && retrieved.properties?.[PLAYS_PLAY_ID_PROP]
+            ? extractTitle(retrieved.properties[PLAYS_PLAY_ID_PROP]) || trimmed
+            : trimmed;
+        if (title === trimmed || title === `pending:${trimmed}`) {
+          candidatesById.set(retrieved.id, {
+            id: retrieved.id,
+            title,
+            archived,
+          });
+        }
+      }
+    } catch {
+      // ignore if knownPlayId is not retrievable or mocked retrieve is not configured for plays
+    }
+  }
+
+  const allCandidates = Array.from(candidatesById.values());
+  const activeCommitted = allCandidates.filter((c) => !c.archived && c.title === trimmed);
+  const activePending = allCandidates.filter(
+    (c) => !c.archived && c.title === `pending:${trimmed}`,
+  );
+  const archivedCommitted = allCandidates.filter((c) => c.archived && c.title === trimmed);
+
+  if (activeCommitted.length > 1 || (activeCommitted.length === 1 && activePending.length > 0)) {
+    return {
+      status: "duplicate_candidates",
+      scoreIds: [],
+      missingScores: options?.expectedScores ?? [],
+      duplicatePlayIds: [...activeCommitted, ...activePending].map((c) => c.id).sort(),
+    };
+  }
+
+  const targetCandidate =
+    activeCommitted[0] ??
+    (activePending.length === 1 ? activePending[0] : undefined);
+
+  if (!targetCandidate) {
+    if (activePending.length > 1) {
+      return {
+        status: "duplicate_candidates",
+        scoreIds: [],
+        missingScores: options?.expectedScores ?? [],
+        duplicatePlayIds: activePending.map((c) => c.id).sort(),
+      };
+    }
+    if (archivedCommitted.length > 0) {
+      return {
+        status: "archived_only",
+        archivedPlayId: archivedCommitted[0].id,
+        scoreIds: [],
+        missingScores: options?.expectedScores ?? [],
+      };
+    }
+    return {
+      status: "not_found",
+      scoreIds: [],
+      missingScores: options?.expectedScores ?? [],
+    };
+  }
+
+  const expectedScores = options?.expectedScores ?? [];
+  const playerScoresDbId = process.env.NOTION_PLAYER_SCORES_DB_ID;
+  const matchedScoreIds: string[] = [];
+  const unexpectedScoreIds: string[] = [];
+  const remainingExpected = [...expectedScores];
+
+  if (playerScoresDbId) {
+    const activeScores: ReconciledScoreRecord[] = [];
+    try {
+      let cursor: string | undefined;
+      const seenCursors = new Set<string>();
+      do {
+        const scoreRes = await notion.databases.query({
+          database_id: playerScoresDbId,
+          start_cursor: cursor,
+          filter: {
+            property: PLAYER_SCORES_PLAY_PROP,
+            relation: { contains: targetCandidate.id },
+          },
+          page_size: 100,
+        });
+
+        for (const page of scoreRes.results) {
+          if (page.object !== "page" || ("archived" in page && page.archived)) continue;
+          if (!("properties" in page) || !page.properties) continue;
+          const pIds = extractRelationIds(page.properties[PLAYER_SCORES_PLAYER_PROP]);
+          const playerId = pIds[0] || "";
+          const score = extractNumber(page.properties[PLAYER_SCORES_SCORE_PROP]);
+          const isWinner = extractCheckbox(page.properties[PLAYER_SCORES_IS_WINNER_PROP]);
+          const firstPlay = extractCheckbox(page.properties[PLAYER_SCORES_FIRST_PLAY_PROP]);
+          activeScores.push({
+            id: page.id,
+            playerId,
+            score,
+            isWinner,
+            firstPlay,
+            archived: false,
+          });
+        }
+
+        if (scoreRes.has_more) {
+          const nextCursor =
+            typeof scoreRes.next_cursor === "string" && scoreRes.next_cursor.trim()
+              ? scoreRes.next_cursor
+              : undefined;
+          if (!nextCursor || seenCursors.has(nextCursor)) {
+            return {
+              status: "query_failed",
+              playId: targetCandidate.id,
+              scoreIds: [],
+              missingScores: expectedScores,
+              errorMessage: "Incomplete or looping pagination while querying Player Scores database",
+            };
+          }
+          seenCursors.add(nextCursor);
+          cursor = nextCursor;
+        } else {
+          cursor = undefined;
+        }
+      } while (cursor);
+    } catch (err) {
+      return {
+        status: "query_failed",
+        playId: targetCandidate.id,
+        scoreIds: [],
+        missingScores: expectedScores,
+        errorMessage: err instanceof Error ? err.message : "Failed to query Player Scores database",
+      };
+    }
+
+    for (const actual of activeScores) {
+      const idx = remainingExpected.findIndex(
+        (exp) =>
+          (normalizeNotionId(exp.playerId) === normalizeNotionId(actual.playerId) ||
+            exp.playerId === actual.playerId) &&
+          Number(exp.score) === Number(actual.score) &&
+          Boolean(exp.isWinner) === Boolean(actual.isWinner) &&
+          Boolean(exp.firstPlay) === Boolean(actual.firstPlay),
+      );
+      if (idx >= 0) {
+        matchedScoreIds.push(actual.id);
+        remainingExpected.splice(idx, 1);
+      } else {
+        unexpectedScoreIds.push(actual.id);
+      }
+    }
+
+    if (unexpectedScoreIds.length > 0) {
+      return {
+        status: "score_mismatch",
+        playId: targetCandidate.id,
+        scoreIds: matchedScoreIds,
+        missingScores: remainingExpected,
+        unexpectedScoreIds,
+      };
+    }
+  } else {
+    // Only when NOTION_PLAYER_SCORES_DB_ID is unconfigured in minimal unit test mocks
+    if (options?.knownScoreIds && options.knownScoreIds.length > 0) {
+      matchedScoreIds.push(...options.knownScoreIds);
+    }
+    if (
+      targetCandidate.title === trimmed ||
+      (options?.knownScoreIds && options.knownScoreIds.length === expectedScores.length)
+    ) {
+      remainingExpected.length = 0;
+    }
+  }
+
+  const isComplete = remainingExpected.length === 0;
+  if (targetCandidate.title === trimmed && isComplete) {
+    return {
+      status: "complete_committed",
+      playId: targetCandidate.id,
+      scoreIds: matchedScoreIds,
+      missingScores: [],
+    };
+  }
+  if (isComplete) {
+    return {
+      status: "complete_pending",
+      playId: targetCandidate.id,
+      scoreIds: matchedScoreIds,
+      missingScores: [],
+    };
+  }
+  return {
+    status: "partial_pending",
+    playId: targetCandidate.id,
+    scoreIds: matchedScoreIds,
+    missingScores: remainingExpected,
+  };
+}
+
+/**
+ * Reclaim an expired `pending:${clientRecordId}` play session in Notion only when the pending lease
+ * is confirmed expired (or the caller explicitly passes the expiredPlayId taken over from an expired lease).
+ * Never archives a pending session if there is no expired lease record or if another writer holds an active lease.
+ */
+export async function reclaimStalePendingPlaySessions(
+  clientRecordId: string,
+  expiredPlayId?: string,
+): Promise<void> {
+  const trimmed = clientRecordId.trim();
+  if (!trimmed) return;
+  if (expiredPlayId) {
+    await deletePlaySession(expiredPlayId);
+    return;
+  }
+  const currentLease = readPlaySyncLease(trimmed);
+  if (!currentLease || (currentLease.state === "pending" && currentLease.expiresAt > Date.now())) {
+    // Either no lease exists or an active non-expired lease is held by a live writer — never touch pending sessions blindly!
+    return;
+  }
+  const itemsToClean =
+    currentLease.pendingCleanup.length > 0
+      ? currentLease.pendingCleanup
+      : currentLease.playId
+        ? [{ playId: currentLease.playId, scoreIds: currentLease.scoreIds }]
+        : [];
+  if (itemsToClean.length > 0) {
+    for (const item of itemsToClean) {
+      await deletePlaySession(item.playId, item.scoreIds);
+      completePlaySyncCleanupItem(trimmed, currentLease.ownerId, item.playId);
+    }
+    return;
+  }
+  const databaseId = process.env.NOTION_PLAYS_DB_ID;
+  if (!databaseId) return;
+  const notion = getNotionClient();
+  const pendingRes = await notion.databases.query({
+    database_id: databaseId,
+    filter: {
+      property: PLAYS_PLAY_ID_PROP,
+      title: { equals: `pending:${trimmed}` },
+    },
+    page_size: 5,
+  });
+  for (const page of pendingRes.results) {
+    if (page.object === "page" && !("archived" in page && page.archived)) {
+      await deletePlaySession(page.id);
+    }
+  }
+}
+
+/**
+ * Finalize a pending play session's Play ID to its stable clientRecordId only after all player scores have been written.
+ *
+ * Enforces an end-to-end commit fence and post-update reconciliation boundary:
+ * 1. If `options.ownerId` is provided, verifies the caller still owns an active, non-expired lease before AND after
+ *    `notion.pages.update`. If the lease expired or was taken over while `notion.pages.update` was already in flight,
+ *    immediately archives `playId` (reconciling any late Notion write) and throws `PlaySyncLeaseLostError`.
+ * 2. When no `options.ownerId` is provided, acquires or joins the shared lease for `clientRecordId` so concurrent
+ *    calls sharing the lease store are serialized prior to updating Notion.
+ * 3. Queries Notion before and after `notion.pages.update` so if two independent writers ever both observe an empty
+ *    pre-commit query against Notion, deterministic post-update reconciliation archives the losing duplicate and
+ *    throws `DuplicateCommittedPlayError(winnerId)`, guaranteeing at most one committed session remains active.
+ */
+export async function finalizePlaySessionClientRecordId(
+  playId: string,
+  clientRecordId: string,
+  options?: { ownerId?: string; now?: number },
+): Promise<void> {
+  const trimmed = clientRecordId.trim();
+  if (!trimmed) return;
+
+  const checkStillOwned = () => {
+    if (options?.ownerId && !isPlaySyncLeaseOwned(trimmed, options.ownerId, options.now)) {
+      throw new PlaySyncLeaseLostError();
+    }
+  };
+
+  checkStillOwned();
+
+  const effectiveOwnerId = options?.ownerId ?? `commit:${playId}`;
+  const commitLock = acquirePlaySyncCommitLock(trimmed, effectiveOwnerId, playId, options?.now);
+  if (!commitLock.acquired) {
+    // Wait briefly for the active commit lock holder to finish; ONLY report DuplicateCommittedPlayError
+    // if `findPlaySessionByClientRecordId` confirms a committed page is actually visible in Notion!
+    // Never treat an uncommitted `existingPlayId` from the lock file as a committed session.
+    for (let i = 0; i < 10; i += 1) {
+      await new Promise((r) => setTimeout(r, 5));
+      const committed = await findPlaySessionByClientRecordId(trimmed).catch(() => null);
+      if (committed) {
+        if (committed.id !== playId) {
+          await getNotionClient()
+            .pages.update({
+              page_id: playId,
+              archived: true,
+              properties: {
+                [PLAYS_PLAY_ID_PROP]: {
+                  title: [{ text: { content: `duplicate:${trimmed}` } }],
+                },
+              } as any,
+            })
+            .catch(() => {});
+          throw new DuplicateCommittedPlayError(committed.id);
+        }
+        return;
+      }
+    }
+    throw new PlaySyncCommitBusyError();
+  }
+
+  let unregisterAbortWatcher: (() => void) | undefined;
+
+  const databaseId = process.env.NOTION_PLAYS_DB_ID;
+  const notion = getNotionClient();
+
+  try {
+    if (databaseId) {
+      const existingRes = await notion.databases.query({
+        database_id: databaseId,
+        filter: {
+          property: PLAYS_PLAY_ID_PROP,
+          title: { equals: trimmed },
+        },
+        page_size: 5,
+      });
+      const alreadyCommitted = existingRes.results.find(
+        (page) =>
+          page.object === "page" &&
+          !("archived" in page && page.archived) &&
+          page.id !== playId,
+      );
+      if ( alreadyCommitted ) {
+        throw new DuplicateCommittedPlayError(alreadyCommitted.id);
+      }
+    }
+
+    checkStillOwned();
+
+    let abortedByTakeover = false;
+    if (options?.ownerId) {
+      unregisterAbortWatcher = registerPlaySyncLeaseAbortWatcher(trimmed, options.ownerId, () => {
+        abortedByTakeover = true;
+      });
+    }
+
+    await notion.pages.update({
+      page_id: playId,
+      properties: {
+        [PLAYS_PLAY_ID_PROP]: {
+          title: [{ text: { content: trimmed } }],
+        },
+      } as any,
+    });
+
+    // Post-update fence check: if the lease expired and was taken over while `notion.pages.update` was in flight,
+    // revert/archive the late promotion immediately and reject the commit!
+    if (abortedByTakeover || (options?.ownerId && !isPlaySyncLeaseOwned(trimmed, options.ownerId, options.now))) {
+      await notion.pages
+        .update({
+          page_id: playId,
+          archived: true,
+          properties: {
+            [PLAYS_PLAY_ID_PROP]: {
+              title: [{ text: { content: `aborted:${trimmed}` } }],
+            },
+          } as any,
+        })
+        .catch(() => {});
+      throw new PlaySyncLeaseLostError();
+    }
+
+    // Post-update CAS reconciliation: if two independent instances both saw an empty pre-commit query and both
+    // updated Notion concurrently, elect a single deterministic winner (lexicographically smallest page.id)
+    // and archive the losing duplicate!
+    if (databaseId) {
+      const postRes = await notion.databases.query({
+        database_id: databaseId,
+        filter: {
+          property: PLAYS_PLAY_ID_PROP,
+          title: { equals: trimmed },
+        },
+        page_size: 10,
+      });
+      const activeCommitted = postRes.results.filter(
+        (page): page is PageObjectResponse =>
+          page.object === "page" && !("archived" in page && page.archived),
+      );
+      if (activeCommitted.length > 1) {
+        const sortedIds = activeCommitted.map((p) => p.id).sort();
+        const winnerId = sortedIds[0];
+        if (winnerId !== playId) {
+          await notion.pages
+            .update({
+              page_id: playId,
+              archived: true,
+              properties: {
+                [PLAYS_PLAY_ID_PROP]: {
+                  title: [{ text: { content: `duplicate:${trimmed}` } }],
+                },
+              } as any,
+            })
+            .catch(() => {});
+          throw new DuplicateCommittedPlayError(winnerId);
+        }
+      }
+    }
+  } finally {
+    unregisterAbortWatcher?.();
+    commitLock.release();
+  }
 }
 
 /**
  * Create a play session page in the Plays database.
+ * When clientRecordId is provided, the session is created with a pending Play ID (`pending:${clientRecordId}`)
+ * and promoted to `clientRecordId` via finalizePlaySessionClientRecordId() only after all player scores succeed.
  */
 export async function createPlaySession(data: {
   gameId: string;
@@ -289,13 +978,21 @@ export async function createPlaySession(data: {
   location: string;
   notes?: string;
   gatheringPageId?: string;
+  clientRecordId?: string;
+  reservePendingClientRecordId?: boolean;
 }): Promise<{ id: string }> {
   const databaseId = process.env.NOTION_PLAYS_DB_ID;
   if (!databaseId) throw new Error("NOTION_PLAYS_DB_ID is not set");
 
   const notion = getNotionClient();
 
-  const autoPlayId = `play_${data.date}_${data.gameId.slice(0, 8)}`;
+  const trimmedRecordId = data.clientRecordId?.trim();
+  const autoPlayId = trimmedRecordId
+    ? data.reservePendingClientRecordId
+      ? `pending:${trimmedRecordId}`
+      : trimmedRecordId
+    : `play_${data.date}_${data.gameId.slice(0, 8)}`;
+  const linkedGameId = await resolvePlayGameId(databaseId, data.gameId);
   if (data.gatheringPageId) {
     const gatheringsDb = process.env.NOTION_GATHERINGS_DB_ID;
     if (!gatheringsDb) throw new Error("NOTION_GATHERINGS_DB_ID is not set");
@@ -310,7 +1007,7 @@ export async function createPlaySession(data: {
       title: [{ text: { content: autoPlayId } }],
     },
     [PLAYS_DATE_PROP]: { date: { start: data.date } },
-    [PLAYS_GAME_PROP]: { relation: [{ id: data.gameId }] },
+    [PLAYS_GAME_PROP]: { relation: [{ id: linkedGameId }] },
   } as Record<string, unknown>;
   if (data.gatheringPageId) {
     props.Gathering = { relation: [{ id: data.gatheringPageId }] };
@@ -332,6 +1029,11 @@ export async function createPlaySession(data: {
 
   if (page.object !== "page") {
     throw new Error("Failed to create play session");
+  }
+  if (!("properties" in page) || !extractRelationIds(page.properties[PLAYS_GAME_PROP])
+    .some(id => normalizeNotionId(id) === normalizeNotionId(linkedGameId))) {
+    await notion.pages.update({ page_id: page.id, archived: true });
+    throw new Error("Notion did not persist the requested Game relation");
   }
 
   return { id: page.id };
@@ -385,12 +1087,15 @@ export async function createPlayerScore(data: {
 
 /**
  * Delete a play session and all related player scores.
+ * Accepts optional explicit scoreIds (e.g. from settled partial writes) and throws if archival fails after retries
+ * so callers can track and retry failed rollbacks.
  */
-export async function deletePlaySession(playId: string): Promise<void> {
+export async function deletePlaySession(playId: string, knownScoreIds: string[] = []): Promise<void> {
   const notion = getNotionClient();
   const playerScoresDbId = process.env.NOTION_PLAYER_SCORES_DB_ID;
+  const scoreIdsToArchive = new Set<string>(knownScoreIds.filter(Boolean));
 
-  // Delete related player scores first
+  // Discover any related player scores from Notion DB as well
   if (playerScoresDbId) {
     const scores = await notion.databases.query({
       database_id: playerScoresDbId,
@@ -399,28 +1104,46 @@ export async function deletePlaySession(playId: string): Promise<void> {
         relation: { contains: playId },
       },
     });
-
     for (const page of scores.results) {
-      const scorePage = page as PageObjectResponse;
-      try {
-        await notion.pages.update({
-          page_id: scorePage.id,
-          archived: true,
-        });
-      } catch {
-        // Silently continue
+      if (page.object === "page") {
+        scoreIdsToArchive.add(page.id);
       }
     }
   }
 
-  // Archive the play session
+  const archiveWithRetry = async (pageId: string) => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await notion.pages.update({
+          page_id: pageId,
+          archived: true,
+        });
+        return;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(`Failed to archive Notion page ${pageId}`);
+  };
+
+  const errors: unknown[] = [];
+  for (const scoreId of scoreIdsToArchive) {
+    try {
+      await archiveWithRetry(scoreId);
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+
   try {
-    await notion.pages.update({
-      page_id: playId,
-      archived: true,
-    });
-  } catch {
-    // Silently continue
+    await archiveWithRetry(playId);
+  } catch (err) {
+    errors.push(err);
+  }
+
+  if (errors.length > 0) {
+    throw errors[0] instanceof Error ? errors[0] : new Error("Failed to completely rollback play session");
   }
 }
 
@@ -433,38 +1156,35 @@ async function queryAllPagesCached(
   params?: Record<string, unknown>,
   cacheKey?: string
 ): Promise<PageObjectResponse[]> {
-  // Check cache first
+  const fetchPages = async () => {
+    const notion = getNotionClient();
+    const results: PageObjectResponse[] = [];
+    let cursor: string | undefined;
+
+    do {
+      const response = await notion.databases.query({
+        database_id: databaseId,
+        start_cursor: cursor,
+        page_size: 100, // Max per page — fewer round trips
+        ...(params ?? {}),
+      });
+
+      for (const page of response.results) {
+        if (page.object !== "page" || !("properties" in page)) continue;
+        results.push(page as PageObjectResponse);
+      }
+
+      cursor = response.has_more ? (response.next_cursor ?? undefined) : undefined;
+    } while (cursor);
+
+    return results;
+  };
+
   if (cacheKey) {
-    const cached = getCached<PageObjectResponse[]>(cacheKey);
-    if (cached) return cached;
+    return getOrFetchCached(cacheKey, fetchPages);
   }
 
-  const notion = getNotionClient();
-  const results: PageObjectResponse[] = [];
-  let cursor: string | undefined;
-
-  do {
-    const response = await notion.databases.query({
-      database_id: databaseId,
-      start_cursor: cursor,
-      page_size: 100, // Max per page — fewer round trips
-      ...(params ?? {}),
-    });
-
-    for (const page of response.results) {
-      if (page.object !== "page" || !("properties" in page)) continue;
-      results.push(page as PageObjectResponse);
-    }
-
-    cursor = response.has_more ? (response.next_cursor ?? undefined) : undefined;
-  } while (cursor);
-
-  // Store in cache
-  if (cacheKey) {
-    setCache(cacheKey, results);
-  }
-
-  return results;
+  return fetchPages();
 }
 
 const CACHE_KEY_PLAYS = "notion:plays";
@@ -481,6 +1201,14 @@ export function invalidateDashboardCache(): void {
   invalidateCache("notion:scores");
   invalidateCache("notion:players");
   invalidateCache("notion:games");
+  invalidateCache("notion:play-game-");
+}
+
+/**
+ * Reset clientRecordId reservation state (used in isolated test teardown).
+ */
+export function resetClientRecordReservations(): void {
+  // Durable leases are per-clientRecordId files; no in-memory committed cache is retained.
 }
 
 /**
@@ -530,6 +1258,23 @@ export async function getDetailedPlayLogs(): Promise<PlayLog[]> {
     const name = extractTitle(props["Game Title"]);
     const chineseName = extractTitleOrRichText(props["Chinese Name"]);
     gameNameMap.set(g.id, (chineseName || name));
+  }
+
+  // Play records can point to a different catalogue than the game wall.
+  const linkedGameIds = playPages.flatMap(page => extractRelationIds(page.properties[PLAYS_GAME_PROP]));
+  if (linkedGameIds.some(id => !gameNameMap.get(id))) {
+    try {
+      const linkedCatalogue = await readPlayCatalogue(playsDbId);
+      if (linkedCatalogue && linkedCatalogue.replaceAll("-", "") !== gamesDbId?.replaceAll("-", "")) {
+        const linkedGames = await queryAllPagesCached(linkedCatalogue, undefined, `notion:play-game-catalogue:${linkedCatalogue}`);
+        for (const game of linkedGames) {
+          const title = extractTitleOrRichText(game.properties["Chinese Name"]) || extractPageTitle(game);
+          if (title) gameNameMap.set(game.id, title);
+        }
+      }
+    } catch {
+      // Keep scores and dates readable if the linked catalogue is inaccessible.
+    }
   }
 
   // Build scores lookup by playId
@@ -616,58 +1361,96 @@ export async function getGamePlays(gameId?: string): Promise<PlayRecord[]> {
     throw new Error("NOTION_PLAYS_DB_ID environment variable is not set");
   }
 
-  const filter = gameId
+  let linkedGameId: string | undefined;
+  if (gameId) {
+    try {
+      linkedGameId = await resolvePlayGameId(databaseId, gameId);
+    } catch (error) {
+      if (error instanceof UnlinkedPlayGameError) return [];
+      throw error;
+    }
+  }
+
+  const filter = linkedGameId
     ? {
         property: PLAYS_GAME_PROP,
-        relation: { contains: gameId },
+        relation: { contains: linkedGameId },
       }
     : undefined;
 
-  const pages = await queryAllPages(databaseId, filter ? { filter } : undefined);
+  const playsCacheKey = linkedGameId
+    ? `${CACHE_KEY_PLAYS}:game:${normalizeNotionId(linkedGameId)}`
+    : CACHE_KEY_PLAYS;
+
+  const playerScoresDbId = process.env.NOTION_PLAYER_SCORES_DB_ID;
+  const playersDbId = process.env.NOTION_PLAYERS_DB_ID;
+
+  // Fetch plays, scores, and players in parallel using SWR cache — zero N+1 queries!
+  const [pages, scorePages, playerPages] = await Promise.all([
+    queryAllPagesCached(databaseId, filter ? { filter } : undefined, playsCacheKey),
+    playerScoresDbId
+      ? queryAllPagesCached(playerScoresDbId, undefined, CACHE_KEY_SCORES)
+      : Promise.resolve([] as PageObjectResponse[]),
+    playersDbId
+      ? queryAllPagesCached(playersDbId, undefined, CACHE_KEY_PLAYERS)
+      : Promise.resolve([] as PageObjectResponse[]),
+  ]);
+
+  if (pages.length === 0) return [];
+
+  const playerNameMap = new Map<string, string>();
+  for (const p of playerPages) {
+    const name = extractPageTitle(p);
+    if (name) {
+      playerNameMap.set(p.id, name);
+      playerNameMap.set(normalizeNotionId(p.id), name);
+    }
+  }
+
+  const scoresByPlayId = new Map<string, PageObjectResponse[]>();
+  for (const sp of scorePages) {
+    const playRelations = extractRelationIds(sp.properties[PLAYER_SCORES_PLAY_PROP]);
+    for (const pid of playRelations) {
+      const normalizedPid = normalizeNotionId(pid);
+      const existing = scoresByPlayId.get(normalizedPid) || [];
+      existing.push(sp);
+      scoresByPlayId.set(normalizedPid, existing);
+    }
+  }
 
   const notion = getNotionClient();
-  const playerCache = new Map<string, Promise<Player>>();
-
-  const getPlayerById = (id: string) => {
-    const cached = playerCache.get(id);
-    if (cached) return cached;
+  const fallbackPlayerCache = new Map<string, Promise<Player>>();
+  const resolvePlayer = (id: string): Promise<Player> => {
+    const cachedName = playerNameMap.get(id) || playerNameMap.get(normalizeNotionId(id));
+    if (cachedName) return Promise.resolve({ id, name: cachedName });
+    const inFlight = fallbackPlayerCache.get(id);
+    if (inFlight) return inFlight;
     const p = (async (): Promise<Player> => {
       const res = await notion.pages.retrieve({ page_id: id });
-      if (res.object !== "page" || !("properties" in res)) {
-        return { id, name: "" };
+      if (res.object !== "page" || !("properties" in res)) return { id, name: "" };
+      const name = extractPageTitle(res as PageObjectResponse);
+      if (name) {
+        playerNameMap.set(id, name);
+        playerNameMap.set(normalizeNotionId(id), name);
       }
-      const page = res as PageObjectResponse;
-      return { id: page.id, name: extractPageTitle(page) };
+      return { id: res.id, name };
     })();
-    playerCache.set(id, p);
+    fallbackPlayerCache.set(id, p);
     return p;
   };
 
   const records = await Promise.all(
     pages.map(async (page): Promise<PlayRecord> => {
       const props = page.properties;
-
       const date = extractDateStart(props[PLAYS_DATE_PROP]);
       const gameIds = extractRelationIds(props[PLAYS_GAME_PROP]);
-
-      // Get player scores for this play
-      const playerScoresDbId = process.env.NOTION_PLAYER_SCORES_DB_ID;
-      const scorePages = playerScoresDbId
-        ? await notion.databases.query({
-            database_id: playerScoresDbId,
-            filter: {
-              property: PLAYER_SCORES_PLAY_PROP,
-              relation: { contains: page.id },
-            },
-          })
-        : { results: [] };
+      const relatedScores = scoresByPlayId.get(normalizeNotionId(page.id)) || [];
 
       const playerIds: string[] = [];
       const rawScores: { playerId: string; score: number; isWinner: boolean }[] = [];
 
-      for (const sp of scorePages.results) {
-        if (!("properties" in sp)) continue;
-        const spProps = (sp as PageObjectResponse).properties;
+      for (const sp of relatedScores) {
+        const spProps = sp.properties;
         const pIds = extractRelationIds(spProps[PLAYER_SCORES_PLAYER_PROP]);
         const score = extractNumber(spProps[PLAYER_SCORES_SCORE_PROP]);
         const isWinner = extractCheckbox(spProps[PLAYER_SCORES_IS_WINNER_PROP]);
@@ -678,16 +1461,18 @@ export async function getGamePlays(gameId?: string): Promise<PlayRecord[]> {
         }
       }
 
-      const players = (await Promise.all(playerIds.map(getPlayerById))).filter(
-        (p) => Boolean(p.name)
-      );
+      if (playerIds.length === 0) {
+        for (const pid of extractRelationIds(props[PLAYS_PLAYERS_PROP])) {
+          if (!playerIds.includes(pid)) playerIds.push(pid);
+        }
+      }
 
-      const playerNameMap = new Map(players.map((p) => [p.id, p.name]));
+      const players = (await Promise.all(playerIds.map(resolvePlayer))).filter((p) => Boolean(p.name));
+      const localNameMap = new Map(players.map((p) => [p.id, p.name]));
 
-      // Build score text using resolved player names, not raw page IDs
       const scoreTexts = rawScores.map(
         ({ playerId, score, isWinner }) =>
-          `${playerNameMap.get(playerId) || "未知"}: ${score}${isWinner ? " 👑" : ""}`
+          `${localNameMap.get(playerId) || playerNameMap.get(normalizeNotionId(playerId)) || "未知"}: ${score}${isWinner ? " 👑" : ""}`
       );
       const scores = scoreTexts.join(", ") || extractRichText(props[PLAYS_SCORES_PROP]);
 

@@ -57,7 +57,7 @@ it("restores public questions, context and answers after leaving and returning",
   fireEvent.change(screen.getByLabelText("問題或追問"), { target: { value: "支付多少資源" } });
   fireEvent.click(screen.getByRole("button", { name: "詢問" }));
   await screen.findByText("支付 2 資源");
-  const citation = screen.getByText("核對引用 R1").closest("details")!;
+  const citation = screen.getByText("使用代幣").closest("details")!;
   citation.open = true;
   fireEvent(citation, new Event("toggle"));
   fireEvent.change(screen.getByLabelText("問題或追問"), { target: { value: "下一個問題" } });
@@ -66,7 +66,7 @@ it("restores public questions, context and answers after leaving and returning",
   expect(await screen.findByText("支付 2 資源")).toBeInTheDocument();
   expect(screen.getByLabelText("問題或追問")).toHaveValue("下一個問題");
   expect(screen.getByLabelText("角色")).toHaveValue("工人");
-  expect(screen.getByText("核對引用 R1").closest("details")).toHaveAttribute("open");
+  expect(screen.getByText("使用代幣").closest("details")).toHaveAttribute("open");
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 

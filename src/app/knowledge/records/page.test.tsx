@@ -25,10 +25,10 @@ it("opens a saved answer with its old source snapshot while reporting a newer re
   expect(await screen.findByText("原保存答案")).toBeInTheDocument();
   expect(await screen.findByText(/規則已更新/)).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "參考原文" })).getByText("Pay two resources.")).toBeVisible();
-  fireEvent.click(screen.getByText("保存時的整理稿與來源資訊"));
+  fireEvent.click(screen.getByText("保存時的規則與來源"));
   fireEvent.click(screen.getByText("核對引用 R1"));
   expect(screen.getByText("舊版支付二枚")).toBeInTheDocument();
-  expect(screen.getByText("原發布版本：old-version")).toBeInTheDocument();
+  expect(screen.queryByText(/old-version/)).not.toBeInTheDocument();
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(/editorial\?public=1$/);
 });

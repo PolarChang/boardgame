@@ -1,3 +1,4 @@
+import { authorizeCollection } from "@/lib/collection-session";
 import { NextRequest, NextResponse } from "next/server";
 
 import { createPlayer, getPlayers, deletePlayer } from "@/lib/notion";
@@ -15,17 +16,9 @@ export async function GET() {
   }
 }
 
-/** Verify admin password from request body/params */
-function isAdmin(req: NextRequest, body: { password?: string } | null): boolean {
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  if (!adminPassword) return false;
-  const password = body?.password || req.nextUrl.searchParams.get("password");
-  return password === adminPassword;
-}
-
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
-  if (!isAdmin(req, body)) {
+  if (!(await authorizeCollection(req, body?.password))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -48,7 +41,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const body = await req.json().catch(() => null);
-  if (!isAdmin(req, body)) {
+  if (!(await authorizeCollection(req, body?.password))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

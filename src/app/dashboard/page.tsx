@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import type { PlayLog, PlayLogPlayer } from "@/lib/types";
+import { getCollectionAdmin } from "@/lib/collection-admin";
 import AddPlayLogModal from "@/components/AddPlayLogModal";
+import AdminLoginDialog from "@/components/AdminLoginDialog";
+import { deletePlayLog, parsePlayLogs, readPlayLogs } from "@/lib/playlog-storage";
 
 // Helper to render a tiny wax seal icon for winners
 function WaxSeal({ size = "sm" }: { size?: "sm" | "xs" }) {
@@ -40,44 +43,55 @@ interface PlayerStats {
   totalScore: number;
 }
 
-const AUTH_TOKEN_KEY = "boardgame_auth_token";
-const AUTH_DURATION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 export default function DashboardClient() {
-  const [playLogs, setPlayLogs] = useState<PlayLog[]>([]);
+  const [remoteLogs, setRemoteLogs] = useState<PlayLog[]>([]);
+  const [localLogs, setLocalLogs] = useState<PlayLog[]>([]);
+  const [localError, setLocalError] = useState("");
+  const [query, setQuery] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [dataReady, setDataReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Admin auth (shared with game wall via localStorage)
-  const [adminPassword, setAdminPassword] = useState("");
-  const isAdmin = adminPassword !== "";
-  const restoredFromStorage = useRef(false);
-
-  // Restore auth token on mount
+  const [savedNotice, setSavedNotice] = useState("");
+  const remoteIds = new Set(remoteLogs.map(log => log.id));
+  const localIds = new Set(localLogs.filter(log => !remoteIds.has(log.id)).map(log => log.id));
+  const playLogs = useMemo(() => [...remoteLogs, ...localLogs.filter(log => !remoteLogs.some(remote => remote.id === log.id))].sort((a, b) => b.date.localeCompare(a.date)), [remoteLogs, localLogs]);
+  const term = query.trim().toLocaleLowerCase();
+  const visibleLogs = playLogs.filter(log => [log.gameName, log.location || "", ...log.players.map(player => player.name)].some(value => value.toLocaleLowerCase().includes(term)));
+  const loadLocal = useCallback(() => {
+    try { setLocalLogs(readPlayLogs()); setLocalError(""); }
+    catch { setLocalError("無法讀取本機紀錄，原資料已保留。請確認瀏覽器儲存設定，或先備份後檢查資料。"); }
+  }, []);
   useEffect(() => {
-    if (restoredFromStorage.current) return;
-    try {
-      const raw = localStorage.getItem(AUTH_TOKEN_KEY);
-      if (raw) {
-        const data = JSON.parse(raw);
-        if (data.expiry > Date.now() && data.password) {
-          setAdminPassword(data.password);
-        } else {
-          localStorage.removeItem(AUTH_TOKEN_KEY);
-        }
-      }
-    } catch {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-    }
-    restoredFromStorage.current = true;
+    const restore = () => setQuery(new URLSearchParams(window.location.search).get("q") || "");
+    restore(); loadLocal();
+    window.addEventListener("popstate", restore); window.addEventListener("storage", loadLocal);
+    return () => { window.removeEventListener("popstate", restore); window.removeEventListener("storage", loadLocal); };
+  }, [loadLocal]);
+  function search(value: string) {
+    setQuery(value); setExpandedLogId(null);
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set("q", value); else url.searchParams.delete("q");
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [showAdminDialog, setShowAdminDialog] = useState(false);
+  const [syncingLogId, setSyncingLogId] = useState<string | null>(null);
+  const adminWaiter = useRef<((authenticated: boolean) => void) | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getCollectionAdmin().then(value => { if (active) setIsAdmin(value); }).catch(() => {});
+    return () => { active = false; };
   }, []);
 
   // Player management state
   const [showPlayerManager, setShowPlayerManager] = useState(false);
   const [playerList, setPlayerList] = useState<string[]>([]);
   const [newPlayerName, setNewPlayerName] = useState("");
+  const [playerActionError, setPlayerActionError] = useState("");
 
   // Refresh player list from Notion API
   const refreshPlayerList = useCallback(async () => {
@@ -97,52 +111,46 @@ export default function DashboardClient() {
     refreshPlayerList();
   }, [refreshPlayerList]);
 
-  // Ensure admin is authenticated (same mechanism as game wall 🔒)
-  const ensureAdmin = useCallback(() => {
-    if (adminPassword) return true;
-    const pwd = window.prompt("請輸入管理員密碼：");
-    if (pwd) {
-      setAdminPassword(pwd);
-      const token = {
-        password: pwd,
-        expiry: Date.now() + AUTH_DURATION_MS,
-      };
-      localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(token));
-      return true;
-    }
-    return false;
-  }, [adminPassword]);
+  const ensureAdmin = useCallback(async () => {
+    if (isAdmin) return true;
+    return new Promise<boolean>((resolve) => {
+      adminWaiter.current = resolve;
+      setShowAdminDialog(true);
+    });
+  }, [isAdmin]);
 
   // Add a new player to Notion via API
   const handleAddPlayer = async () => {
     const name = newPlayerName.trim();
     if (!name) {
-      window.alert("請輸入玩家名稱。");
+      setPlayerActionError("請輸入玩家名稱。");
       return;
     }
-    if (!ensureAdmin()) return;
+    setPlayerActionError("");
+    if (!(await ensureAdmin())) return;
 
     try {
       const res = await fetch("/api/players", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, password: adminPassword }),
+        body: JSON.stringify({ name }),
       });
       if (res.ok) {
         setNewPlayerName("");
         await refreshPlayerList();
       } else {
-        window.alert("新增玩家失敗，請確認密碼正確。");
+        setPlayerActionError("新增玩家失敗，請確認管理員權限。");
       }
     } catch {
-      window.alert("新增玩家失敗，請檢查網路連線。");
+      setPlayerActionError("新增玩家失敗，請檢查網路連線。");
     }
   };
 
   // Delete a player from Notion via API
   const handleDeletePlayer = async (name: string) => {
     if (!window.confirm(`確定從玩家庫移除「${name}」？`)) return;
-    if (!ensureAdmin()) return;
+    setPlayerActionError("");
+    if (!(await ensureAdmin())) return;
 
     try {
       // First get the player ID
@@ -155,45 +163,50 @@ export default function DashboardClient() {
       const res = await fetch("/api/players", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId: target.id, password: adminPassword }),
+        body: JSON.stringify({ playerId: target.id }),
       });
       if (res.ok) {
         await refreshPlayerList();
       } else {
-        window.alert("移除玩家失敗，請確認密碼正確。");
+        setPlayerActionError("移除玩家失敗，請確認管理員權限。");
       }
     } catch {
-      window.alert("移除玩家失敗，請檢查網路連線。");
+      setPlayerActionError("移除玩家失敗，請檢查網路連線。");
     }
   };
 
   // Fetch play logs from Notion API
   useEffect(() => {
+    const controller = new AbortController();
+    setError(null); setDataReady(false);
     async function fetchLogs() {
       try {
-        const res = await fetch('/api/dashboard/plays');
+        const res = await fetch('/api/dashboard/plays', { signal: controller.signal });
         if (!res.ok) throw new Error('API responded with ' + res.status);
         const data = await res.json();
-        setPlayLogs(data);
+        if (!controller.signal.aborted) setRemoteLogs(parsePlayLogs(data));
       } catch (err) {
-        console.error('Failed to load dashboard play logs:', err);
-        setError('無法從 Notion 載入戰績資料，請確認 Notion 連線正常。');
+        if (!controller.signal.aborted) setError('無法載入 Notion 遊玩紀錄。請檢查連線後重試；本機紀錄仍可查看。');
       } finally {
-        setDataReady(true);
+        if (!controller.signal.aborted) setDataReady(true);
       }
     }
     fetchLogs();
-  }, []);
+    return () => controller.abort();
+  }, [loadAttempt]);
 
   const refreshLogs = async () => {
+    loadLocal();
     try {
       const res = await fetch('/api/dashboard/plays');
       if (res.ok) {
         const data = await res.json();
-        setPlayLogs(data);
+        setRemoteLogs(parsePlayLogs(data)); setError(null);
+      } else {
+        setError("紀錄已保留，但無法重新讀取 Notion。請稍後重試。");
       }
     } catch {
-      // silently retry
+      setError("紀錄已保留，但無法重新讀取 Notion。請稍後重試。");
     }
   };
 
@@ -249,8 +262,151 @@ export default function DashboardClient() {
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
   }, [playLogs]);
 
+  const handleSyncLocalLog = async (log: PlayLog) => {
+    if (syncingLogId) return;
+    setLocalError("");
+    setSavedNotice("");
+    if (!(await ensureAdmin())) return;
+    setSyncingLogId(log.id);
+    try {
+      if (log.endgamePhotoUrl) {
+        throw new Error("此筆本機紀錄包含終局盤面照片，Notion 尚未支援儲存本機照片，為避免遺失已保留本機紀錄。");
+      }
+
+      const gamesRes = await fetch("/api/games");
+      if (!gamesRes.ok) throw new Error("無法讀取 Notion 遊戲清單，本機紀錄已保留。");
+      const games = (await gamesRes.json()) as { pageId: string; name: string; chineseName?: string }[];
+      const targetKey = log.gameName.trim().toLowerCase();
+      let matchedGame = games.find((g) => g.pageId === log.gameId);
+      if (!matchedGame) {
+        const nameMatches = games.filter(
+          (g) =>
+            g.name.trim().toLowerCase() === targetKey ||
+            (g.chineseName ?? "").trim().toLowerCase() === targetKey
+        );
+        if (nameMatches.length > 1) {
+          throw new Error(`Notion 遊戲庫中有多款同名遊戲「${log.gameName}」，無法自動對應唯一項目，本機紀錄已保留。`);
+        }
+        matchedGame = nameMatches[0];
+      }
+      if (!matchedGame) {
+        throw new Error(`在 Notion 遊戲庫找不到「${log.gameName}」，本機紀錄已保留。`);
+      }
+
+      const playerNames = log.players.map((p) => p.name.trim()).filter(Boolean);
+      if (playerNames.length === 0) {
+        throw new Error("此筆本機紀錄沒有有效玩家名稱，本機紀錄已保留。");
+      }
+
+      const batchRes = await fetch("/api/players/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ names: playerNames }),
+      });
+      if (!batchRes.ok) {
+        const batchData = await batchRes.json().catch(() => null);
+        const batchMsg =
+          typeof batchData?.error === "string"
+            ? batchData.error
+            : "建立或確認 Notion 玩家時結果未明（待確認），本機紀錄已保留。";
+        throw new Error(batchMsg);
+      }
+
+      const playersRes = await fetch("/api/players");
+      if (!playersRes.ok) throw new Error("無法讀取 Notion 玩家清單，本機紀錄已保留。");
+      const notionPlayers = (await playersRes.json()) as { id: string; name: string }[];
+      const playerMap = new Map(notionPlayers.map((p) => [p.name.trim().toLowerCase(), p.id]));
+
+      const playerScores = log.players.map((p) => {
+        const playerId = playerMap.get(p.name.trim().toLowerCase());
+        if (!playerId) {
+          throw new Error(`無法對應玩家「${p.name}」的 Notion ID，本機紀錄已保留。`);
+        }
+        const totalScore = p.scores && p.scores.length > 0
+          ? p.scores.reduce((sum, s) => sum + s.value, 0)
+          : p.score;
+        return {
+          playerId,
+          score: totalScore,
+          isWinner: p.isWinner,
+          firstPlay: false,
+        };
+      });
+
+      const extraNoteLines: string[] = [];
+      if (log.durationMinutes > 0) {
+        extraNoteLines.push(`遊玩時長：${log.durationMinutes} 分鐘`);
+      }
+      if (log.victoryCondition) {
+        extraNoteLines.push(`勝利方式：${log.victoryCondition}`);
+      }
+      for (const p of log.players) {
+        const playerDetails: string[] = [];
+        if (p.factionOrColor) playerDetails.push(`陣營/顏色：${p.factionOrColor}`);
+        if (p.victoryCondition) playerDetails.push(`勝利條件：${p.victoryCondition}`);
+        if (p.scores && p.scores.length > 0) {
+          playerDetails.push(`計分明細：${p.scores.map((s) => `${s.label}:${s.value}`).join(" / ")}`);
+        }
+        if (playerDetails.length > 0) {
+          extraNoteLines.push(`${p.name}（${playerDetails.join("；")}）`);
+        }
+      }
+      if (log.nextSessionReminder) {
+        extraNoteLines.push(`下次開桌提醒：${log.nextSessionReminder}`);
+      }
+      const combinedNotes = [log.notes?.trim(), ...extraNoteLines].filter(Boolean).join("\n") || undefined;
+
+      const playRes = await fetch("/api/plays", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientRecordId: log.id,
+          gameId: matchedGame.pageId,
+          date: log.date,
+          location: log.location?.trim() || "本機同步",
+          notes: combinedNotes,
+          playerScores,
+        }),
+      });
+
+      const playData = await playRes.json().catch(() => null);
+      if (!playRes.ok) {
+        const message = typeof playData?.error === "string" ? playData.error : "同步至 Notion 失敗，本機紀錄已保留。";
+        throw new Error(message);
+      }
+
+      if (
+        !playData ||
+        typeof playData.id !== "string" ||
+        !playData.id.trim() ||
+        playData.clientRecordId !== log.id ||
+        playData.status !== "committed"
+      ) {
+        const message =
+          typeof playData?.error === "string"
+            ? playData.error
+            : "遠端同步狀態尚未確認完成（待確認），為避免遺失已保留本機紀錄。";
+        throw new Error(message);
+      }
+
+      deletePlayLog(log.id);
+      loadLocal();
+      setSavedNotice(`已將「${log.gameName}」同步至 Notion 並移除本機暫存。`);
+      await refreshLogs();
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : "同步至 Notion 失敗，本機紀錄已保留。");
+    } finally {
+      setSyncingLogId(null);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     if (!window.confirm("確定刪除此筆遊玩紀錄？")) return;
+    if (localIds.has(id)) {
+      try { deletePlayLog(id); loadLocal(); setExpandedLogId(null); }
+      catch { setLocalError("無法移除本機紀錄，原紀錄仍保留，請稍後重試。"); }
+      return;
+    }
     try {
       const res = await fetch(`/api/plays?id=${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -263,38 +419,15 @@ export default function DashboardClient() {
     }
   };
 
-  if (!dataReady) {
-    return (
-      <main className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-8 parchment-bg min-h-screen">
-        <p className="text-ink-muted text-sm">載入中...</p>
-      </main>
-    );
-  }
-
-  if (error) {
-    return (
-      <main className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-8 parchment-bg min-h-screen">
-        <div className="card-euro rounded-lg p-8 text-center">
-          <p className="text-wax-red font-semibold mb-2">⚠️ {error}</p>
-          <p className="text-sm text-ink-muted">
-            請確認你的 Notion 資料庫有正確的遊玩紀錄。
-          </p>
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <main className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-8 parchment-bg min-h-screen">
+    <main className="play-history mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 parchment-bg min-h-screen">
       {/* Page Header */}
       <header className="mb-8 flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-wider text-ink">
-            戰績表
+            遊玩紀錄
           </h1>
-          <p className="mt-1 text-sm text-ink-muted font-body">
-            Game Ledger
-          </p>
+          <p className="mt-3 text-sm leading-7 text-ink-light">找回一起玩過的遊戲、分數與當時的筆記。本機新增紀錄不會自動同步到 Notion。</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -304,20 +437,31 @@ export default function DashboardClient() {
               showPlayerManager ? "bg-brass/20 border-brass" : ""
             }`}
           >
-            👤 管理玩家
+            管理玩家
           </button>
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
             className="btn-wax-seal rounded-lg px-5 py-2.5 text-sm"
           >
-            ✚ 新增遊玩紀錄
+            新增遊玩紀錄
           </button>
         </div>
       </header>
+      {!dataReady && <p role="status" className="my-4">正在載入 Notion 紀錄…</p>}
+      {error && <div className="my-4 rounded-lg border border-wax-red/30 p-4"><p role="alert">{error}</p><button className="btn-euro mt-3 min-h-11 rounded-lg px-4" onClick={() => setLoadAttempt(value => value + 1)}>重新載入 Notion 紀錄</button></div>}
+      {localError && <p role="alert" className="my-4">{localError}</p>}
+      {savedNotice && <p role="status" className="my-4">{savedNotice}</p>}
+      <section aria-label="查找遊玩紀錄" className="mb-6">
+        <label htmlFor="play-search" className="block font-semibold">搜尋遊玩紀錄</label>
+        <div className="mt-2 flex items-center gap-3"><input id="play-search" type="search" name="q" autoComplete="off" value={query} onChange={event => search(event.target.value)} placeholder="遊戲、玩家或地點…" className="input-euro min-h-11 min-w-0 flex-1 rounded-lg text-base" />{query && <button className="min-h-11 shrink-0 px-2 text-brass underline" onClick={() => search("")}>清除搜尋</button>}</div>
+        <p role="status" className="mt-2 text-sm text-ink-light">{query ? `找到 ${visibleLogs.length} 筆紀錄` : `共 ${playLogs.length} 筆紀錄`}；統計總覽使用全部已載入紀錄</p>
+      </section>
 
       {/* Summary Cards */}
-      <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <details className="mb-3 rounded-lg border border-grid-line px-4">
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">統計總覽 · {totalPlays} 局</summary>
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card-euro rounded-lg p-5">
           <p className="font-heading text-xs font-semibold uppercase tracking-widest text-ink-light">
             總遊玩局數
@@ -354,6 +498,7 @@ export default function DashboardClient() {
           </p>
         </div>
       </div>
+      </details>
 
       {/* Player Management Panel (collapsible) */}
       {showPlayerManager && (
@@ -418,11 +563,18 @@ export default function DashboardClient() {
             )}
           </div>
           <p className="mt-3 text-xs text-ink-muted">
-            玩家資料儲存在 Notion 的玩家資料庫。點擊「新增」需要輸入管理員密碼。
+            新增或移除玩家需管理密碼。
           </p>
+          {playerActionError && (
+            <p role="alert" className="mt-2 text-xs text-wax-red">
+              {playerActionError}
+            </p>
+          )}
         </section>
       )}
 
+      <details className="mb-4 rounded-lg border border-grid-line px-4">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">排行榜與開局頻率</summary>
       {/* Two column layout: Leaderboard + Game Frequency */}
       <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Player Leaderboard */}
@@ -501,14 +653,45 @@ export default function DashboardClient() {
         </section>
       </div>
 
+      </details>
+
       {/* The Ledger Table — full history */}
-      <section className="card-euro rounded-lg overflow-hidden">
+      <section className="card-euro rounded-lg overflow-hidden" aria-label="遊玩紀錄明細">
         <div className="border-b border-grid-line px-5 py-4">
           <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-ink">
-            📜 完整戰績明細帳
+            紀錄明細
           </h2>
         </div>
-        <div className="overflow-x-auto">
+        {dataReady && !visibleLogs.length && (!error || playLogs.length > 0) && <div className="px-5 py-8 text-center"><h3 className="font-semibold">{playLogs.length ? "找不到符合的遊玩紀錄" : "還沒有遊玩紀錄"}</h3><p className="mt-2 text-sm leading-7">{playLogs.length ? "試試其他遊戲、玩家或地點，或清除搜尋。" : "新增第一場遊玩，保存在目前瀏覽器，之後可在這裡找回。"}</p>{playLogs.length ? <button className="mt-3 min-h-11 px-3 text-brass underline" onClick={() => search("")}>查看所有紀錄</button> : <button className="btn-euro mt-3 min-h-11 rounded-lg px-4" onClick={() => setShowAddModal(true)}>記錄第一場遊玩</button>}</div>}
+        <ul className="divide-y divide-grid-line md:hidden">{visibleLogs.map(log => <li key={log.id} className="p-5">
+          <p className="text-xs text-ink-light">{log.date} · {localIds.has(log.id) ? "本機紀錄" : "Notion"}</p>
+          <h3 className="mt-2 break-words font-semibold">{log.gameName}</h3>
+          <p className="mt-2 break-words text-sm leading-7">{log.players.map(player => `${player.name} ${formatPlayerScore(player)}${player.isWinner ? "（獲勝）" : ""}`).join("；") || "未記錄玩家"}</p>
+          {log.location && <p className="mt-2 break-words text-sm text-ink-light">{log.location}</p>}
+          <button className="mt-2 min-h-11 text-brass underline" aria-label={`查看 ${log.gameName} ${log.date} 詳情`} aria-expanded={expandedLogId === log.id} aria-controls={`play-detail-${encodeURIComponent(log.id)}`} onClick={() => setExpandedLogId(expandedLogId === log.id ? null : log.id)}>{expandedLogId === log.id ? "收合詳情" : "查看詳情"}</button>
+          {localIds.has(log.id) && (
+            <button
+              type="button"
+              disabled={syncingLogId === log.id}
+              className="ml-4 min-h-11 text-brass font-semibold underline disabled:opacity-50"
+              aria-label={`同步 ${log.gameName} ${log.date} 至 Notion`}
+              onClick={() => void handleSyncLocalLog(log)}
+            >
+              {syncingLogId === log.id ? "同步中…" : "同步至 Notion"}
+            </button>
+          )}
+          {expandedLogId === log.id && (localIds.has(log.id) || isAdmin) && (
+            <button
+              type="button"
+              className="ml-4 min-h-11 text-wax-red underline"
+              aria-label={`刪除 ${log.gameName} ${log.date} 紀錄`}
+              onClick={() => void handleDelete(log.id)}
+            >
+              刪除紀錄
+            </button>
+          )}
+        </li>)}</ul>
+        <div className="hidden overflow-x-auto md:block">
           <table className="ledger-table min-w-[700px]">
             <thead>
               <tr>
@@ -523,20 +706,20 @@ export default function DashboardClient() {
               </tr>
             </thead>
             <tbody>
-              {playLogs.length === 0 ? (
+              {visibleLogs.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="text-center text-ink-muted py-8">
                     尚無遊玩紀錄，點擊「新增遊玩紀錄」開始記錄吧！
                   </td>
                 </tr>
               ) : (
-                playLogs.map((log) => {
+                visibleLogs.map((log) => {
                   const winners = getWinners(log);
                   const isExpanded = expandedLogId === log.id;
                   return (
                     <tr key={log.id}>
                       <td className="font-mono text-xs whitespace-nowrap">{log.date}</td>
-                      <td className="font-semibold whitespace-nowrap">{log.gameName}</td>
+                      <td className="font-semibold whitespace-nowrap">{log.gameName}{localIds.has(log.id) && <span className="mt-1 block text-xs font-normal text-ink-light">本機紀錄</span>}</td>
                       <td>
                         <div className="flex flex-wrap gap-1">
                           {log.players.map((p, i) => (
@@ -600,17 +783,32 @@ export default function DashboardClient() {
                         <button
                           type="button"
                           onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
+                          aria-label={`查看 ${log.gameName} ${log.date} 詳情（表格）`}
+                          aria-expanded={isExpanded}
+                          aria-controls={`play-detail-${encodeURIComponent(log.id)}`}
                           className="text-xs text-ink-muted hover:text-ink transition-colors mr-2"
                         >
                           {isExpanded ? "▲ 收起" : "▼ 詳情"}
                         </button>
-                        <button
+                        {localIds.has(log.id) && (
+                          <button
+                            type="button"
+                            disabled={syncingLogId === log.id}
+                            onClick={() => void handleSyncLocalLog(log)}
+                            aria-label={`同步 ${log.gameName} ${log.date} 至 Notion（表格）`}
+                            className="text-xs text-brass hover:text-brass-dark font-semibold transition-colors mr-2 disabled:opacity-50"
+                          >
+                            {syncingLogId === log.id ? "同步中…" : "☁ 同步"}
+                          </button>
+                        )}
+                        {(localIds.has(log.id) || isAdmin) && <button
                           type="button"
                           onClick={() => handleDelete(log.id)}
+                          aria-label={`刪除 ${log.gameName} ${log.date} 紀錄`}
                           className="text-xs text-ink-muted hover:text-wax-red transition-colors"
                         >
                           ✕
-                        </button>
+                        </button>}
                       </td>
                     </tr>
                   );
@@ -621,11 +819,12 @@ export default function DashboardClient() {
         </div>
 
         {/* Expanded detail panels (Accordion) */}
-        {playLogs.map((log) => {
+        {visibleLogs.map((log) => {
           if (expandedLogId !== log.id) return null;
           return (
             <div
               key={`detail-${log.id}`}
+              id={`play-detail-${encodeURIComponent(log.id)}`}
               className="border-t border-grid-line bg-parchment-dark/30 px-5 py-6"
             >
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -635,8 +834,8 @@ export default function DashboardClient() {
                     終局盤面
                   </h3>
                   {log.endgamePhotoUrl ? (
-                    <div className="vintage-frame inline-block">
-                      <div className="relative w-full max-w-md aspect-[4/3]">
+                    <div className="vintage-frame w-full max-w-md">
+                      <div className="relative aspect-[4/3] w-full">
                         <Image
                           src={log.endgamePhotoUrl}
                           alt={`${log.gameName} 終局盤面`}
@@ -718,6 +917,9 @@ export default function DashboardClient() {
                     {log.notes && (
                       <p className="italic text-ink-muted mt-2">&ldquo;{log.notes}&rdquo;</p>
                     )}
+                    {log.nextSessionReminder && (
+                      <p className="mt-2 whitespace-pre-wrap break-words"><strong>下次開桌提醒</strong><br />{log.nextSessionReminder}</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -732,10 +934,28 @@ export default function DashboardClient() {
           onClose={() => setShowAddModal(false)}
           onSaved={() => {
             setShowAddModal(false);
+            search("");
+            setSavedNotice("已儲存至目前瀏覽器，新增紀錄已加入下方列表。");
             refreshLogs();
           }}
         />
       )}
+      <AdminLoginDialog
+        open={showAdminDialog}
+        onClose={() => {
+          setShowAdminDialog(false);
+          const waiter = adminWaiter.current;
+          adminWaiter.current = null;
+          waiter?.(false);
+        }}
+        onSuccess={() => {
+          setIsAdmin(true);
+          setShowAdminDialog(false);
+          const waiter = adminWaiter.current;
+          adminWaiter.current = null;
+          waiter?.(true);
+        }}
+      />
     </main>
   );
 }

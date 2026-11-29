@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import type { NotionGame } from '@/lib/types';
 import GameGallery from '../GameGallery';
 
@@ -60,6 +60,27 @@ const mockGames: NotionGame[] = [
 describe('GameGallery', () => {
   beforeEach(() => {
     localStorage.clear();
+    window.history.replaceState(null,"","/");
+  });
+
+  it('opens the quick spotlight with known durations at or below thirty minutes', () => {
+    const [base, second, third] = mockGames;
+    render(<GameGallery initialGames={[
+      { ...base, playTime: 30 },
+      { ...second, playTime: 0 },
+      { ...third, playTime: 31 },
+    ]} />);
+
+    fireEvent.change(screen.getByPlaceholderText('搜尋桌遊名稱（中文/英文）...'), { target: { value: '方舟' } });
+    fireEvent.click(screen.getByRole('button', { name: /^半小時開一局$/ }));
+    fireEvent.click(screen.getByRole('button', { name: '看 30 分鐘內的遊戲' }));
+    const results = screen.getByTestId('game-grid-section');
+    expect(within(results).getAllByRole('heading')).toHaveLength(1);
+    expect(results).toHaveTextContent('伯明翰');
+    expect(screen.getByRole('heading', { name: /半小時開一局.*1 款/ })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: '重設所有條件' }));
+    expect(within(results).getAllByRole('heading')).toHaveLength(3);
   });
 
   it('lets visitors pick a game without administrator login', () => {

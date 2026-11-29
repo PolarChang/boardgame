@@ -25,6 +25,7 @@ function ConversationContent({ gameId, version, document, query, publicRead, sou
   const [contextOpen, setContextOpen] = useState(false);
   const pendingRequest = useRef<{ payload: string; id: string } | null>(null);
   const key = conversationKey(gameId, version);
+  const gameTitle = document.blocks.find(block => block.kind === "文件")?.fields.遊戲;
   useEffect(() => {
     if (!publicRead) return;
     try {
@@ -34,6 +35,14 @@ function ConversationContent({ gameId, version, document, query, publicRead, sou
         setQuestion(state.question); setSelected(state.selected); setContext(state.context); setMessages(state.messages); setExpanded(state.expanded); setReviews(state.reviews); pendingRequest.current = state.pending;
       }
     } catch { setStorageNotice("無法恢復對話。離頁前請先保存需要的答案；本頁輸入可能無法保留。"); }
+    const params = new URLSearchParams(window.location.search);
+    const incoming = params.get("question")?.trim();
+    if (incoming) {
+      setQuestion(incoming);
+      setSelected("");
+      params.delete("question");
+      window.history.replaceState(window.history.state, "", window.location.pathname + (params.size ? "?" + params : "") + window.location.hash);
+    }
     setReady(true);
   }, [key, publicRead]);
   function persist() {
@@ -69,13 +78,13 @@ function ConversationContent({ gameId, version, document, query, publicRead, sou
       const answer = answerSchema.parse(data);
       setMessages(old => [...old, { question: text, answer, context: { ...context } }]);
       if (data.kind !== "clarification") { setQuestion(""); setSelected(""); } else setQuestion(text);
-    } catch (e) { setError(e instanceof Error ? e.message : "問答服務暫時無法使用"); } finally { setBusy(false); }
+    } catch (e) { setError(publicRead ? "暫時無法取得回答，請稍後重試。你的問題已保留。" : e instanceof Error ? e.message : "問答服務暫時無法使用"); } finally { setBusy(false); }
   }
   const latest = messages.at(-1)?.answer;
   return <section className="card-euro mt-6 rounded-lg p-5" aria-label="規則問答">
     <h2 className="font-semibold">規則問答</h2><p className="mt-2 leading-7">說明你想確認的動作與情境，再從回答下方核對原文。</p>
-    <details className="mt-2 text-sm"><summary className="min-h-11 cursor-pointer py-2">目前版本與對話保留方式</summary><p className="leading-7">回答以發布版 {version.slice(0, 10)} 為依據。{publicRead ? "對話保留於目前分頁，返回或重新整理可繼續；關閉分頁前請保存需要的答案。不同遊戲與版本分開保留。" : "此處對話只保留在本頁，重新整理後清除。"}</p></details>
-    {publicRead && <p className="mt-2 text-sm leading-7">已保存答案只存於目前瀏覽器，不跨裝置同步。<Link className="knowledge-link inline-flex min-h-11 items-center underline" href="/knowledge/records">查看已保存答案</Link></p>}
+    <details className="mt-2 text-sm"><summary className="min-h-11 cursor-pointer py-2">如何保留對話</summary><p className="leading-7">{publicRead ? "對話保留於目前分頁，返回或重新整理可繼續；關閉分頁前請保存需要的答案。不同遊戲與版本分開保留。" : "此處對話只保留在本頁，重新整理後清除。"}</p></details>
+    {publicRead && <p className="mt-2 text-sm leading-7"><Link className="knowledge-link inline-flex min-h-11 items-center underline" href="/knowledge/records">查看已保存答案</Link></p>}
     {!ready && <p role="status">正在恢復對話…</p>}
     {storageNotice && <p role="alert" className="my-3">{storageNotice}</p>}
     <details className="mt-3" open={contextOpen || Boolean(latest?.missing_context?.some(key => key !== "referent"))} onToggle={event => setContextOpen(event.currentTarget.open)}><summary className="min-h-11 cursor-pointer py-2 text-sm">補充角色、人數、擴充或階段（需要時填寫）</summary>
@@ -83,10 +92,18 @@ function ConversationContent({ gameId, version, document, query, publicRead, sou
       <label className="text-sm">階段／時機<input disabled={busy} className="input-euro mt-1 min-h-11 w-full" value={context.stage} onChange={e => setContext(old => ({ ...old, stage: e.target.value }))} /></label>
     </div></details>
     {messages.map((message, i) => { const evidence = answerEvidence(document, message.answer); return <article key={i} className="answer-entry my-6 border-t border-grid-line pt-6" aria-label={`問答 ${i + 1}`}><h3 className="text-sm font-semibold">問題</h3><p className="mt-2 font-semibold leading-8">{message.question}</p><h3 className="mt-5 text-sm font-semibold">{message.answer.kind === "clarification" ? "請先補充" : "答案"}</h3><p className="mt-2 whitespace-pre-wrap leading-8">{message.answer.answer}</p>
-      <AnswerReferences document={document} answer={message.answer} sourceHref={sourceHref} />
+      <AnswerReferences gameId={publicRead ? gameId : undefined} version={version} document={document} answer={message.answer} sourceHref={sourceHref} />
+      {publicRead && gameTitle && !message.answer.stop_reason && (message.answer.kind === "abstained" || /^(insufficient|partial)$/.test(message.answer.resolution_status ?? "")) && (
+        <p className="mt-3 text-sm">
+          <a className="knowledge-link inline-flex min-h-11 items-center underline"
+            href={`https://www.google.com/search?${new URLSearchParams({ q: [gameTitle, message.context?.expansion, message.question, "official FAQ errata"].filter(Boolean).join(" ") })}`}
+            target="_blank" rel="noopener noreferrer">上網查官方 FAQ 或勘誤（另開分頁）</a>
+          <span className="block text-ink-light">開啟會將遊戲名稱與問題交給搜尋服務。請核對來源與適用版本。</span>
+        </p>
+      )}
       <EditorialVisuals gameId={gameId} visuals={message.answer.visual_citations || []} publicRead={publicRead} onSelect={i === messages.length - 1 ? setSelected : undefined} />
-      <details className="mt-3 text-sm"><summary className="min-h-11 cursor-pointer py-2">整理稿與引用識別資訊</summary>
-      {message.answer.citations.map(id => { const block = document.blocks.find(b => b.id === id); return block && <details key={id} className="mt-2" open={expanded.includes(`${i}:${id}`)} onToggle={event => { const open = event.currentTarget.open; const key = `${i}:${id}`; setExpanded(old => open === old.includes(key) ? old : open ? [...old, key] : old.filter(value => value !== key)); }}><summary className="min-h-11 cursor-pointer text-brass underline">核對引用 {id}</summary><EditorialBlockCard block={block} />{sourceHref && pages(block.fields.PDF頁碼).map(page => <a key={page} className="mr-3 inline-flex min-h-11 items-center text-brass underline" href={sourceHref(page, block.id)}>看原文 · 第 {page} 頁</a>)}</details>; })}
+      <details className="mt-3 text-sm"><summary className="min-h-11 cursor-pointer py-2">相關條文</summary>
+      {message.answer.citations.map(id => { const block = document.blocks.find(b => b.id === id); return block && <details key={id} className="mt-2" open={expanded.includes(`${i}:${id}`)} onToggle={event => { const open = event.currentTarget.open; const key = `${i}:${id}`; setExpanded(old => open === old.includes(key) ? old : open ? [...old, key] : old.filter(value => value !== key)); }}><summary className="min-h-11 cursor-pointer text-brass underline">{block.fields.標題 || "查看條文"}</summary>{publicRead ? <p className="leading-7">{block.fields.原文}</p> : <EditorialBlockCard block={block} />}{sourceHref && pages(block.fields.PDF頁碼).map(page => <a key={page} className="mr-3 inline-flex min-h-11 items-center text-brass underline" href={sourceHref(page, block.id)}>看原文 · 第 {page} 頁</a>)}</details>; })}
       </details>
       {publicRead && <div className="mt-3 flex flex-wrap items-center gap-3">
         <button className="btn-euro min-h-11 rounded-lg px-3" disabled={!evidence.canReview || saveStates[i]?.busy || Boolean(saveStates[i]?.id)} onClick={() => { setReviewIndex(i); setReviews(old => old[i] ? old : { ...old, [i]: { question: `${document.blocks.find(block => block.kind === "文件")?.fields.遊戲 || gameId}：${message.question}`, confirmed: false } }); }}>{saveStates[i]?.busy ? "保存中…" : saveStates[i]?.id ? "已保存" : "保存答案"}</button>

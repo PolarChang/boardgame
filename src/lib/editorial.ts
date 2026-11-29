@@ -123,11 +123,26 @@ export function editorialDiff(before: EditorialDocument | null, after: Editorial
     return canonical(a) === canonical(b) ? [] : [{ id, change: !a ? "新增" : !b ? "刪除" : "修改", before: a, after: b }];
   });
 }
+// Preserve comparisons and negations while matching common table-talk vocabulary.
+function spokenTerms(text: string): string[] {
+  const canonical = text.normalize("NFKC").toLowerCase()
+    .replace(/剛好|正好|恰好/g, " 正好 ")
+    .replace(/超過|多於|大於/g, " 大於 ")
+    .replace(/還錢|還貸款|還款|償還貸款|還貸/g, " 還款 ")
+    .replace(/自己|自動/g, " 自動 ")
+    .replace(/國庫/g, " 國庫 ")
+    .replace(/(\d+)\s*元?/g, " $1 ")
+    .replace(/是否|會不會|可不可以/g, " ")
+    .replace(/[？?，,。：:]/g, " ");
+  return canonical.split(/\s+/).map(word => word.replace(/^(會|有|剩)+|[嗎呢]$/g, "")).filter(Boolean);
+}
+
 export function searchEditorial(doc: EditorialDocument, query: string, category = "", role = "", players = "", expansion = "") {
   const normalized = query.normalize("NFKC").toLowerCase().trim();
   const normalize = (value: string) => value.normalize("NFKC").toLowerCase().trim();
   // Keep Chinese phrases and rule IDs intact; a shared character is not a match.
   const terms = normalized.match(/[a-z0-9]+(?:[-_.][a-z0-9]+)*|[\u3400-\u9fff]+/g) || [];
+  const spoken = spokenTerms(normalized);
   const glossary = doc.blocks.filter(b => b.kind === "術語").map(b =>
     [b.fields.中文?.replace(/\s*[（(]暫定譯名[)）]/g, ""), b.fields.原文, ...ids(b.fields.別名)]
       .filter((t): t is string => !!t && !["無", "不適用", "未確認"].includes(t)).map(normalize));
@@ -138,7 +153,9 @@ export function searchEditorial(doc: EditorialDocument, query: string, category 
     const phraseMatch = phraseAlternatives.some(t => t && hay.includes(t));
     const allTermsMatch = terms.length > 0 && terms.every(t => alternatives(t).some(alias => hay.includes(alias)));
     const titleMatch = phraseAlternatives.some(t => t && normalize(b.fields.標題 || b.fields.問題 || "").includes(t));
-    const score = !normalized ? 1 : normalize(b.id) === normalized ? 100 : titleMatch ? 40 : phraseMatch ? 20 : allTermsMatch ? 10 : 0;
+    const spokenTitle = spokenTerms(b.fields.問題 || b.fields.標題 || "");
+    const spokenMatch = spoken.length >= 2 && spoken.every(term => spokenTitle.includes(term));
+    const score = !normalized ? 1 : normalize(b.id) === normalized ? 100 : titleMatch ? 40 : phraseMatch ? 20 : allTermsMatch ? 10 : spokenMatch ? 8 : 0;
     return { block: b, score };
   }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).map(x => x.block);
 }

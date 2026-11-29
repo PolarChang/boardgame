@@ -30,6 +30,8 @@
 .knowledge-page button, .knowledge-page select, .knowledge-page input { min-height: 44px; }
 .knowledge-page :disabled { cursor: not-allowed; opacity: .55; }
 .knowledge-page :is(button, a, input, select):focus-visible { outline: 2px solid var(--knowledge-accent); outline-offset: 3px; }
+.knowledge-page summary:focus-visible { outline: 2px solid var(--knowledge-accent); outline-offset: 3px; }
+.knowledge-page summary:hover { color: var(--knowledge-accent); }
 .knowledge-page .input-euro { border-color: var(--knowledge-border); }
 .knowledge-page input[type=file] { border: 1px dashed var(--knowledge-border); border-radius: .5rem; padding: 1rem; }
 .knowledge-error { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }

@@ -1,6 +1,7 @@
 "use client";
 
 import EditorialLogin from "@/components/EditorialLogin";
+import EditorialPublicRelease from "@/components/EditorialPublicRelease";
 import EditorialCommunity from "@/components/EditorialCommunity";
 import GeminiUsage from "@/components/GeminiUsage";
 import EditorialAutoImport from "@/components/EditorialAutoImport";
@@ -12,6 +13,7 @@ import EditorialVisualImport from "@/components/EditorialVisualImport";
 import EditorialFlowEditor from "@/components/EditorialFlowEditor";
 import EditorialChanges from "@/components/EditorialChanges";
 import EditorialReview from "@/components/EditorialReview";
+import EditorialChapterApproval from "@/components/EditorialChapterApproval";
 import { draftKey } from "@/lib/editorial-local";
 import EditorialDraftPreview from "@/components/EditorialDraftPreview";
 import { editorialDiff, parseEditorial, serializeEditorial, validateDraft, validateEditorial, type EditorialDocument } from "@/lib/editorial";
@@ -38,6 +40,7 @@ export default function EditorialManager() {
   const [draft, setDraft] = useState(""), [confirmed, setConfirmed] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [history, setHistory] = useState<History[]>([]), [rollback, setRollback] = useState("");
   const [sessionActive, setSessionActive] = useState(false);
+  const [chaptersApproved, setChaptersApproved] = useState(false);
   const [savedAt, setSavedAt] = useState("");
   const [workspace, setWorkspaceState] = useState("source");
   const [editing, setEditing] = useState(false);
@@ -89,7 +92,7 @@ export default function EditorialManager() {
   }, [gameId]);
   function change(value: string) {
 
-    try { localStorage.setItem(draftKey(gameId), value); setSavedAt(new Date().toLocaleTimeString("zh-TW")); setText(value); setPreview(parseEditorial(value)); setDraft(""); setRollback(""); setConfirmed(false); setNotice(""); setStorageNotice(""); return true; }
+    try { localStorage.setItem(draftKey(gameId), value); setSavedAt(new Date().toLocaleTimeString("zh-TW")); setText(value); setPreview(parseEditorial(value)); setDraft(""); setRollback(""); setConfirmed(false); setChaptersApproved(false); setNotice(""); setStorageNotice(""); return true; }
     catch { setStorageNotice("自動儲存失敗（儲存空間不足或瀏覽器限制），請立即下載備份再離開。"); return false; }
   }
   function download(value = text, suffix = "editorial") { const blob = new Blob([value], { type: "text/markdown;charset=utf-8" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = gameId + "-" + suffix + ".md"; a.click(); URL.revokeObjectURL(url); }
@@ -97,7 +100,7 @@ export default function EditorialManager() {
   const diff = preview && release ? editorialDiff(release.document, preview.document) : [];
   const canSaveDraft = Boolean(preview && release && !(preview.draftIssues || validateDraft(preview.document)).length && diff.length);
   async function publishDraft() {
-    if (!release || !preview || !confirmed || preview.issues.length || (!rollback && !canSaveDraft)) return;
+    if (!release || !preview || !confirmed || preview.issues.length || (!rollback && (!canSaveDraft || !chaptersApproved))) return;
     const expectedVersion = release.version;
     let version = rollback || draft;
     if (!version) {
@@ -140,7 +143,7 @@ export default function EditorialManager() {
     </div>
     <div hidden={workspace !== "review"}>
       <details className="my-4 rounded-lg border border-grid-line px-3"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">圖例與流程</summary>
-    <EditorialVisualImport text={text} gameId={gameId} password={password} onAppend={block => { if (editing) { setError("請先儲存目前條目，再加入圖片。"); return false; } if (parseEditorial(text).document.blocks.some(b => b.id === block.id)) { setNotice("此圖片已在稿件中。"); return true; } return change(text.replace(/規則整理稿 v1/, "規則整理稿 v2") + "\n\n## 圖片 " + block.id + "\n" + Object.entries(block.fields).map(([key, value]) => key + "：" + value).join("\n")); }} />
+    <EditorialVisualImport text={text} gameId={gameId} password={password} sessionActive={sessionActive} onAppend={block => { if (editing) { setError("請先儲存目前條目，再加入圖片。"); return false; } if (parseEditorial(text).document.blocks.some(b => b.id === block.id)) { setNotice("此圖片已在稿件中。"); return true; } return change(text.replace(/規則整理稿 v1/, "規則整理稿 v2") + "\n\n## 圖片 " + block.id + "\n" + Object.entries(block.fields).map(([key, value]) => key + "：" + value).join("\n")); }} />
     <EditorialFlowEditor text={text} disabled={editing || busy} onAppend={blocks => {
       if (editing || busy) return false;
       const existing = parseEditorial(text).document.blocks;
@@ -190,12 +193,14 @@ export default function EditorialManager() {
       <label className="my-3 block text-sm">差異種類<select className="input-euro ml-3 rounded-lg" value={diffFilter} onChange={e => setDiffFilter(e.target.value)}>{["", "新增", "修改", "刪除"].map(v => <option key={v} value={v}>{v || "全部差異"} {v ? diff.filter(d => d.change === v).length : diff.length}</option>)}</select></label>
       <div className="space-y-3">{diff.filter(d => !diffFilter || d.change === diffFilter).map(d => <details className="rounded-lg border border-grid-line p-4" key={d.id}><summary className="min-h-8 cursor-pointer font-semibold">{d.change} · {d.id}</summary><EditorialChanges before={d.before} after={d.after} /></details>)}</div>
       <div className="card-euro mt-5 rounded-lg p-5"><h2 className="text-xl font-semibold">發布規則</h2><details className="my-3"><summary className="cursor-pointer text-sm">只儲存草稿</summary><button disabled={busy || (!password && !sessionActive) || !release || (preview.draftIssues || validateDraft(preview.document)).length > 0 || !diff.length || !!rollback} className="btn-euro my-4 min-h-11 rounded-lg disabled:opacity-50" onClick={() => void run(async () => { const data = await request("/drafts", { text, base_version: release?.version || "" }); setDraft(data.version); setNotice("草稿已儲存到伺服器，尚未發布。"); })}>儲存伺服器草稿</button></details>
-        <p className="mb-4 text-sm leading-7">核對完成後即可發布。發布時會自動儲存草稿。</p><label className="flex items-start gap-3 text-sm leading-6"><input className="mt-1 h-5 w-5" type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />我已逐項核對原文、中文、數字、條件及例外，並確認以上差異可發布。</label>
-        <button disabled={busy || (!password && !sessionActive) || !release || !confirmed || (!rollback && !canSaveDraft) || preview.issues.length > 0} className="btn-euro-primary mt-4 min-h-11 rounded-lg px-5 disabled:opacity-50" onClick={() => void run(publishDraft)}>{busy ? "處理中…" : rollback ? "確認還原此版本" : "發布已確認版本"}</button>
+        <p className="mb-4 text-sm leading-7">先儲存伺服器草稿，再逐章核對。全部章節通過後才可整份發布。</p><label className="flex items-start gap-3 text-sm leading-6"><input className="mt-1 h-5 w-5" type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />我已逐項核對原文、中文、數字、條件及例外，並確認以上差異可發布。</label>
+        <button disabled={busy || (!password && !sessionActive) || !release || !confirmed || (!rollback && (!canSaveDraft || !chaptersApproved)) || preview.issues.length > 0} className="btn-euro-primary mt-4 min-h-11 rounded-lg px-5 disabled:opacity-50" onClick={() => void run(publishDraft)}>{busy ? "處理中…" : rollback ? "確認還原此版本" : "發布已確認版本"}</button>
       </div>
     </section>}
-    <section className="card-euro mt-6 rounded-lg p-5"><h2 className="text-xl font-semibold">歷史版本與草稿</h2><button disabled={busy || (!password && !sessionActive)} className="btn-euro my-3 min-h-11 rounded-lg disabled:opacity-50" onClick={() => void run(async () => { setHistory((await request("/history")).versions); })}>讀取版本紀錄</button><ul className="space-y-3">{history.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-grid-line py-3 text-sm"><span>{item.id.slice(0, 10)} · {new Date(item.created_at).toLocaleString("zh-TW")} · {item.published_at ? "曾發布" : "草稿"}</span><button className="btn-euro min-h-11 rounded-lg" disabled={busy} onClick={() => void run(async () => { const [data, current] = await Promise.all([request(`/versions/${item.id}`), request()]); setRelease(current); setPreview({ document: data.document, issues: validateEditorial(data.document) }); setRollback(item.id); setDraft(""); setConfirmed(false); setWorkspace("preview"); setNotice("已載入歷史版本，請預覽後回到發布頁。"); })}>預覽此版本</button></li>)}</ul></section>
+    {draft && !rollback && preview && <><EditorialChapterApproval key={draft} gameId={gameId} version={draft} document={preview.document} password={password} onComplete={setChaptersApproved} /><button className="btn-euro min-h-11 rounded-lg px-4" disabled={busy || (!password && !sessionActive)} onClick={() => void run(async () => { await request("/submit", { version: draft }); setNotice("已送審，玩家可勾選查看此待審版本。"); })}>送審並顯示待審規則</button></>}
+    {workspace === "publish" && sessionActive && <EditorialPublicRelease key={release?.version || gameId} base={base} />}
+    <section className="card-euro mt-6 rounded-lg p-5"><h2 className="text-xl font-semibold">歷史版本與草稿</h2><button disabled={busy || (!password && !sessionActive)} className="btn-euro my-3 min-h-11 rounded-lg disabled:opacity-50" onClick={() => void run(async () => { setHistory((await request("/history")).versions); })}>讀取版本紀錄</button><ul className="space-y-3">{history.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-grid-line py-3 text-sm"><span>{item.id.slice(0, 10)} · {new Date(item.created_at).toLocaleString("zh-TW")} · {item.published_at ? "曾發布" : "草稿"}</span><button className="btn-euro min-h-11 rounded-lg" disabled={busy} onClick={() => void run(async () => { const [data, current] = await Promise.all([request(`/versions/${item.id}`), request()]); setRelease(current); setPreview({ document: data.document, issues: validateEditorial(data.document) }); setRollback(item.published_at ? item.id : ""); setDraft(item.published_at ? "" : item.id); setChaptersApproved(false); setConfirmed(false); setWorkspace("preview"); setNotice("已載入歷史版本，請預覽後回到發布頁。"); })}>預覽此版本</button></li>)}</ul></section>
     </div>
-    <details className="my-4 rounded-lg border border-grid-line px-3"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">社群與補充</summary><EditorialCommunity gameId={gameId} password={password} /></details>
+    <details className="my-4 rounded-lg border border-grid-line px-3"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">社群與補充</summary><EditorialCommunity key={sessionActive || password ? "moderator" : "visitor"} gameId={gameId} password={password} sessionActive={sessionActive} publicRead /></details>
 </main>;
 }

@@ -13,7 +13,6 @@ interface PlayRecordModalProps {
   gameImage?: string;
   comment?: string;
   isAdmin?: boolean;
-  adminPassword?: string;
   viewerId?: string | null;
 }
 
@@ -64,6 +63,53 @@ function createInitialFormState(): RecordFormState {
   };
 }
 
+export interface ParsedScoreSegment {
+  raw: string;
+  playerName: string;
+  score: number | null;
+  markedWinner: boolean;
+}
+
+/**
+ * Parses both comma-separated ("小林: 75, 小陳: 118 👑", including player names with commas like "Chen, Yu: 118 👑, Lin: 75")
+ * and newline-separated score strings.
+ */
+export function parsePlayScoreSegments(text: string): ParsedScoreSegment[] {
+  if (!text || !text.trim()) return [];
+  return text
+    .split(/\r?\n|(?<=[:：]\s*-?\d+(?:\.\d+)?(?:\s*👑)?)\s*[,，]\s*/)
+    .map((segment) => segment.trim())
+    .filter(Boolean)
+    .map((raw) => {
+      const markedWinner = raw.includes("👑");
+      const cleaned = raw.replace(/👑/g, "").trim();
+      const match = cleaned.match(/^(.+?)[:：]\s*(-?\d+(?:\.\d+)?)$/);
+      if (!match) {
+        return { raw: cleaned, playerName: cleaned, score: null, markedWinner };
+      }
+      return {
+        raw: cleaned,
+        playerName: match[1].trim(),
+        score: Number(match[2]),
+        markedWinner,
+      };
+    });
+}
+
+export function getPlayWinnerInfo(play: PlayRecord): { winners: string[]; maxScore: number } | null {
+  const segments = parsePlayScoreSegments(play.scores).filter(
+    (seg): seg is ParsedScoreSegment & { score: number } => seg.score !== null && Number.isFinite(seg.score)
+  );
+  if (segments.length === 0) return null;
+  const maxScore = Math.max(...segments.map((s) => s.score));
+  const explicitWinners = segments.filter((s) => s.markedWinner).map((s) => s.playerName);
+  const scoreWinners = segments.filter((s) => s.score === maxScore).map((s) => s.playerName);
+  return {
+    winners: explicitWinners.length > 0 ? explicitWinners : scoreWinners,
+    maxScore,
+  };
+}
+
 export default function PlayRecordModal({
   open,
   onClose,
@@ -73,25 +119,24 @@ export default function PlayRecordModal({
   gameImage,
   comment,
   isAdmin = false,
-  adminPassword,
   viewerId,
 }: PlayRecordModalProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [plays, setPlays] = useState<PlayRecord[]>([]);
   const [playsLoading, setPlaysLoading] = useState(false);
+  const [playsError, setPlaysError] = useState(false);
   const [players, setPlayers] = useState<Player[]>([]);
   const [gatherings, setGatherings] = useState<{ title: string; start: string; gatheringPageId: string }[]>([]);
   const [activeTab, setActiveTab] = useState<"history" | "add">("history");
   const [recordForm, setRecordForm] = useState<RecordFormState>(createInitialFormState());
-  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const effectivePassword = adminPassword ?? password;
+  const [submitError, setSubmitError] = useState("");
 
   useEffect(() => {
-    if (!open || activeTab !== "add" || !effectivePassword) return;
+    if (!open || activeTab !== "add" || !isAdmin) return;
     const controller = new AbortController();
     void fetch("/api/meet", {
-      headers: { "x-boardgame-admin": effectivePassword },
+      headers: { "x-boardgame-admin-session": "1" },
       cache: "no-store",
       signal: controller.signal,
     }).then(async response => {
@@ -105,7 +150,7 @@ export default function PlayRecordModal({
       controller.abort();
       setGatherings([]);
     };
-  }, [open, activeTab, effectivePassword]);
+  }, [open, activeTab, isAdmin]);
 
   const filteredPlays = useMemo(() => {
     if (!viewerId) return plays;
@@ -114,6 +159,7 @@ export default function PlayRecordModal({
 
   const refreshPlays = useCallback(async () => {
     setPlaysLoading(true);
+    setPlaysError(false);
     try {
       const res = await fetch(`/api/plays?gameId=${encodeURIComponent(gameId)}`);
       if (!res.ok) {
@@ -123,6 +169,8 @@ export default function PlayRecordModal({
       }
       const data = (await res.json()) as PlayRecord[];
       setPlays(data);
+    } catch {
+      setPlaysError(true);
     } finally {
       setPlaysLoading(false);
     }
@@ -151,42 +199,24 @@ export default function PlayRecordModal({
   useEffect(() => {
     if (activeTab === "add") {
       setRecordForm(createInitialFormState());
+      setSubmitError("");
     }
   }, [activeTab]);
 
-  const parseScore = (text: string) => {
-    const lines = text.split("\n");
-    const playerScoresMap: Record<string, number> = {};
-    lines.forEach((line) => {
-      const match = line.match(/[:：]\s*(\d+)/);
-      if (match) {
-        const score = parseInt(match[1]);
-        playerScoresMap[line] = score;
-      }
-    });
-    return playerScoresMap;
-  };
-
-  const getWinnerInfo = (play: PlayRecord) => {
-    const parsed = parseScore(play.scores);
-    const entries = Object.entries(parsed);
-    if (entries.length === 0) return null;
-    let maxScore = -1;
-    let winner = "";
-    entries.forEach(([name, score]) => {
-      if (score > maxScore) {
-        maxScore = score;
-        winner = name;
-      }
-    });
-    return { winner, maxScore };
-  };
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   const hallOfFame = useMemo(() => {
-    let max = -1;
+    let max = Number.NEGATIVE_INFINITY;
     let record: PlayRecord | null = null;
     plays.forEach((p) => {
-      const info = getWinnerInfo(p);
+      const info = getPlayWinnerInfo(p);
       if (info && info.maxScore > max) {
         max = info.maxScore;
         record = p;
@@ -224,10 +254,15 @@ export default function PlayRecordModal({
 
   // ---- Submit Handler ----
   const submitPlay = async () => {
-    if (recordForm.playerScores.length === 0) return;
+    setSubmitError("");
+    const validScores = recordForm.playerScores.filter((entry) => entry.playerId.trim().length > 0);
+    if (validScores.length === 0) {
+      setSubmitError("請至少選擇一位參與玩家。");
+      return;
+    }
     setSubmitting(true);
     try {
-      const playerScores = recordForm.playerScores.map((entry) => ({
+      const playerScores = validScores.map((entry) => ({
         playerId: entry.playerId,
         score: entry.score,
         isWinner: recordForm.isCoop ? (recordForm.coopResult === "Win") : entry.isWinner,
@@ -237,10 +272,10 @@ export default function PlayRecordModal({
       const payload: Record<string, unknown> = {
         gameId,
         date: recordForm.date,
+        location: recordForm.location.trim() || "未註明",
         playerScores,
         notes: recordForm.notes || undefined,
       };
-      if (recordForm.location) payload.location = recordForm.location;
       if (recordForm.notes) payload.notes = recordForm.notes;
       if (recordForm.gatheringPageId) payload.gatheringPageId = recordForm.gatheringPageId;
 
@@ -248,7 +283,6 @@ export default function PlayRecordModal({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(recordForm.gatheringPageId ? { "x-boardgame-admin": effectivePassword } : {}),
         },
         body: JSON.stringify(payload),
       });
@@ -256,12 +290,18 @@ export default function PlayRecordModal({
       if (res.ok) {
         await refreshPlays();
         setRecordForm(createInitialFormState());
+        setSubmitError("");
         setActiveTab("history");
       } else {
-        const errText = await res.text();
-        console.error("Submit failed:", errText);
-        alert(`提交失敗: ${errText}`);
+        const errData = await res.json().catch(() => null);
+        const msg =
+          typeof errData?.error === "string"
+            ? errData.error
+            : "無法儲存遊玩紀錄，請確認欄位與管理員權限後重試。";
+        setSubmitError(msg);
       }
+    } catch {
+      setSubmitError("無法儲存遊玩紀錄，請檢查網路連線後重試。");
     } finally {
       setSubmitting(false);
     }
@@ -278,9 +318,10 @@ export default function PlayRecordModal({
       <div className="relative max-w-4xl w-[90vw] max-h-[85vh] flex flex-col bg-white rounded-xl shadow-2xl overflow-hidden">
         {/* 3. Modal Header (Fixed at top) */}
         <div className="flex items-center justify-between px-6 py-4 border-b shrink-0 bg-white">
-          <h2 className="text-lg font-bold text-gray-900">
-            遊玩紀錄 — {gameName}
-          </h2>
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">遊玩紀錄 — {gameName}</h2>
+            <a className="inline-flex min-h-11 items-center text-sm underline" href={`/knowledge?${new URLSearchParams({ q: gameName })}`}>查這款遊戲的規則</a>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -353,9 +394,7 @@ export default function PlayRecordModal({
                 )}
               </div>
             </div>
-            <p className="text-sm text-gray-600 leading-relaxed text-center">
-              {comment || "暫無介紹"}
-            </p>
+            {comment?.trim() && <p className="text-sm text-gray-600 leading-relaxed text-center">{comment}</p>}
           </div>
 
           {/* Right: Content Area */}
@@ -377,6 +416,8 @@ export default function PlayRecordModal({
                       <div className="text-center text-gray-500 py-10">
                         載入中...
                       </div>
+                    ) : playsError ? (
+                      <div role="alert" className="py-10 text-center">無法載入遊玩紀錄。<button type="button" className="ml-2 min-h-11 underline" onClick={() => void refreshPlays()}>重新載入</button></div>
                     ) : filteredPlays.length === 0 ? (
                       <div className="py-16 text-center text-gray-500">
                         目前還沒有這款遊戲的遊玩紀錄。
@@ -393,7 +434,8 @@ export default function PlayRecordModal({
                         </thead>
                         <tbody>
                           {filteredPlays.map((play) => {
-                            const winner = getWinnerInfo(play);
+                            const winner = getPlayWinnerInfo(play);
+                            const segments = parsePlayScoreSegments(play.scores);
                             return (
                               <tr
                                 key={play.id}
@@ -407,33 +449,25 @@ export default function PlayRecordModal({
                                     "—"}
                                 </td>
                                 <td className="px-3 py-3 text-sm font-medium">
-                                  {play.scores
-                                    .split(",")
-                                    .map((s, i) => {
-                                      const isWinner =
-                                        winner &&
-                                        s.includes(":") &&
-                                        winner.winner.includes(
-                                          s.split(":")[0]
-                                        );
-                                      return (
-                                        <span
-                                          key={i}
-                                          className={
-                                            isWinner
-                                              ? "text-yellow-600 font-bold"
-                                              : "text-gray-700"
-                                          }
-                                        >
-                                          {s.trim()}
-                                          {isWinner ? " 👑" : ""}
-                                          {i <
-                                          play.scores.split(",").length - 1
-                                            ? ", "
-                                            : ""}
-                                        </span>
-                                      );
-                                    })}
+                                  {segments.map((seg, i) => {
+                                    const isWinner =
+                                      seg.markedWinner ||
+                                      Boolean(winner && winner.winners.includes(seg.playerName));
+                                    return (
+                                      <span
+                                        key={i}
+                                        className={
+                                          isWinner
+                                            ? "text-yellow-600 font-bold"
+                                            : "text-gray-700"
+                                        }
+                                      >
+                                        {seg.raw}
+                                        {isWinner ? " 👑" : ""}
+                                        {i < segments.length - 1 ? ", " : ""}
+                                      </span>
+                                    );
+                                  })}
                                 </td>
                                 <td className="px-3 py-3 text-sm text-gray-400">
                                   —
@@ -779,20 +813,10 @@ export default function PlayRecordModal({
                     </button>
                   </div>
 
-                  {/* Password (if not pre-configured) */}
-                  {!adminPassword && (
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-medium text-gray-500">
-                        管理員密碼
-                      </label>
-                      <input
-                        type="password"
-                        placeholder="輸入密碼"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
-                      />
-                    </div>
+                  {submitError && (
+                    <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+                      {submitError}
+                    </p>
                   )}
 
                   {/* Submit Button */}

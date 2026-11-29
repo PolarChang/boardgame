@@ -57,18 +57,6 @@ export default function FilterBar({
   return (
     <div className="border-b border-grid-line bg-parchment-light px-6 py-4 sm:px-8">
       <div className="mx-auto flex max-w-7xl flex-col gap-5">
-        {/* Smart Filter Tags - Curated Shortcuts */}
-        <div>
-          <p className="mb-2 font-heading text-xs font-semibold uppercase tracking-widest text-ink-light">
-            策劃精選
-          </p>
-          <SmartFilterTags
-            tags={smartFilterTags}
-            activeTagId={activeSmartFilterId}
-            onTagClick={onSmartFilterClick}
-          />
-        </div>
-
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:gap-8">
           {/* Player Count */}
           <div className="flex-[2]">
@@ -123,7 +111,7 @@ export default function FilterBar({
           {/* Max Play Time Slider */}
           <label className="flex-1 text-sm">
             <span className="mb-2 block font-heading text-xs font-semibold uppercase tracking-widest text-ink-light">
-              最長時間：{maxPlayTime >= 9999 ? "3小時以上" : `${maxPlayTime} 分鐘`}
+              最長時間：{maxPlayTime >= 9999 ? "不限時間" : `${maxPlayTime} 分鐘`}
             </span>
             <input
               type="range"
@@ -150,7 +138,7 @@ export default function FilterBar({
                   : "border border-grid-line bg-transparent text-ink-light hover:border-brass hover:bg-brass/5 hover:text-ink"
               }`}
             >
-              3小時以上
+              不限時間
             </button>
           </label>
 
@@ -214,6 +202,18 @@ export default function FilterBar({
             </select>
           </div>
         </div>
+        {/* Smart Filter Tags - Curated Shortcuts */}
+        <div>
+          <p className="mb-2 font-heading text-xs font-semibold uppercase tracking-widest text-ink-light">
+            策劃精選
+          </p>
+          <SmartFilterTags
+            tags={smartFilterTags}
+            activeTagId={activeSmartFilterId}
+            onTagClick={onSmartFilterClick}
+          />
+        </div>
+
       </div>
     </div>
   );

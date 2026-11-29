@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import SiteNavigation from "@/components/SiteNavigation";
 import { Cinzel, DM_Sans, Cormorant_Garamond, Noto_Sans_TC } from "next/font/google";
 import "./globals.css";
 
@@ -30,7 +31,7 @@ const notoSansTC = Noto_Sans_TC({
 });
 
 export const metadata: Metadata = {
-  title: "Board Game Collection — Euro-Classic Ledger",
+  title: "桌遊拾間 · 找到下一場好遊戲",
   description:
     "BoardGameGeek collection showcase and tracker — Premium Euro-Classic Edition",
 };
@@ -63,49 +64,20 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full parchment-bg text-ink antialiased" style={{ fontFamily: "var(--font-noto-sans-tc), var(--font-dm-sans), system-ui, sans-serif" }}>
-        <header className="border-b border-grid-line bg-parchment-light/95 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-4 sm:px-8">
+        <a href="#site-content" className="skip-navigation">跳到主要內容</a>
+        <header className="site-header border-b border-grid-line bg-parchment-light/95 backdrop-blur">
+          <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-4">
             <Link
               href="/"
               className="font-heading text-sm font-bold tracking-wider text-ink hover:text-brass transition-colors"
             >
-              Board Game Collection
+              <span className="site-brand-mark" aria-hidden="true">拾</span> 桌遊拾間
             </Link>
-            <nav className="flex items-center gap-1">
-              <Link
-                href="/"
-                className="rounded-lg px-3 py-1.5 text-sm font-semibold text-ink-light transition hover:bg-brass/10 hover:text-ink"
-              >
-                遊戲牆
-              </Link>
-              <Link
-                href="/dashboard"
-                className="rounded-lg px-3 py-1.5 text-sm font-semibold text-ink-light transition hover:bg-brass/10 hover:text-ink"
-              >
-                戰績表
-              </Link>
-              <Link
-                href="/picks"
-                className="rounded-lg px-3 py-1.5 text-sm font-semibold text-ink-light transition hover:bg-brass/10 hover:text-ink"
-              >
-                精選推薦
-              </Link>
-              <Link
-                href="/rules"
-                className="rounded-lg px-3 py-1.5 text-sm font-semibold text-ink-light transition hover:bg-brass/10 hover:text-ink"
-              >
-                規則查詢
-              </Link>
-              <Link
-                href="/knowledge"
-                className="rounded-lg px-3 py-1.5 text-sm font-semibold text-ink-light transition hover:bg-brass/10 hover:text-ink"
-              >
-                規則管理
-              </Link>
-            </nav>
+            <Link href="/search" className="inline-flex min-h-11 items-center text-sm underline">全站搜尋</Link>
+            <SiteNavigation />
           </div>
         </header>
-        {children}
+        <div id="site-content" tabIndex={-1}>{children}</div>
       </body>
     </html>
   );

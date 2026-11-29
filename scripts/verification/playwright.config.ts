@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: "flows.e2e.ts",
+  testMatch: "*.e2e.ts",
   testIgnore: ["integration.e2e.ts", "model.e2e.ts", "pdf.e2e.ts", "inventory.e2e.ts"],
   workers: 1,
   retries: 0,

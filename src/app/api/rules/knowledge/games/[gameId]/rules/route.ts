@@ -8,6 +8,9 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ gameId: string }> },
 ) {
+  if (process.env.KNOWLEDGE_LOCAL_ONLY === "true") {
+    return NextResponse.json({ rules: [], mode: "local-only", message: "請從原書圖文或已發布整理稿閱讀；本機模式不查詢舊雲端擷取資料。" }, { headers: { "Cache-Control": "private, no-store" } });
+  }
   const { gameId } = await context.params;
   const limit = Math.min(Math.max(Number(request.nextUrl.searchParams.get("limit")) || 500, 1), 1000);
   try {

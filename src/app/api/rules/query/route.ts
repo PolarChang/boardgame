@@ -4,6 +4,7 @@ const RULES_API_URL = process.env.BOARDGAME_RULES_API_URL || "http://localhost:8
 const RULES_API_KEY = process.env.RULES_API_KEY;
 
 export async function POST(req: NextRequest) {
+  if (process.env.KNOWLEDGE_LOCAL_ONLY === "true") return NextResponse.json({ error: "已切換地端處理，請使用規則整理頁的本機匯入與問答。", code: "local_only" }, { status: 410 });
   try {
     const body = await req.json();
     const { query, game, top_k } = body;

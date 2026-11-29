@@ -2,6 +2,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET, POST, PUT, DELETE } from "./route";
 
 const context = (action: string) => ({ params: Promise.resolve({ gameId: "game", action: action.split("/") }) });
+it("routes public pending reads without forwarding management credentials", async () => {
+  vi.stubEnv("KNOWLEDGE_PRIVATE_API_URL", "https://private.test");
+  vi.stubEnv("BOARDGAME_RULES_API_URL", "https://public.test");
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ version: "a".repeat(64), document: { blocks: [] } })));
+  vi.stubGlobal("fetch", fetcher);
+  const result = await GET(new Request(`https://site.test/api?public=1&identifier=${"a".repeat(64)}`, { headers: { "X-Knowledge-Admin": "secret" } }), context("pending"));
+  expect(result.status).toBe(200);
+  expect(fetcher.mock.calls[0][0]).toBe(`https://public.test/api/knowledge/games/game/editorial/pending?identifier=${"a".repeat(64)}`);
+  expect(fetcher.mock.calls[0][1].headers["X-Knowledge-Admin"]).toBe("");
+  expect(result.headers.get("Cache-Control")).toBe("private, no-store");
+});
+
 it("proxies digest-bound original page images without caching or allowing writes", async () => {
   vi.stubEnv("KNOWLEDGE_PRIVATE_API_URL", "");
   vi.stubEnv("BOARDGAME_RULES_API_URL", "http://127.0.0.1:8013");
@@ -196,4 +208,92 @@ it("validates login, uses an HttpOnly session, blocks cross-origin writes and lo
   expect((await POST(new Request("http://localhost/api", { method: "POST", headers: { ...headers, origin: "https://other.test" }, body: "{}" }), context(`imports/${"a".repeat(32)}/ask`))).status).toBe(403);
   await DELETE(new Request("http://localhost/api", { method: "DELETE", headers }), context("session"));
   expect(await (await GET(new Request("http://localhost/api", { headers }), context("session"))).json()).toEqual({ authenticated: false });
+});
+
+it("keeps Vercel large-file failures from falling back to its request-size limit", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("BOARDGAME_RULES_API_URL", "https://upstream.test");
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ detail: "not configured" }, { status: 503 }));
+  vi.stubGlobal("fetch", fetcher);
+  const request = new Request("https://site.test/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Knowledge-Admin": "admin" },
+    body: JSON.stringify({ content_type: "application/pdf", size: 4_500_000 }),
+  });
+  const response = await POST(request, context("visuals/upload-url"));
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ code: "direct_upload_unavailable" });
+});
+
+it("uses the private management session before forwarding only the document URL to the cloud reader", async () => {
+  vi.stubEnv("KNOWLEDGE_PRIVATE_API_URL", "https://private.test");
+  vi.stubEnv("KNOWLEDGE_PRIVATE_API_KEY", "private-api");
+  vi.stubEnv("BOARDGAME_RULES_API_URL", "https://cloud.test");
+  vi.stubEnv("RULES_API_KEY", "cloud-api");
+  vi.stubEnv("GOOGLE_DOCS_READER_KEY", "reader-key");
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ detail: "denied" }, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ authenticated: true }))
+    .mockResolvedValueOnce(Response.json({ text: "Test document" }));
+  vi.stubGlobal("fetch", fetcher);
+  const url = "https://docs.google.com/document/d/fixture/edit";
+  const request = (key?: string) => new Request("https://site.test/api", {
+    method: "POST", body: JSON.stringify({ url, unrelated: "drop me" }),
+    headers: { Origin: "https://site.test", ...(key ? { "X-Knowledge-Admin": key } : {}) },
+  });
+
+  expect((await POST(request(), context("google-doc"))).status).toBe(401);
+  expect(fetcher).not.toHaveBeenCalled();
+  expect((await POST(request("denied"), context("google-doc"))).status).toBe(401);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const result = await POST(request("verified"), context("google-doc"));
+  expect(await result.json()).toEqual({ text: "Test document" });
+  expect(fetcher.mock.calls[1][0].href).toBe("https://private.test/api/knowledge/games/game/editorial/session");
+  expect(fetcher.mock.calls[1][1].headers).toEqual({ "X-Knowledge-Admin": "verified", "X-Rules-API-Key": "private-api" });
+  expect(fetcher.mock.calls[2][0].href).toBe("https://cloud.test/api/internal/editorial/google-doc");
+  expect(fetcher.mock.calls[2][1].headers).toEqual({ "Content-Type": "application/json", "X-Rules-API-Key": "cloud-api", "X-Docs-Reader-Key": "reader-key" });
+  expect(JSON.parse(fetcher.mock.calls[2][1].body)).toEqual({ url });
+});
+
+it("requires the private admin session before routing community moderation to the public store", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("NEXT_PUBLIC_COMMUNITY_GOOGLE_CLIENT_ID", "client");
+  vi.stubEnv("COMMUNITY_PROXY_SECRET", "test-community-secret");
+  vi.stubEnv("KNOWLEDGE_PRIVATE_API_URL", "https://private.test");
+  vi.stubEnv("BOARDGAME_RULES_API_URL", "https://cloud.test");
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ authenticated: false }))
+    .mockResolvedValueOnce(Response.json({ authenticated: true }))
+    .mockResolvedValueOnce(Response.json({ items: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  const route = context("community/review");
+  expect((await GET(new Request("https://site.test/api"), route)).status).toBe(401);
+  expect(fetcher).not.toHaveBeenCalled();
+  const request = () => new Request("https://site.test/api", { headers: { "X-Knowledge-Admin": "admin", "X-Community-Moderation": "forged" } });
+  expect((await GET(request(), route)).status).toBe(503);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const result = await GET(request(), route);
+  expect(await result.json()).toEqual({ items: [] });
+  expect(fetcher.mock.calls[2][0]).toBe("https://cloud.test/api/knowledge/games/game/editorial/community/review");
+  expect(fetcher.mock.calls[2][1].headers).toMatchObject({ "X-Knowledge-Admin": "", "X-Community-Moderation": expect.stringMatching(/^[a-f0-9]{64}$/) });
+});
+
+it("forwards bounded upload chunks as opaque bytes to the private import service", async () => {
+  vi.stubEnv("KNOWLEDGE_STAGED_UPLOAD", "1");
+  vi.stubEnv("KNOWLEDGE_PRIVATE_API_URL", "https://private.test");
+  vi.stubEnv("KNOWLEDGE_PRIVATE_API_KEY", "private-api");
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ part: 0 }));
+  vi.stubGlobal("fetch", fetcher);
+  const path = `imports/staged/${"a".repeat(64)}/0`;
+  const input = new Uint8Array([37, 80, 68, 70]);
+  const unauthenticated = new Request("https://site.test/api?size=4", { method: "PUT", body: input });
+  expect((await PUT(unauthenticated, context(path))).status).toBe(401);
+  expect(fetcher).not.toHaveBeenCalled();
+  const authenticated = new Request("https://site.test/api?size=4", {
+    method: "PUT", headers: { "X-Knowledge-Admin": "admin" }, body: input,
+  });
+  expect((await PUT(authenticated, context(path))).status).toBe(200);
+  expect(fetcher.mock.calls[0][0]).toBe(`https://private.test/api/knowledge/games/game/editorial/${path}?size=4`);
+  expect(new Uint8Array(fetcher.mock.calls[0][1].body)).toEqual(input);
+  expect(fetcher.mock.calls[0][1].headers["Content-Type"]).toBe("application/octet-stream");
 });

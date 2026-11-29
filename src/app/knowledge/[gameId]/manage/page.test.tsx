@@ -97,7 +97,7 @@ it("stages imports, preserves the original, and backs it up before applying", as
   expect(localStorage.getItem("knowledge-editorial-draft:v1:test-game")).toBe("replacement");
 });
 
-it("saves automatically on publish and reuses the saved draft when retrying", async () => {
+it("requires chapter approval before publishing and reuses the saved draft when retrying", async () => {
   const text = `# 規則整理稿 v1
 ## 文件 META
 遊戲：測試遊戲
@@ -140,6 +140,7 @@ PDF頁碼：1
       if (++publishAttempts === 1) return { ok: false, json: async () => ({ error: "請重試發布" }) };
       return { ok: true, json: async () => ({ version: "draft-1" }) };
     }
+    if (url.includes("/review/")) return { ok: true, json: async () => ({ chapters: [{id: "chapter:C1", title: "行動", approved: 1, block_ids: ["R-1"], note: "", reviewed_at: null}] }) };
     return { ok: true, json: async () => ({ version: "", document: null }) };
   }));
   render(<Manager />);
@@ -147,6 +148,10 @@ PDF頁碼：1
   await screen.findByText(/目前正式版：尚未發布/);
   fireEvent.change(screen.getByLabelText("管理密碼"), { target: { value: "test" } });
   fireEvent.click(screen.getByRole("button", { name: "版本與發布" }));
+  expect(screen.getByRole("button", { name: "發布已確認版本" })).toBeDisabled();
+  fireEvent.click(screen.getByText("只儲存草稿", { exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "儲存伺服器草稿" }));
+  await screen.findByText("1／1 章通過，全部通過後才可整份發布。");
   fireEvent.click(screen.getByRole("checkbox", { name: /已逐項核對/ }));
   fireEvent.click(screen.getByRole("button", { name: "發布已確認版本" }));
   await screen.findByText("請重試發布");

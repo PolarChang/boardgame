@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Expand, Minus, Plus, X } from "lucide-react";
 
-export type RuleImage = { id: string; label: string; src: string; alt: string; provenance: string };
+export type RuleImage = { id: string; label: string; src: string; alt: string; sourceHref?: string; provenance: string };
 
 function SourceImage({ image, width = 100, onOpen }: { image: RuleImage; width?: number; onOpen?: () => void }) {
   const [failed, setFailed] = useState(false);
@@ -56,7 +56,7 @@ export default function RuleImageViewer({ images, caption, sourceHref, compact =
       </div>
       <p className="rule-image-provenance">{image.provenance}</p>
       <div ref={scroller} className="rule-image-scroller" tabIndex={0} role="region" aria-label="原圖捲動區"><SourceImage key={image.src} image={image} width={zoom} /></div>
-      <footer><span>放大後可上下、左右滑動；關閉後回到原本位置。</span>{sourceHref && <a href={sourceHref} target="_blank" rel="noopener noreferrer">開啟來源 PDF ↗</a>}</footer>
+      <footer><span>放大後可上下、左右滑動；關閉後回到原本位置。</span>{(image.sourceHref || sourceHref) && <a href={image.sourceHref || sourceHref} target="_blank" rel="noopener noreferrer">開啟來源 PDF ↗</a>}</footer>
     </dialog>}
   </figure>;
 }

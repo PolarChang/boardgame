@@ -5,6 +5,7 @@ import { resolve, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 
+/** @param {{sha: string, checks?: Record<string, string>, provenance?: string} | null} evidence */
 export function planObservation(rules, files, candidate, evidence = null) {
   if (rules.schema !== 1 || rules.mode !== "observe" || !Array.isArray(rules.rules)) throw new Error("Unsupported trusted rule schema/mode");
   const triggered = rules.rules.filter(rule => files.some(file => rule.patterns.some(pattern => new RegExp(pattern).test(file))));
@@ -20,7 +21,8 @@ export function planObservation(rules, files, candidate, evidence = null) {
   return {mode:"observe",candidate,triggeredRules:triggered.map(rule => rule.id),checks:results,wouldBlock:reasons.length > 0,reasons};
 }
 
-export async function observe({cwd = process.cwd(),base,candidate,files,evidence,output}) {
+/** @param {{cwd?: string, base: string, candidate: string, files: string[], evidence?: Parameters<typeof planObservation>[3], output: string}} options */
+export async function observe({cwd = process.cwd(),base,candidate,files,evidence = undefined,output}) {
   if (!/^[a-f0-9]{40}$/.test(base) || !/^[a-f0-9]{40}$/.test(candidate)) throw new Error("Immutable base and candidate SHAs required");
   const source = execFileSync("git",["show",`${base}:scripts/verification/observe-rules.json`],{cwd,encoding:"utf8"});
   const report = {...planObservation(JSON.parse(source),files,candidate,evidence),base,rulesSha256:createHash("sha256").update(source).digest("hex"),rulesSource:`${base}:scripts/verification/observe-rules.json`};

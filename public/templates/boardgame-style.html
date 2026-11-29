@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>桌遊圖鑑｜互動範本</title>
+<style>
+  :root { color-scheme: light; --paper:#f7f4eb; --ink:#17372e; --line:#d2cbbc; --gold:#775621; --white:#fffdf6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:1rem/1.65 system-ui,sans-serif; }
+  h1,h2,h3,.brand { font-family:"Noto Serif TC","PMingLiU",Georgia,serif; line-height:1.2; }
+  h1 { font-size:clamp(2.8rem,8vw,6rem); margin:0 0 14px; }
+  h2 { font-size:2rem; margin:0 0 12px; }
+  h3 { margin:0 0 8px; }
+  p { margin:0 0 12px; }
+  header { background:var(--ink); color:var(--white); }
+  nav,main { max-width:1120px; margin:auto; padding-inline:clamp(18px,5vw,58px); }
+  nav { min-height:64px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .brand { font-weight:bold; font-size:1.2rem; }
+  nav a { color:inherit; text-underline-offset:4px; }
+  nav .demo { color:#ede0c6; }
+  .demo,.meta { color:#555a4a; font-size:.9rem; }
+  .feature { margin:28px 0 0; border-radius:16px; overflow:hidden; position:relative; isolation:isolate; min-height:340px; display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:22px; padding:clamp(24px,5vw,60px); color:#fff4d5; background:var(--feature-color,#264c54); }
+  .feature h1 { font-size:clamp(2.65rem,6vw,5rem); }
+  .feature-copy { position:relative; z-index:1; }
+  .feature-copy p { max-width:26ch; }
+  .feature-action { background:#f7d78c; color:#213a30; border-color:#f7d78c; font-weight:700; margin-top:8px; }
+  .feature-action:hover { background:#fff0bf; }
+  .feature-art { display:grid; place-items:center; min-height:210px; perspective:680px; }
+  .game-box { width:min(100%,250px); aspect-ratio:1.2; display:grid; place-content:center; text-align:center; gap:8px; padding:15px; border:6px double #f6df9f; border-radius:6px; background:#142b2966; box-shadow:10px 12px 0 #10241f, 18px 26px 25px #0006; transform:rotate(-8deg) rotateY(-12deg); font:clamp(1.3rem,3vw,2rem)/1.1 Georgia,serif; }
+  .game-box strong { font-size:clamp(3rem,7vw,6rem); font-weight:400; }
+  .feature-picker { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0 40px; }
+  .feature-picker button { border-radius:8px; border-color:var(--line); }
+  .feature-picker button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:var(--white); }
+  .intro { margin-bottom:16px; }
+  .filters { display:flex; align-items:end; flex-wrap:wrap; gap:10px; }
+  label { display:grid; gap:4px; font-weight:600; }
+  label:first-child { flex:1 1 240px; }
+  input,select,button { font:inherit; color:inherit; border:1px solid #918772; border-radius:4px; padding:8px 12px; background:var(--white); }
+  input { width:100%; min-width:0; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--ink); background:#ece5d5; }
+  :focus-visible { outline:3px solid var(--gold); outline-offset:4px; }
+  .section-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-top:24px; border-bottom:1px solid var(--line); }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:16px 0 56px; }
+  .card { display:block; width:100%; padding:0; overflow:hidden; text-align:left; background:var(--white); }
+  .card span { display:block; }
+  .cover { min-height:158px; display:grid !important; place-items:center; padding:22px; color:#fff4d5; background:var(--cover); }
+  .emblem { width:100%; border:1px solid #f5dfaa90; padding:20px 8px; text-align:center; font:1.75rem/1.1 Georgia,serif; }
+  .emblem small { display:block; margin-bottom:7px; font-size:1.25rem; }
+  .caption { padding:14px; }
+  .name { font-size:1.15rem; font-weight:700; }
+  .detail { padding:28px 0 56px; }
+  .detail-head { padding:28px; margin:20px 0; color:#fff4d5; background:var(--ink); }
+  .workspace { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; margin-top:16px; }
+  .panel { background:var(--white); border:1px solid var(--line); padding:clamp(16px,3vw,28px); }
+  .primary { background:var(--ink); color:var(--white); }
+  .primary:hover { background:#385647; }
+  blockquote { margin:16px 0; padding-left:14px; border-left:3px solid #a88142; }
+  [hidden] { display:none !important; }
+  @media (max-width:680px) {
+    .grid, .workspace, .feature { grid-template-columns:1fr; }
+    .feature { gap:8px; }
+    .feature-art { min-height:154px; }
+    .game-box { width:min(75%,180px); }
+    .feature-picker button { padding:8px 4px; }
+  }
+</style>
+<header><nav><a class="brand" id="browse" href="#library">桌遊圖鑑</a><span class="demo">互動範本 · 虛構遊戲</span></nav></header>
+<main>
+  <section id="catalog">
+    <section class="feature" id="feature" aria-label="精選桌遊">
+      <div class="feature-copy" aria-live="polite">
+        <p>精選桌遊</p>
+        <h1 id="feature-title"></h1>
+        <p id="feature-description"></p>
+        <button class="feature-action" id="feature-open">查看遊戲</button>
+      </div>
+      <div class="feature-art" aria-hidden="true">
+        <div class="game-box"><strong id="feature-symbol"></strong><span id="feature-english"></span></div>
+      </div>
+    </section>
+    <div class="feature-picker" id="feature-picker" role="group" aria-label="切換精選桌遊"></div>
+    <div class="intro" id="library">
+      <h2>今晚玩什麼？</h2>
+      <p>依人數和時間找一款適合的桌遊。</p>
+    </div>
+    <form id="filters" class="filters" role="search">
+      <label>遊戲名稱 <input id="query" type="search" placeholder="搜尋中文或英文名稱"></label>
+      <label>遊玩人數 <select id="players"><option value="">不限</option><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option><option value="5">5 人</option></select></label>
+      <label>遊玩時間 <select id="minutes"><option value="">不限</option><option value="30">30 分鐘內</option><option value="60">60 分鐘內</option><option value="90">90 分鐘內</option></select></label>
+      <button type="reset">清除篩選</button>
+    </form>
+    <div class="section-head"><h3>桌遊列表</h3><p id="count" class="meta" role="status"></p></div>
+    <div id="games" class="grid"></div>
+    <p id="empty" hidden>找不到符合條件的桌遊。試試其他名稱或放寬篩選條件。</p>
+  </section>
+  <section id="detail" class="detail" hidden>
+    <button id="back">返回桌遊列表</button>
+    <div class="detail-head"><h2 id="title" tabindex="-1"></h2><p id="summary"></p></div>
+    <button id="rules" class="primary" aria-expanded="false" aria-controls="workspace">查規則</button>
+    <div id="workspace" class="workspace" hidden>
+      <article class="panel">
+        <h3>規則問答範例</h3>
+        <p id="question"></p>
+        <p id="answer"></p>
+        <button id="citation" aria-controls="source" aria-expanded="false"></button>
+      </article>
+      <aside id="source" class="panel" hidden>
+        <h3 id="source-title" tabindex="-1">規則書摘錄</h3>
+        <p id="reference" class="meta"></p>
+        <blockquote id="excerpt"></blockquote>
+        <button id="close-source">回到回答</button>
+      </aside>
+    </div>
+  </section>
+</main>
+<script>
+  const games = [
+    { name:"河港商路", english:"Harbor Routes", symbol:"⚓", color:"#264c54", min:2, max:4, minutes:60,
+      description:"規劃航線，把貨物送到合約指定的港口。",
+      question:"貨物送達後，什麼時候領取報酬？", answer:"卸下貨物後立刻領取報酬。", page:6,
+      excerpt:"船隻抵達合約指定的港口並卸下貨物時，立即領取該合約所列的報酬。" },
+    { name:"林間郵差", english:"Woodland Post", symbol:"✉", color:"#40503a", min:2, max:5, minutes:30,
+      description:"沿著林間小徑，把信件送到下一站。",
+      question:"可以經過分岔口再決定方向嗎？", answer:"可以。抵達分岔口時再選擇下一條路。", page:4,
+      excerpt:"郵差抵達分岔口時，從該路口連接的路徑中選一條繼續移動。" },
+    { name:"古城議會", english:"City Council", symbol:"♜", color:"#654039", min:3, max:5, minutes:90,
+      description:"提出議案、爭取同盟，決定古城的下一步。",
+      question:"表決平手時會怎麼處理？", answer:"平手時提案擱置。", page:8,
+      excerpt:"若贊成票與反對票相同，將該提案移至擱置區，本輪不再表決。" }
+  ];
+  const element = (id) => document.getElementById(id);
+  const filters = element("filters");
+  const catalog = element("catalog");
+  const detail = element("detail");
+  const workspace = element("workspace");
+  const source = element("source");
+  const citation = element("citation");
+  const rules = element("rules");
+  let returnTarget;
+  let featuredGame;
+
+  const featureButtons = games.map((game) => {
+    const button = document.createElement("button");
+    button.textContent = game.name;
+    button.addEventListener("click", () => showFeature(game));
+    return button;
+  });
+  element("feature-picker").replaceChildren(...featureButtons);
+
+  function showFeature(game) {
+    featuredGame = game;
+    element("feature").style.setProperty("--feature-color", game.color);
+    element("feature-title").textContent = game.name;
+    element("feature-description").textContent = game.description;
+    element("feature-symbol").textContent = game.symbol;
+    element("feature-english").textContent = game.english;
+    featureButtons.forEach((button, index) => {
+      button.setAttribute("aria-pressed", String(games[index] === game));
+    });
+  }
+
+  function setExpanded(button, panel, expanded) {
+    panel.hidden = !expanded;
+    button.setAttribute("aria-expanded", String(expanded));
+  }
+
+  function openGame(game, trigger) {
+    returnTarget = trigger;
+    element("title").textContent = game.name;
+    element("summary").textContent = game.english + " ／ " + game.min + "–" + game.max + " 人 ／ " + game.minutes + " 分鐘";
+    element("question").textContent = game.question;
+    element("answer").textContent = game.answer;
+    citation.textContent = "查看原文 · 第 " + game.page + " 頁";
+    element("reference").textContent = game.name + " ／ 基本版 v1.0 ／ 第 " + game.page + " 頁";
+    element("excerpt").textContent = game.excerpt;
+    setExpanded(rules, workspace, false);
+    setExpanded(citation, source, false);
+    catalog.hidden = true;
+    detail.hidden = false;
+    element("title").focus();
+    window.scrollTo(0, 0);
+  }
+
+  function renderGames() {
+    const query = element("query").value.trim().toLowerCase();
+    const players = Number(element("players").value);
+    const minutes = Number(element("minutes").value);
+    const matching = games.filter((game) => {
+      return (game.name + " " + game.english.toLowerCase()).includes(query)
+        && (!players || (players >= game.min && players <= game.max))
+        && (!minutes || game.minutes <= minutes);
+    });
+    const cards = matching.map((game) => {
+      const card = document.createElement("button");
+      card.className = "card";
+      card.style.setProperty("--cover", game.color);
+      card.innerHTML = '<span class="cover" aria-hidden="true"><span class="emblem"><small></small></span></span><span class="caption"><span class="name"></span><span class="meta"></span></span>';
+      card.querySelector("small").textContent = game.symbol;
+      card.querySelector(".emblem").append(game.english);
+      card.querySelector(".name").textContent = game.name;
+      card.querySelector(".meta").textContent = game.min + "–" + game.max + " 人 ／ " + game.minutes + " 分鐘";
+      card.addEventListener("click", () => openGame(game, card));
+      return card;
+    });
+    element("games").replaceChildren(...cards);
+    element("count").textContent = matching.length + " 款遊戲";
+    element("empty").hidden = matching.length > 0;
+  }
+
+  filters.addEventListener("submit", (event) => event.preventDefault());
+  filters.addEventListener("input", renderGames);
+  filters.addEventListener("reset", () => requestAnimationFrame(renderGames));
+  element("feature-open").addEventListener("click", (event) => openGame(featuredGame, event.currentTarget));
+  element("browse").addEventListener("click", (event) => {
+    event.preventDefault();
+    detail.hidden = true;
+    catalog.hidden = false;
+    element("library").scrollIntoView();
+    element("query").focus({ preventScroll:true });
+  });
+  element("back").addEventListener("click", () => {
+    detail.hidden = true;
+    catalog.hidden = false;
+    returnTarget.focus();
+  });
+  rules.addEventListener("click", () => setExpanded(rules, workspace, workspace.hidden));
+  citation.addEventListener("click", () => {
+    setExpanded(citation, source, true);
+    element("source-title").focus();
+  });
+  element("close-source").addEventListener("click", () => {
+    setExpanded(citation, source, false);
+    citation.focus();
+  });
+  showFeature(games[0]);
+  renderGames();
+</script>
+</html>

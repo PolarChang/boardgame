@@ -1,46 +1,11 @@
 ﻿import { Suspense } from 'react';
 import Link from 'next/link';
 import {
-  BOARDGAME_NEWS_URL,
   type BoardGameNewsData,
   type BoardGameNewsEntry,
 } from '@/lib/boardgamenews';
-import { extractGamesFromPayload, getVisiblePlayerCountSections, normalizeCloudGamesToPlayerSections } from '@/lib/picks';
-
-const DEFAULT_ALL_GAMES_URL = 'https://drive.google.com/uc?export=download&id=1iDZSWtUakQ9gOkpYnQcWxoJ2lS9aLaFT';
-
-async function getPicks(): Promise<BoardGameNewsData> {
-  const cloudUrl = process.env.ALL_GAMES_JSON_URL ?? DEFAULT_ALL_GAMES_URL;
-
-  if (cloudUrl) {
-    try {
-      const cloudRes = await fetch(cloudUrl, {
-        next: { revalidate: 3600 },
-      });
-
-      if (cloudRes.ok) {
-        const payload = await cloudRes.json();
-        const sections = normalizeCloudGamesToPlayerSections(extractGamesFromPayload(payload));
-
-        return Object.fromEntries(
-          sections.map((section) => [String(section.count), section.games]),
-        ) as BoardGameNewsData;
-      }
-    } catch (error) {
-      console.error('Failed to load cloud all_games.json for picks:', error);
-    }
-  }
-
-  const res = await fetch(BOARDGAME_NEWS_URL, {
-    next: { revalidate: 3600 },
-  });
-
-  if (!res.ok) {
-    throw new Error('無法載入 BoardGameNews 精選推薦');
-  }
-
-  return res.json();
-}
+import { getVisiblePlayerCountSections } from '@/lib/picks';
+import { getPicks } from "@/lib/picks-source";
 
 function formatBestPlayers(entry: BoardGameNewsEntry): string {
   const nums = entry.best_for
@@ -87,9 +52,12 @@ function PlayerCountSection({
             >
               <div className='relative h-44 bg-parchment-dark'>
                 {game.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={game.image}
                     alt={primaryName}
+                    loading='lazy'
+                    decoding='async'
                     className='h-full w-full object-contain p-3'
                   />
                 ) : (
@@ -216,24 +184,18 @@ export default async function PicksPage({
 
   return (
     <div className='mx-auto max-w-7xl px-6 py-10 sm:px-8'>
-      <div className='mb-10'>
+      <div className='mb-4'>
         <h1 className='font-heading text-3xl font-bold tracking-wide text-ink'>
-          BoardGameNews 精選推薦
+          精選推薦
         </h1>
-        <p className='mt-2 text-sm text-ink-light'>
-          根據各玩家人數的最佳遊戲清單，這些遊戲在該人數下特別受到推薦。
-        </p>
-        <p className='mt-1 text-xs text-ink-muted'>
-          資料來源：BoardGameNews（每週二至週六自動更新）
-        </p>
       </div>
 
       <div className='brass-border-thin mb-6 rounded-sm bg-parchment-light p-5'>
         <div className='flex flex-col gap-3 text-sm text-ink-light sm:flex-row sm:items-end sm:justify-between'>
-          <div>
-            <span className='font-semibold text-ink'>篩選邏輯：</span>
-            每款遊戲會出現在符合 <span className='font-semibold text-brass'>Best For</span> 條件的玩家人數區段中。
-          </div>
+          <details className='order-last'>
+            <summary className='min-h-11 cursor-pointer py-3'>推薦依據</summary>
+            <p>依 BoardGameNews 的最佳遊玩人數分組，每週二至週六更新。</p>
+          </details>
           <form method='get' action='/picks' className='flex flex-wrap items-center gap-2'>
             <label htmlFor='count' className='text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted'>
               最佳人數

@@ -1,11 +1,16 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  turbopack: { root: __dirname },
   images: {
     remotePatterns: [
       {
         protocol: "https",
         hostname: "cf.geekdo-images.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "boardgamegeek.com",
+        pathname: "/**",
       },
     ],
   },

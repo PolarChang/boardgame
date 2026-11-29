@@ -1,18 +1,20 @@
-import { getGamesFromNotion } from "@/lib/notion";
+import { getCollectionGames } from "@/lib/collection-games";
 import GameGallery from "@/components/GameGallery";
 import type { NotionGame } from "@/lib/types";
+import { readSpotlightSettings } from "@/lib/collection-spotlight-storage";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   let games: NotionGame[] = [];
   let error: string | null = null;
+  const spotlightSettings = readSpotlightSettings().catch(() => null);
 
   try {
-    games = await getGamesFromNotion();
+    games = await getCollectionGames();
   } catch (e) {
     console.error("Failed to fetch games from Notion:", e);
-    error = "Cannot load games from Notion. Please check API configuration.";
+    error = "暫時無法載入遊戲。請重新整理。";
   }
 
   if (error) {
@@ -25,5 +27,5 @@ export default async function Home() {
     );
   }
 
-  return <GameGallery initialGames={games} />;
+  return <GameGallery initialGames={games} initialSpotlightItems={(await spotlightSettings)?.items} />;
 }

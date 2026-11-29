@@ -114,3 +114,13 @@ describe("editorial import", () => {
     expect(searchEditorial(doc, "物資", "", "工人", "2", "基本遊戲")).toHaveLength(0);
   });
 });
+
+it("matches colloquial repayment questions without exchanging equal and greater-than thresholds", () => {
+  const doc = { blocks: [
+    { kind: "FAQ", id: "equal", fields: { 問題: "國庫付息後剛好剩 50，會自動還款嗎？" } },
+    { kind: "FAQ", id: "greater", fields: { 問題: "國庫付息後超過 50，會自動還款嗎？" } },
+  ] };
+  expect(searchEditorial(doc, "國庫正好剩５０元會自己還錢嗎").map(b => b.id)).toEqual(["equal"]);
+  expect(searchEditorial(doc, "國庫多於50元會自己還錢嗎").map(b => b.id)).toEqual(["greater"]);
+  expect(searchEditorial(doc, "國庫少於50元會自己還錢嗎")).toEqual([]);
+});

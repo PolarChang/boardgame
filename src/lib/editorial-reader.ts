@@ -20,7 +20,10 @@ export function pdfPageLink(value: string, pageText: string) {
     const url = new URL(value);
     if (!["https:", "http:"].includes(url.protocol)) return null;
     const page = pages(pageText)[0];
-    const directPdf = /\.pdf$/i.test(url.pathname);
+    const googleDocumentPdf = url.origin === "https://docs.google.com"
+      && /^\/document\/d\/[\w-]+\/export$/.test(url.pathname)
+      && url.searchParams.get("format") === "pdf";
+    const directPdf = /\.pdf$/i.test(url.pathname) || googleDocumentPdf;
     if (page && directPdf) url.hash = `page=${page}`;
     return { href: url.href, page: directPdf ? page : undefined };
   } catch { return null; }
@@ -37,4 +40,55 @@ export function entryPages(doc: EditorialDocument, block: EditorialBlock, source
 export function sourcePageCount(source?: EditorialBlock): number {
   const count = Number(source?.fields.PDF頁數);
   return Number.isInteger(count) && count > 0 && count <= 1000 ? count : 0;
+}
+
+export const FULL_RULES_QUERY_KEYS = ["q", "block", "category", "topic", "source", "page", "flow", "node"] as const;
+
+export function hasFullRulesQueryParams(searchParams: URLSearchParams): boolean {
+  return FULL_RULES_QUERY_KEYS.some((key) => searchParams.has(key));
+}
+
+export function resolveInitialPendingId(
+  view: "rules" | "source" | "questions" | "community",
+  hasFormalDocument: boolean,
+  pendingVersions: { id: string; submitted_at: string }[] | undefined,
+  requestedPendingId: string
+): string {
+  if (view === "questions") return "";
+  const candidates = pendingVersions || [];
+  if (requestedPendingId && candidates.some((item) => item.id === requestedPendingId)) {
+    return requestedPendingId;
+  }
+  if (!hasFormalDocument) {
+    return candidates[0]?.id || "";
+  }
+  return "";
+}
+
+export function reconcileRestoredLocationSearch(
+  currentHref: string,
+  savedState: unknown
+): { updatedUrl: URL; restoredY: number } | null {
+  if (!savedState || typeof savedState !== "object") return null;
+  const candidate = savedState as { search?: unknown; y?: unknown };
+  if (typeof candidate.search !== "string" || typeof candidate.y !== "number" || !Number.isFinite(candidate.y) || candidate.y < 0) {
+    return null;
+  }
+  const url = new URL(currentHref);
+  const hasExplicitNonLibraryParams = [...url.searchParams.keys()].some((key) => key !== "library");
+  const savedParams = new URLSearchParams(candidate.search);
+  savedParams.delete("library");
+  const currentParams = new URLSearchParams(url.search);
+  currentParams.delete("library");
+  savedParams.sort();
+  currentParams.sort();
+
+  if (!hasExplicitNonLibraryParams || savedParams.toString() === currentParams.toString()) {
+    if (url.searchParams.has("library")) {
+      savedParams.set("library", url.searchParams.get("library")!);
+    }
+    url.search = savedParams.toString();
+    return { updatedUrl: url, restoredY: candidate.y };
+  }
+  return null;
 }

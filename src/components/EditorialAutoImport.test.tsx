@@ -105,3 +105,17 @@ it("shows existing imports after session restoration without a refresh click", a
   expect(await screen.findByText("已有規則.pdf")).toBeVisible();
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it("does not send an oversized multipart request after a hosted direct-upload failure", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({
+    error: "大檔案直傳未啟用。請使用不超過 4 MB 的來源檔案。",
+    code: "direct_upload_unavailable",
+  }, { status: 503 }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<EditorialAutoImport gameId="game" password="admin" disabled={false} onPreview={vi.fn()} />);
+  const file = new File([new Uint8Array(4_500_000)], "big.pdf", { type: "application/pdf" });
+  fireEvent.change(screen.getByLabelText("選擇規則書或圖片"), { target: { files: [file] } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("請使用不超過 4 MB");
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(fetcher.mock.calls[0][0]).toMatch(/\/visuals\/upload-url$/);
+});

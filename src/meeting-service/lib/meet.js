@@ -176,30 +176,37 @@ function mutate(db,action,b,uid,admin){
  if(!e.confirmed){e.confirmed=true;e.log.push('主辦人已確認成團')}
  return;
  }
- if(action==='requestCompanionChange'||action==='resolveCompanionChange'){
+ if(['requestCompanionChange','resolveCompanionChange','editCompanion'].includes(action)){
  const leader=row?.groupId?e.rows.find(entry=>entry.groupId===row.groupId&&entry.groupLeader):null;
- assert(!e.draft&&leader&&row!==leader&&row.status===leader.status&&row.status!=='取消'&&!leader.cancellationRequestedAt,'找不到可變更的同行者');
+ assert((!e.draft||action!=='requestCompanionChange')&&leader&&row!==leader&&row.status===leader.status&&row.status!=='取消'&&!leader.cancellationRequestedAt,'找不到可變更的同行者');
  const validateName=value=>{
  const name=clean(value,40);
  assert(typeof value==='string'&&value.trim().length<=40&&name,'請填寫有效的替補暱稱');
  assert(!party(e,leader).some(member=>member!==row&&member.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()),'同團暱稱不可重複');
  return name;
  };
- if(action==='requestCompanionChange'){
- if(leader.uid!==uid&&!admin)fail('限該團主揪操作',403);
- assert(!row.changeRequest&&['remove','replace'].includes(b.kind),'已有待處理申請或操作無效');
- row.changeRequest={kind:b.kind,...(b.kind==='replace'?{name:validateName(b.name)}:{})};
- delete row.changeResult;
- }else{
- assert(row.changeRequest&&['approve','reject'].includes(b.decision),'找不到待處理申請');
- if(b.decision==='approve'){
- if(row.changeRequest.kind==='remove'){row.status='取消';row.cancelledAt=new Date().toISOString();row.due=0}
+ const applyChange=change=>{
+ if(change.kind==='remove'){row.status='取消';row.cancelledAt=new Date().toISOString();row.due=0}
  else{
- const name=validateName(row.changeRequest.name);
+ const name=validateName(change.name);
  assert(row.paid===0&&!row.attend,'已有收款或出席紀錄，請先處理再換人');
  row.name=name;
  }
+ };
+ if(action!=='resolveCompanionChange'){
+ if(action==='requestCompanionChange'&&leader.uid!==uid&&!admin)fail('限該團主揪操作',403);
+ assert(!row.changeRequest&&['remove','replace'].includes(b.kind),'已有待處理申請或操作無效');
+ const change={kind:b.kind,...(b.kind==='replace'?{name:validateName(b.name)}:{})};
+ if(action==='editCompanion'){
+ applyChange(change);
+ delete row.changeResult;
+ return;
  }
+ row.changeRequest=change;
+ delete row.changeResult;
+ }else{
+ assert(row.changeRequest&&['approve','reject'].includes(b.decision),'找不到待處理申請');
+ if(b.decision==='approve')applyChange(row.changeRequest);
  delete row.changeRequest;
  row.changeResult=b.decision;
  }

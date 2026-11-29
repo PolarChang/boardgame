@@ -3,12 +3,13 @@
 import { X, Search } from "lucide-react";
 
 interface SearchBarProps {
+  disabled?: boolean;
   searchTerm: string;
   onChange: (value: string) => void;
   onClear: () => void;
 }
 
-export default function SearchBar({ searchTerm, onChange, onClear }: SearchBarProps) {
+export default function SearchBar({ searchTerm, onChange, onClear, disabled }: SearchBarProps) {
   return (
     <div className="relative">
       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
@@ -16,6 +17,7 @@ export default function SearchBar({ searchTerm, onChange, onClear }: SearchBarPr
       </div>
       <input
         type="text"
+        disabled={disabled}
         value={searchTerm}
         onChange={(e) => onChange(e.target.value)}
         placeholder="搜尋桌遊名稱（中文/英文）..."

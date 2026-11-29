@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import net from "node:net";
 import { games, release, sourceHtml } from "./fixtures.mjs";
+import { qaQuestion, qaAnswer, qaRelease, qaSourceHtml } from "./qa-fixture.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const port = 3026;
@@ -33,12 +34,15 @@ for (const file of ["package.json", "package-lock.json", "scripts/verification/f
   hashes[file] = createHash("sha256").update(await readFile(join(root,file))).digest("hex");
 }
 await writeFile(join(snapshot, "package.json"), JSON.stringify({ private: true }));
-await writeFile(join(snapshot, "next.config.mjs"), `export default { experimental: { externalDir: true }, turbopack: { root: ${JSON.stringify(root)} } };`);
+await writeFile(join(snapshot, "next.config.mjs"), `export default { devIndicators: false, experimental: { externalDir: true }, turbopack: { root: ${JSON.stringify(root)} } };`);
 // Keep the real Home logic; swap only its external data adapter.
-const home = await readFile(join(snapshot, "src/app/page.tsx"), "utf8");
-if (!home.includes('from "@/lib/notion"')) throw new Error("Home adapter changed; review isolation before continuing");
-await writeFile(join(snapshot, "src/app/page.tsx"), home.replace('from "@/lib/notion"', 'from "@/lib/verification-data"'));
-await writeFile(join(snapshot, "src/lib/verification-data.ts"), `export async function getGamesFromNotion() { return ${JSON.stringify(games)}; }`);
+for (const path of ["src/app/page.tsx", "src/app/games/[id]/page.tsx"]) {
+  const file = join(snapshot, path);
+  const page = await readFile(file, "utf8");
+  if (!page.includes('from "@/lib/collection-games"')) throw new Error("Collection adapter changed");
+  await writeFile(file, page.replace('from "@/lib/collection-games"', 'from "@/lib/verification-data"'));
+}
+await writeFile(join(snapshot, "src/lib/verification-data.ts"), `export async function getCollectionGames() { return ${JSON.stringify(games)}; }`);
 // Avoid font downloads; retain the real layout, navigation and CSS. Not a typography test.
 let layout = await readFile(join(snapshot, "src/app/layout.tsx"), "utf8");
 layout = layout.replace(/^import .* from "next\/font\/google";\r?\n/m, "");
@@ -56,24 +60,40 @@ if (fault === "ignore-time") {
   await writeFile(file, source.replace(trigger, "false"));
 }
 const published = release(`http://127.0.0.1:${port}`);
+const qaPublished = qaRelease(`http://127.0.0.1:${port}`);
+const qaImage = await readFile(join(root, "scripts/verification/assets/hegemony-page-16.png"));
+for (const file of ["scripts/verification/qa-fixture.mjs", "scripts/verification/qa.e2e.ts"]) hashes[file] = createHash("sha256").update(await readFile(join(root, file))).digest("hex");
+hashes["qa-original-image"] = createHash("sha256").update(qaImage).digest("hex");
 if (fault === "wrong-source") published.document.blocks.find(block => block.id === "S1").fields.網址 = `http://127.0.0.1:${port}/verification-source#page-1`;
 const api = join(snapshot, "src/app/api/[...path]");
 await mkdir(api, { recursive: true });
 await writeFile(join(api, "route.ts"), `export async function GET(request: Request) {
  const p = new URL(request.url).pathname;
- if (p === '/api/rules/knowledge/games') return Response.json({games:[{id:'harbor',name:'驗證港灣'}]});
+ if (p === '/api/games') return Response.json(${JSON.stringify(games)});
+ if (p === '/api/rules/knowledge/games') return Response.json({games:[{id:'harbor',name:'驗證港灣'},{id:'hegemony',name:'Hegemony'}]});
  if (p === '/api/rules/knowledge/games/harbor/editorial') return Response.json(${JSON.stringify(published)});
+ if (p === '/api/rules/knowledge/games/hegemony/editorial') return Response.json(${JSON.stringify(qaPublished)});
  return Response.json({error:'Isolated fixture: no handler'}, {status:404});
 }
 export async function POST(request: Request) {
+ if (new URL(request.url).pathname === '/api/rules/knowledge/games/hegemony/editorial/ask') {
+   const body = await request.json();
+   if (body.question === ${JSON.stringify(qaQuestion)}) return Response.json({answer:${JSON.stringify(qaAnswer)},citations:['R1'],kind:'faq'});
+   if (body.question === '服務失敗測試') return Response.json({error:'測試問答服務不可用'}, {status:503});
+   return Response.json({answer:'請補充判斷時點與公司工資等級，不能直接判定。',citations:[],kind:'clarification',missing_context:['stage']});
+ }
  return Response.json({error:'Writes disabled'}, {status:403});
 }
 export const PUT = POST, PATCH = POST, DELETE = POST;`);
 await mkdir(join(snapshot, "src/app/verification-source"), { recursive: true });
 await writeFile(join(snapshot, "src/app/verification-source/route.ts"), `export function GET() { return new Response(${JSON.stringify(sourceHtml)}, {headers:{'content-type':'text/html; charset=utf-8'}}); }`);
+await mkdir(join(snapshot, "src/app/verification-hegemony-source"), { recursive: true });
+await writeFile(join(snapshot, "src/app/verification-hegemony-source/route.ts"), `export function GET() { return new Response(${JSON.stringify(qaSourceHtml)}, {headers:{'content-type':'text/html; charset=utf-8'}}); }`);
+await mkdir(join(snapshot, "public"), { recursive: true });
+await writeFile(join(snapshot, "public/verification-hegemony-original.png"), qaImage);
 const metadata = { head: execFileSync("git", ["rev-parse", "HEAD"], {cwd:root, encoding:"utf8"}).trim(),
   scope: "browser E2E with fixture adapters; not real backend integration", snapshot, fault, sourceHashes: hashes,
-  fixtureHash: createHash("sha256").update(JSON.stringify({games, release:published,sourceHtml})).digest("hex"),
+  fixtureHash: createHash("sha256").update(JSON.stringify({games, release:published,sourceHtml,qaPublished,qaQuestion,qaAnswer,qaSourceHtml})).digest("hex"),
   adapters: ["Home data import", "Google fonts disabled", "API handlers replaced", "synthetic HTML original"] };
 await writeFile(join(root, "tmp/verification/version.json"), JSON.stringify(metadata, null, 2));
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(PATH|SYSTEMROOT|WINDIR|TEMP|TMP|COMSPEC|PATHEXT|USERPROFILE|APPDATA|LOCALAPPDATA)$/i.test(key)));

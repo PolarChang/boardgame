@@ -5,7 +5,8 @@ it("verifies the existing password without creating a player", async () => {
   const request=vi.fn().mockResolvedValue(new Response("{}",{status:200}));
   vi.stubGlobal("fetch",request);
   expect(await verifyCollectionAdmin("existing-password")).toBe(true);
-  expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({password:"existing-password",names:["__verify__"]});
+  expect(request.mock.calls[0][0]).toBe("/api/collection/session");
+  expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({password:"existing-password"});
 });
 it("does not grant login for an incorrect password", async () => {
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response("{}",{status:401})));

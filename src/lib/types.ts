@@ -12,6 +12,7 @@ export interface BggGame {
 
 export interface NotionGame {
   pageId: string;
+  collectionRevision?: string;
   bggId: number;
   name: string;
   chineseName?: string;
@@ -30,6 +31,9 @@ export interface NotionGame {
   playCount: number;
   bggLink: string;
   /** Score field labels configured in Notion (multi-select). If empty/undefined, use legacy single score. */
+  mechanics?: string[];
+  playFeel?: string[];
+  description?: string;
   scoreFields?: string[];
   /** Victory condition labels configured in Notion (multi-select). e.g. ["⚔️ 軍事壓制", "🔬 科技壟斷", "🏛️ 民用比分"] */
   victoryConditions?: string[];
@@ -83,6 +87,7 @@ export interface PlayLog {
   players: PlayLogPlayer[];
   endgamePhotoUrl?: string;
   notes?: string;
+  nextSessionReminder?: string;
   /** Top-level victory condition (how the game ended), e.g. "⚔️ 軍事壓制" */
   victoryCondition?: string;
 }

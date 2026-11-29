@@ -1,21 +1,27 @@
 "use client";
-import "./collection.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { SlidersHorizontal, Shuffle, LockKeyhole, BookOpen } from "lucide-react";
+import { SlidersHorizontal, Shuffle, LockKeyhole } from "lucide-react";
 import type { NotionGame, SmartFilterTag } from "@/lib/types";
 import FilterBar from "./FilterBar";
+import GameComparison from "./GameComparison";
 import GameCard from "./GameCard";
 import { createSmartFilterTags } from "./SmartFilterTags";
 import SearchBar from "./SearchBar";
 import ViewToggle from "./ViewToggle";
+import ResumeReading from "./ResumeReading";
+import CollectionMeetings from "./CollectionMeetings";
+import CollectionSpotlight from "./CollectionSpotlight";
+import CollectionSpotlightEditor from "./CollectionSpotlightEditor";
+import { collectionThemes, defaultSpotlightItems, type CollectionTheme, type SpotlightItem } from "@/lib/collection-spotlight";
 import type { ViewMode } from "./ViewToggle";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
-import { verifyCollectionAdmin } from "@/lib/collection-admin";
+import { getCollectionAdmin, lockCollectionAdmin, verifyCollectionAdmin } from "@/lib/collection-admin";
 
 interface GameGalleryProps {
   initialGames: NotionGame[];
+  initialSpotlightItems?: SpotlightItem[];
 }
 
 type SortBy = "rating_desc" | "weight_desc" | "weight_asc";
@@ -24,8 +30,6 @@ function getMaxPlayTimeLimit() {
   return 180; // 3 hours
 }
 
-const AUTH_TOKEN_KEY = "boardgame_auth_token";
-const AUTH_DURATION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
 
 const VIEW_MODE_KEY = "boardgame_view_mode";
 
@@ -47,48 +51,54 @@ function getContainerClass(mode: ViewMode): string {
   return `grid gap-6 p-6 sm:p-8 ${getGridClass(mode)}`;
 }
 
-export default function GameGallery({ initialGames }: GameGalleryProps) {
+export default function GameGallery({ initialGames, initialSpotlightItems = defaultSpotlightItems }: GameGalleryProps) {
+  const [candidates,setCandidates] = useState<NotionGame[]>([]);
+  const [comparing,setComparing] = useState(false);
+  const [candidatesReady,setCandidatesReady] = useState(false);
+  useEffect(() => {
+    try {
+      const ids:unknown = JSON.parse(sessionStorage.getItem("collection-candidates.v1") || "[]");
+      if (Array.isArray(ids)) setCandidates([...new Set(ids)].slice(0,3).flatMap(id => initialGames.find(game=>game.pageId===id) ?? []));
+    } catch { /* Comparison remains available without tab storage. */ }
+    setCandidatesReady(true);
+  }, [initialGames]);
+  useEffect(() => {
+    if (!candidatesReady) return;
+    try { sessionStorage.setItem("collection-candidates.v1",JSON.stringify(candidates.map(game=>game.pageId))); } catch {}
+  },[candidates,candidatesReady]);
+  const [spotlightItems, setSpotlightItems] = useState(initialSpotlightItems);
   const [playerCount, setPlayerCount] = useState<number | null>(null);
   const [maxPlayTime, setMaxPlayTime] = useState(() =>
-    getMaxPlayTimeLimit()
+    9999
   );
   const [minWeight, setMinWeight] = useState(1);
   const [sortBy, setSortBy] = useState<SortBy>("rating_desc");
-  const [adminPassword, setAdminPassword] = useState("");
-  const isAdmin = adminPassword !== "";
-  const restoredFromStorage = useRef(false);
-  const adminAuthRequest = useRef(0);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [lockError, setLockError] = useState("");
   const [adminChecking, setAdminChecking] = useState(false);
+  const adminAuthRequest = useRef(0);
+  const adminDialog = useRef<HTMLDialogElement>(null);
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const restoredFromStorage = useRef(false);
 
   // Search & View Mode
   const [searchTerm, setSearchTerm] = useState("");
   const [viewMode, setViewMode] = useLocalStorage<ViewMode>(VIEW_MODE_KEY, "grid");
 
-  // On mount, restore auth token from localStorage
   useEffect(() => {
+    try { const notice = sessionStorage.getItem("collection-add-notice"); if (notice) { setAddGameNotice(notice); sessionStorage.removeItem("collection-add-notice"); } } catch {}
     if (restoredFromStorage.current) return;
-    try {
-      const raw = localStorage.getItem(AUTH_TOKEN_KEY);
-      if (raw) {
-        const data = JSON.parse(raw);
-        if (data.expiry > Date.now() && data.password) {
-          const version = ++adminAuthRequest.current;
-          void verifyCollectionAdmin(data.password).then(valid => {
-            if (version !== adminAuthRequest.current) return;
-            if (valid) setAdminPassword(data.password);
-            else localStorage.removeItem(AUTH_TOKEN_KEY);
-          }).catch(() => { /* Keep the saved state for a later service retry. */ });
-        } else {
-          localStorage.removeItem(AUTH_TOKEN_KEY);
-        }
-      }
-    } catch {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-    }
     restoredFromStorage.current = true;
+    const version = ++adminAuthRequest.current;
+    void getCollectionAdmin().then(active => {
+      if (version === adminAuthRequest.current) setIsAdmin(active);
+    }).catch(() => {});
   }, []);
   const [newBggId, setNewBggId] = useState("");
   const [isAdding, setIsAdding] = useState(false);
+  const [addGameNotice, setAddGameNotice] = useState("");
+  const [addGameError, setAddGameError] = useState("");
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [pickedGame, setPickedGame] = useState<NotionGame | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -99,6 +109,8 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
   const [ownershipFilter, setOwnershipFilter] = useState<'Owned' | 'All'>('Owned');
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [bestPlayerCountOnly, setBestPlayerCountOnly] = useState(false);
+  const [spotlightTheme, setSpotlightTheme] = useState<CollectionTheme | null>(null);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
 
   // Smart Filter Tags
   const [activeSmartFilterId, setActiveSmartFilterId] = useState<string | null>(null);
@@ -130,10 +142,11 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
 
   const handleSmartFilterClick = useCallback(
     (tag: SmartFilterTag | null) => {
+      setSpotlightTheme(current => current?.id === "quick" ? null : current);
       if (tag === null) {
         setActiveSmartFilterId(null);
         setMinWeight(1);
-        setMaxPlayTime(maxPlayTimeLimit);
+        setMaxPlayTime(9999);
         return;
       }
       setActiveSmartFilterId(tag.id);
@@ -141,7 +154,7 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
       setMinWeight(filters.minWeight);
       setMaxPlayTime(filters.maxPlayTime);
     },
-    [maxPlayTimeLimit]
+    []
   );
 
   const searchedGames = useMemo(() => {
@@ -155,13 +168,89 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
     });
   }, [initialGames, searchTerm]);
 
+  const [mechanic, setMechanic] = useState("");
+  const [feel, setFeel] = useState("");
+  const controls = useMemo(() => ({playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel}), [playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel]);
+  const [applied, setApplied] = useState<typeof controls | null>(null);
+  useEffect(() => {
+    const desktop = window.matchMedia?.("(min-width: 768px)");
+    const resize = () => {
+      if (desktop?.matches) {
+        setApplied(null);
+        setIsFilterExpanded(false);
+      }
+    };
+    desktop?.addEventListener("change", resize);
+    return () => desktop?.removeEventListener("change", resize);
+  }, []);
+  const effective = applied ?? controls;
+  const [locationReady, setLocationReady] = useState(false);
+  useEffect(() => {
+    function restore() {
+      const query = new URLSearchParams(window.location.search);
+      const count = Number(query.get("players"));
+      const time = Number(query.get("minutes"));
+      const weight = Number(query.get("weight"));
+      const sort = query.get("sort");
+      setSearchTerm(query.get("q") || "");
+      setPlayerCount(Number.isInteger(count) && count >= 1 && count <= 5 ? count : null);
+      setMaxPlayTime(time >= 15 && time <= 180 && time % 15 === 0 ? time : 9999);
+      setMinWeight(weight >= 1 && weight <= 5 ? weight : 1);
+      setSortBy(sort === "weight_desc" || sort === "weight_asc" ? sort : "rating_desc");
+      setShowExpansions(query.get("expansions") === "1");
+      setOwnershipFilter(query.get("ownership") === "all" ? "All" : "Owned");
+      setBestPlayerCountOnly(query.get("best") === "1");
+      setMechanic(query.get("mechanic") || "");
+      setFeel(query.get("feel") || "");
+      setActiveSmartFilterId(smartFilterTags.find(tag => tag.id === query.get("preset"))?.id ?? null);
+      setSpotlightTheme(collectionThemes.find(theme => theme.id === query.get("theme")) ?? null);
+      setApplied(null);
+      setIsFilterExpanded(false);
+      setLocationReady(true);
+    }
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [smartFilterTags]);
+  const collectionQuery = new URLSearchParams();
+  const parameters = {
+    q: searchTerm, players: effective.playerCount, minutes: effective.maxPlayTime < 9999 && effective.maxPlayTime,
+    weight: effective.minWeight > 1 && effective.minWeight, sort: effective.sortBy !== "rating_desc" && effective.sortBy,
+    expansions: effective.showExpansions && "1", ownership: effective.ownershipFilter === "All" && "all",
+    best: effective.bestPlayerCountOnly && "1", mechanic: effective.mechanic, feel: effective.feel,
+    preset: effective.activeSmartFilterId, theme: effective.spotlightTheme?.id,
+  };
+  for (const [key,value] of Object.entries(parameters)) if (value) collectionQuery.set(key,String(value));
+  const collectionSearch = collectionQuery.toString();
+  useEffect(() => {
+    if (!locationReady) return;
+    const url = new URL(window.location.href);
+    for (const key of ["q","players","minutes","weight","sort","expansions","ownership","best","mechanic","feel","preset","theme"]) url.searchParams.delete(key);
+    new URLSearchParams(collectionSearch).forEach((value,key) => url.searchParams.set(key,value));
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state,"",url);
+  }, [collectionSearch, locationReady]);
+
+  function closeFilters(cancel: boolean) {
+    if (cancel && applied) {
+      setPlayerCount(applied.playerCount); setMaxPlayTime(applied.maxPlayTime); setMinWeight(applied.minWeight);
+      setSortBy(applied.sortBy); setShowExpansions(applied.showExpansions); setOwnershipFilter(applied.ownershipFilter);
+      setActiveSmartFilterId(applied.activeSmartFilterId); setBestPlayerCountOnly(applied.bestPlayerCountOnly);
+      setSpotlightTheme(applied.spotlightTheme); setMechanic(applied.mechanic); setFeel(applied.feel);
+    }
+    setApplied(null);
+    setIsFilterExpanded(false);
+  }
   const filteredGames = useMemo(() => {
+    const {playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel} = effective;
     let games = searchedGames.filter((game) => {
       if (!showExpansions && game.type === 'Expansion') return false;
       if (ownershipFilter === 'Owned' && game.ownership !== 'Owned') return false;
+      if (spotlightTheme && !spotlightTheme.matches(game)) return false;
 
+      if (mechanic && game.mechanics?.length && !game.mechanics.includes(mechanic)) return false;
+      if (feel && game.playFeel?.length && !game.playFeel.includes(feel)) return false;
       if (playerCount !== null) {
-        if (game.minPlayers > playerCount || game.maxPlayers < playerCount) {
+        if (game.minPlayers > playerCount || (game.maxPlayers > 0 && game.maxPlayers < playerCount)) {
           return false;
         }
       }
@@ -176,9 +265,11 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
 
       // Best player count toggle: only show games where playerCount is in bestPlayers
       if (bestPlayerCountOnly && playerCount !== null) {
-        if (!game.bestPlayers || game.bestPlayers.trim() === "") return false;
-        const bestNums = game.bestPlayers.split(",").map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
-        if (!bestNums.includes(playerCount)) return false;
+        const supports = game.bestPlayers?.split(",").some(part => {
+          const [low, high = low] = part.trim().split(/[-–]/).map(Number);
+          return low <= playerCount && playerCount <= high;
+        });
+        if (game.bestPlayers?.trim() && !supports) return false;
       }
 
       return true;
@@ -207,7 +298,7 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
     }
 
     return games;
-  }, [searchedGames, playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, smartFilterTags, bestPlayerCountOnly]);
+  }, [searchedGames, effective, smartFilterTags]);
 
   const closePicker = useCallback(() => {
     setPickerVisible(false);
@@ -260,15 +351,40 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
 
   const showEmptySearch = searchTerm.trim().length > 0 && filteredGames.length === 0;
 
+  function missing(game: NotionGame) {
+    return [
+      effective.playerCount && (!game.minPlayers || !game.maxPlayers) && "人數",
+      effective.playerCount && effective.bestPlayerCountOnly && !game.bestPlayers && "最佳人數",
+      effective.maxPlayTime < 9999 && !game.playTime && "時間",
+      effective.minWeight > 1 && !game.complexity && "難度",
+      effective.mechanic && !game.mechanics?.length && "遊戲機制",
+      effective.feel && !game.playFeel?.length && "遊玩感受",
+    ].filter(Boolean).join("、");
+  }
   const resetFilters = () => {
+    closeFilters(false); setMechanic(""); setFeel("");
     setSearchTerm("");
     setPlayerCount(null);
-    setMaxPlayTime(maxPlayTimeLimit);
+    setMaxPlayTime(9999);
     setMinWeight(1);
     setShowExpansions(false);
     setOwnershipFilter('Owned');
     setBestPlayerCountOnly(false);
     setActiveSmartFilterId(null);
+    setSpotlightTheme(null);
+  };
+
+  const applySpotlight = (theme: CollectionTheme) => {
+    resetFilters();
+    setSpotlightTheme(theme);
+    if (theme.id === "four") {
+      setPlayerCount(4);
+      setMaxPlayTime(9999);
+    } else {
+      setMaxPlayTime(30);
+    }
+    resultsHeading.current?.focus({ preventScroll: true });
+    resultsHeading.current?.scrollIntoView?.({ block: "start" });
   };
 
   return (
@@ -284,108 +400,169 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
               {filteredGames.length} / {initialGames.length} 款
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <a href="/meet/index.html" className="inline-flex min-h-11 items-center rounded-lg border border-brass/40 px-3 py-2 text-sm font-semibold text-ink hover:bg-brass/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass">
+              策略桌遊聚會
+            </a>
+            {isAdmin && <a href="/meet/index.html?manage=1" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold">團務後台</a>}
             <button
               type="button"
-              aria-label={isAdmin ? "管理員已登入" : "管理員登入"}
               disabled={adminChecking}
               onClick={async () => {
-                const pwd = window.prompt("請輸入管理員密碼：");
-                if (pwd) {
-                  const version = ++adminAuthRequest.current;
+                if (isAdmin) {
+                  ++adminAuthRequest.current;
+                  setLockError("");
                   setAdminChecking(true);
                   try {
-                    const valid = await verifyCollectionAdmin(pwd);
-                    if (version !== adminAuthRequest.current) return;
-                    if (!valid) { window.alert("管理密碼不正確，請使用目前正式環境的管理密碼"); return; }
+                    await lockCollectionAdmin();
+                    setIsAdmin(false);
+                    setAddGameError("");
                   } catch {
-                    window.alert("無法驗證管理登入，請稍後重試");
-                    return;
+                    setLockError("無法登出管理登入，請稍後重試。");
                   } finally { setAdminChecking(false); }
-                  setAdminPassword(pwd);
-                  const token = {
-                    password: pwd,
-                    expiry: Date.now() + AUTH_DURATION_MS,
-                  };
-                  localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(token));
+                  return;
                 }
+                setLoginError("");
+                adminDialog.current?.showModal();
               }}
-              className="collection-admin text-ink-muted hover:text-ink transition-colors"
+              className="collection-admin gap-2 px-2 text-sm text-ink-muted hover:text-ink transition-colors"
             >
               <LockKeyhole size={18} aria-hidden="true" />
+              {isAdmin ? "鎖定" : "管理員登入"}
             </button>
-            {isAdmin && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    adminAuthRequest.current++;
-                    setAdminPassword("");
-                    localStorage.removeItem(AUTH_TOKEN_KEY);
-                  }}
-                  className="text-xs text-ink-muted hover:text-wax-red transition-colors"
-                  title="鎖定 / 登出管理員"
-                >
-                  鎖定
-                </button>
-              </>
-            )}
+            {lockError && <p role="alert" className="text-sm text-wax-red">{lockError}</p>}
+            <dialog
+              ref={adminDialog}
+              aria-labelledby="collection-login-title"
+              className="card-euro m-auto w-[min(90vw,24rem)] rounded-lg p-5 backdrop:bg-black/40"
+              onCancel={event => { if (adminChecking) event.preventDefault(); }}
+              onClose={() => {
+                ++adminAuthRequest.current;
+                setAdminChecking(false);
+                setLoginPassword("");
+                setLoginError("");
+              }}
+            >
+              <form onSubmit={async event => {
+                event.preventDefault();
+                if (!loginPassword || adminChecking) return;
+                const version = ++adminAuthRequest.current;
+                setAdminChecking(true);
+                setLoginError("");
+                try {
+                  const valid = await verifyCollectionAdmin(loginPassword);
+                  if (version !== adminAuthRequest.current) return;
+                  if (!valid) {
+                    setLoginError("管理密碼不正確，請重新輸入。");
+                    return;
+                  }
+                  setIsAdmin(true);
+                  adminDialog.current?.close();
+                } catch {
+                  if (version === adminAuthRequest.current) setLoginError("無法完成管理登入，請稍後重試。");
+                } finally {
+                  if (version === adminAuthRequest.current) setAdminChecking(false);
+                }
+              }}>
+                <h2 id="collection-login-title" className="text-xl font-semibold">管理員登入</h2>
+                <label className="mt-4 block text-sm">
+                  管理員密碼
+                  <input
+                    className="input-euro mt-2 min-h-11 w-full rounded-lg px-3"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={loginPassword}
+                    onChange={event => setLoginPassword(event.target.value)}
+                  />
+                </label>
+                {loginError && <p className="mt-3 text-sm text-wax-red" role="alert">{loginError}</p>}
+                <div className="mt-4 flex justify-end gap-3">
+                  <button type="button" className="btn-euro min-h-11 rounded-lg px-3" disabled={adminChecking} onClick={() => adminDialog.current?.close()}>取消</button>
+                  <button type="submit" className="btn-euro-primary min-h-11 rounded-lg px-3" disabled={adminChecking}>
+                    {adminChecking ? "驗證中…" : "登入"}
+                  </button>
+                </div>
+              </form>
+            </dialog>
           </div>
         </div>
         {isAdmin && (
-          <div className="mx-auto mt-4 max-w-7xl flex gap-2">
+          <div className="mx-auto mt-3 flex max-w-7xl items-center gap-2">
+            <CollectionSpotlightEditor games={initialGames} onSave={setSpotlightItems} />
+          </div>
+        )}
+        {isAdmin && (
+          <form className="mx-auto mt-4 flex max-w-7xl flex-wrap items-center gap-2" onSubmit={async event => {
+            event.preventDefault();
+            if (isAdding) return;
+            setAddGameError("");
+            setIsAdding(true);
+            try {
+              const response = await fetch("/api/games", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ bggId: newBggId.trim() }),
+              });
+              if (!response.ok) {
+                const result = await response.json().catch(() => null);
+                setAddGameError(typeof result?.error === "string" ? result.error : "無法新增桌遊，請稍後重試。");
+                return;
+              }
+              const result = await response.json();
+              if (result.type === null) { try { sessionStorage.setItem("collection-add-notice", "已新增遊戲，BGG 未提供可判定的類型，請至 Notion 確認主遊戲或擴充。"); } catch {} }
+              window.location.reload();
+            } catch {
+              setAddGameError("無法新增桌遊，請檢查連線後重試。");
+            } finally {
+              setIsAdding(false);
+            }
+          }}>
             <input 
+              aria-label="BGG ID"
               placeholder="BGG ID" 
+              inputMode="numeric"
+              required
               value={newBggId} 
-              onChange={e => setNewBggId(e.target.value)}
+              onChange={e => { setNewBggId(e.target.value); setAddGameError(""); }}
               className="input-euro rounded-lg px-3 py-2 text-sm w-32"
             />
             <button 
+              type="submit"
               disabled={isAdding}
-              onClick={async () => {
-                  setIsAdding(true);
-                  await fetch('/api/games', {
-                      method: 'POST',
-                      body: JSON.stringify({ bggId: newBggId, password: adminPassword })
-                  });
-                  setNewBggId('');
-                  setIsAdding(false);
-                  window.location.reload();
-              }}
               className="btn-euro-primary rounded-lg px-4 py-2 text-sm"
             >
               {isAdding ? '處理中...' : '➕ 新增桌遊'}
             </button>
-          </div>
+            {addGameNotice && <p role="status" className="w-full text-sm">{addGameNotice}</p>}
+            {addGameError && <p role="alert" className="w-full text-sm text-wax-red">{addGameError}</p>}
+          </form>
         )}
       </header>
-
-      <section className="collection-shortcuts" aria-label="開始探索">
-        <div className="collection-shortcut-actions">
-          <button type="button" onClick={pickOne} disabled={filteredGames.length === 0} className="collection-primary"><Shuffle size={18} aria-hidden="true" />幫我選一款</button>
-          <Link href="/knowledge"><BookOpen size={18} aria-hidden="true" />前往規則庫</Link>
-          <Link href="/meet/index.html">策略桌遊聚會</Link>
-          {isAdmin && <Link href="/meet/index.html?manage=1">團務後台</Link>}
-        </div>
-      </section>
 
       {/* Sticky Control Bar: Search + View Toggle */}
       <div className="collection-controls sticky top-0 z-30 border-b border-grid-line bg-parchment-light/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-6 py-3">
           <div className="flex-1">
             <SearchBar
+              disabled={!locationReady}
               searchTerm={searchTerm}
               onChange={setSearchTerm}
               onClear={() => setSearchTerm("")}
             />
           </div>
+          {comparing && candidates.length > 0 && <a className="min-h-11 content-center underline" href="#game-comparison">比較候選（{candidates.length}）</a>}
           <ViewToggle viewMode={viewMode} onChange={setViewMode} />
-          <button type="button" aria-expanded={isFilterExpanded} aria-controls="collection-filters" onClick={() => setIsFilterExpanded(!isFilterExpanded)} className="collection-filter-toggle md:hidden"><SlidersHorizontal size={18} aria-hidden="true" />篩選條件</button>
+          <button type="button" disabled={!locationReady} aria-expanded={isFilterExpanded} aria-controls="collection-filters" onClick={() => { if (isFilterExpanded) closeFilters(true); else { setApplied(controls); setIsFilterExpanded(true); } }} className="collection-filter-toggle md:hidden"><SlidersHorizontal size={18} aria-hidden="true" />篩選條件</button>
         </div>
       </div>
 
+
+
+      <ResumeReading />
+      <CollectionMeetings key={String(isAdmin)} admin={isAdmin} />
       {/* Filter Bar */}
-      <div id="collection-filters" className={`${isFilterExpanded ? 'block' : 'hidden'} md:block`}>
+      <fieldset id="collection-filters" disabled={!locationReady} className={`${isFilterExpanded ? 'block' : 'hidden'} min-w-0 w-full md:block`}>
         <FilterBar
           playerCount={playerCount}
           maxPlayTime={maxPlayTime}
@@ -398,16 +575,47 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
           smartFilterTags={smartFilterTags}
           activeSmartFilterId={activeSmartFilterId}
           onSmartFilterClick={handleSmartFilterClick}
-          onPlayerCountChange={setPlayerCount}
-          onMaxPlayTimeChange={setMaxPlayTime}
+          onPlayerCountChange={value => {
+            setSpotlightTheme(current => current?.id === "four" ? null : current);
+            setPlayerCount(value);
+          }}
+          onMaxPlayTimeChange={value => {
+            setSpotlightTheme(current => current?.id === "quick" ? null : current);
+            setMaxPlayTime(value);
+          }}
           onMinWeightChange={setMinWeight}
           onSortByChange={setSortBy}
           onShowExpansionsChange={setShowExpansions}
           onOwnershipFilterChange={setOwnershipFilter}
           onBestPlayerCountOnlyChange={setBestPlayerCountOnly}
         />
+        <div className="mx-auto flex max-w-7xl flex-wrap gap-5 px-6 py-4">
+          {([{label:"遊戲機制", key:"mechanics", value:mechanic, set:setMechanic}, {label:"遊玩感受", key:"playFeel", value:feel, set:setFeel}] as const).map(({label,key,value,set}) => {
+            const options = Array.from(new Set(initialGames.flatMap(game => game[key] || []))).sort();
+            return <label key={key}>{label} <select aria-label={label} className="rounded border border-grid-line p-2" value={value} disabled={!locationReady || !options.length} onChange={event => set(event.target.value)}>
+              <option value="">{options.length ? "不限" : "尚無已整理標籤"}</option>{options.map(option => <option key={option}>{option}</option>)}
+            </select></label>;
+          })}
+          <button className="btn-euro-primary rounded px-4 md:hidden" onClick={() => { closeFilters(false); resultsHeading.current?.focus(); }}>顯示結果</button>
+        </div>
+      </fieldset>
+
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8">
+        <h2 ref={resultsHeading} tabIndex={-1} className="scroll-mt-28 font-semibold text-ink">
+          {spotlightTheme?.title ?? "桌遊清單"} <span className="text-sm font-normal text-ink-muted">・{filteredGames.length} 款</span>
+        </h2>
+        <div className="collection-shortcut-actions flex-wrap">
+          {spotlightTheme && filteredGames.length > 0 && <button type="button" onClick={resetFilters} className="collection-reset">重設所有條件</button>}
+          <button type="button" onClick={pickOne} disabled={filteredGames.length === 0} className="collection-primary"><Shuffle size={18} aria-hidden="true" />幫我選一款</button>
+        </div>
       </div>
 
+      <details className="mx-auto max-w-7xl px-5 pb-3 text-sm sm:px-8" open={comparing} onToggle={event => setComparing(event.currentTarget.open)}>
+        <summary className="min-h-11 cursor-pointer content-center underline">比較遊戲</summary>
+        <p>選擇最多三款遊戲進行比較。</p>
+        <Link className="inline-flex min-h-11 items-center underline" href="/knowledge/records#comparison-records">已保存的比較決定</Link>
+      </details>
+      {comparing && candidates.length > 0 && <GameComparison games={candidates} remove={id=>setCandidates(current=>current.filter(game=>game.pageId!==id))} />}
       {/* Game Grid */}
       {showEmptySearch ? (
         <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-8">
@@ -427,21 +635,20 @@ export default function GameGallery({ initialGames }: GameGalleryProps) {
           <button type="button" onClick={resetFilters} className="collection-reset">重設所有條件</button>
         </div>
       ) : (
-        <section
-          data-testid="game-grid-section"
-          className={`mx-auto max-w-7xl ${getContainerClass(viewMode)}`}
-        >
-          {filteredGames.map((game) => (
-            <GameCard
-              key={game.pageId}
-              game={game}
-              mode={viewMode}
-              isAdmin={isAdmin}
-              adminPassword={adminPassword}
-            />
-          ))}
-        </section>
+        <div className="mx-auto max-w-7xl">{[false,true].map(uncertain => {
+          const group = filteredGames.filter(game => Boolean(missing(game)) === uncertain);
+          if (!group.length) return null;
+          return <section key={String(uncertain)}><h3 className="px-6 font-semibold">{uncertain ? "資料不足，可能符合" : "符合條件"}</h3>
+            <div data-testid={uncertain ? "possible-game-grid" : "game-grid-section"} className={getContainerClass(viewMode)}>
+              {group.map(game => <div key={game.pageId}>{uncertain && <p className="text-sm">缺少{missing(game)}</p>}<GameCard game={game} collectionSearch={collectionSearch} mode={viewMode} />
+                {comparing && <button aria-label={`${candidates.some(item=>item.pageId===game.pageId) ? "已加入比較" : "加入比較"}${game.chineseName || game.name}`} className="min-h-11 text-sm underline" disabled={candidates.length>=3 || candidates.some(item=>item.pageId===game.pageId)} onClick={()=>setCandidates(current=>current.length<3 && !current.some(item=>item.pageId===game.pageId) ? [...current,game] : current)}>
+                  {candidates.some(item=>item.pageId===game.pageId) ? "已加入比較" : "加入比較"}
+                </button>}</div>)}
+            </div></section>;
+        })}</div>
       )}
+
+      <CollectionSpotlight key={JSON.stringify(spotlightItems)} games={initialGames} items={spotlightItems} onApply={applySpotlight} />
 
       {/* Scroll to top */}
       {showScrollTop ? (

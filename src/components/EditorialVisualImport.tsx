@@ -1,8 +1,9 @@
 "use client";
+import { stageEditorialUpload } from "@/lib/editorial-upload";
 import { useEffect, useRef, useState } from "react";
 import { parseEditorial, type EditorialBlock } from "@/lib/editorial";
 
-export default function EditorialVisualImport({ gameId, password, text, onAppend }: { gameId: string; password: string; text: string; onAppend: (block: EditorialBlock) => boolean }) {
+export default function EditorialVisualImport({ gameId, password, sessionActive = false, text, onAppend }: { gameId: string; password: string; sessionActive?: boolean; text: string; onAppend: (block: EditorialBlock) => boolean }) {
   const [source, setSource] = useState(""), [page, setPage] = useState(1), [bounds, setBounds] = useState("0,0,1,1");
   const [file, setFile] = useState<File | null>(null), [publicAllowed, setPublicAllowed] = useState(false), [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
   const [pendingBlock, setPendingBlock] = useState<EditorialBlock | null>(null);
@@ -21,10 +22,16 @@ export default function EditorialVisualImport({ gameId, password, text, onAppend
       if (file.size > 4_000_000) {
         const contentType = /\.pdf$/i.test(file.name) ? "application/pdf" : /\.png$/i.test(file.name) ? "image/png" : "image/jpeg";
         const signed = await fetch(`/api/rules/knowledge/games/${encodeURIComponent(gameId)}/editorial/visuals/upload-url`, { method: "POST", headers: { "Content-Type": "application/json", "X-Knowledge-Admin": password }, body: JSON.stringify({ content_type: contentType, size: file.size }) });
-        const upload = await signed.json(); if (!signed.ok) throw new Error(upload.error || "無法取得上傳網址");
-        const sent = await fetch(upload.upload_url, { method: "PUT", headers: { "Content-Type": contentType }, body: file });
-        if (!sent.ok) throw new Error("檔案直傳失敗，請稍後重試");
-        form.set("object_name", upload.object_name);
+        const upload = await signed.json();
+        if (!signed.ok && upload.code === "staged_upload_available") {
+          const endpoint = `/api/rules/knowledge/games/${encodeURIComponent(gameId)}/editorial/imports`;
+          form.set("staged_digest", await stageEditorialUpload(endpoint, file, password));
+        } else {
+          if (!signed.ok) throw new Error(upload.error || "無法取得上傳網址");
+          const sent = await fetch(upload.upload_url, { method: "PUT", headers: { "Content-Type": contentType }, body: file });
+          if (!sent.ok) throw new Error("檔案直傳失敗，請稍後重試");
+          form.set("object_name", upload.object_name);
+        }
       } else form.set("file", file);
       form.set("source_id", source); form.set("page", String(page)); form.set("bounds", JSON.stringify(bounds.split(",").map(Number))); form.set("public_allowed", String(publicAllowed));
       const response = await fetch(`/api/rules/knowledge/games/${encodeURIComponent(gameId)}/editorial/visuals/crop`, { method: "POST", headers: { "X-Knowledge-Admin": password }, body: form });
@@ -51,9 +58,9 @@ export default function EditorialVisualImport({ gameId, password, text, onAppend
     <label className="block">PDF 實際頁次<input type="number" min={1} max={100} value={page} className="input-euro ml-2 min-h-11" onChange={e => setPage(Number(e.target.value))} /></label>
     <label className="block">裁切範圍（左、上、右、下，0 到 1）<input className="input-euro mt-1 min-h-11 w-full" value={bounds} onChange={e => setBounds(e.target.value)} /></label>
     <label className="block text-sm"><input type="checkbox" checked={publicAllowed} onChange={e => setPublicAllowed(e.target.checked)} /> 我已核對來源的公開權限，允許這張裁切圖於確認發布後公開顯示</label>
-    <button disabled={busy || !file || !password || !source} className="btn-euro min-h-11 rounded-lg px-3 disabled:opacity-50" onClick={() => void upload()}>{busy ? "處理圖片中…" : "上傳並加入待校對稿"}</button>
+    <button disabled={busy || !file || (!password && !sessionActive) || !source} className="btn-euro min-h-11 rounded-lg px-3 disabled:opacity-50" onClick={() => void upload()}>{busy ? "處理圖片中…" : "上傳並加入待校對稿"}</button>
     {pendingBlock && <button disabled={busy} className="btn-euro min-h-11 rounded-lg px-3" onClick={() => addBlock(pendingBlock)}>將圖片加入目前草稿</button>}
-    <p className="text-sm">Markdown 備份只含圖片引用，不含圖片檔案。含圖片的完整備份請下載 ZIP。</p><button disabled={busy || !password || !text} className="btn-euro min-h-11 rounded-lg px-3 disabled:opacity-50" onClick={() => void backup()}>下載完整 v2 圖文備份</button>
+    <p className="text-sm">Markdown 備份只含圖片引用，不含圖片檔案。含圖片的完整備份請下載 ZIP。</p><button disabled={busy || (!password && !sessionActive) || !text} className="btn-euro min-h-11 rounded-lg px-3 disabled:opacity-50" onClick={() => void backup()}>下載完整 v2 圖文備份</button>
     {notice && <p role="status">{notice}</p>}
   </div></details>;
 }

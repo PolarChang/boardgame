@@ -11,8 +11,8 @@ import { injectIntegrationFault, integrationFaults } from "./integration-faults.
 const root = resolve(import.meta.dirname, "../..");
 const backend = resolve(process.env.KNOWLEDGE_BACKEND_DIR || join(root, "../BoardGameRules"));
 const python = process.env.KNOWLEDGE_PYTHON || join(backend, process.platform === "win32" ? ".venv-cloud/Scripts/python.exe" : ".venv/bin/python");
-if (process.env.KNOWLEDGE_VERIFICATION_MODE) throw new Error("This CI slice supports only explicit model-free integration");
-const modelMode = false, inventoryMode = false;
+const modelMode = process.env.KNOWLEDGE_VERIFICATION_MODE === "real-local-model";
+const inventoryMode = process.env.KNOWLEDGE_VERIFICATION_MODE === "inventory-control";
 const fault = process.env.VERIFICATION_INTEGRATION_FAULT || "none";
 if (!integrationFaults.includes(fault) || ((modelMode || inventoryMode) && fault !== "none")) throw new Error("Invalid integration fault/model combination");
 const frontPort = modelMode ? 3028 : inventoryMode ? 3038 : 3027, backPort = modelMode ? 8028 : inventoryMode ? 8038 : 8027;
@@ -66,6 +66,11 @@ try {
     layout = layout.replace(pattern,`const ${name} = {variable:""};`);
   }
   await writeFile(join(snapshot,"src/app/layout.tsx"),layout);
+  // Replace the collection adapter for both the gallery and individual game pages.
+  const collection = join(snapshot,"src/lib/collection-games.ts");
+  const collectionSource = await readFile(collection,"utf8");
+  if (!collectionSource.includes("export async function getCollectionGames()")) throw new Error("Isolated collection adapter changed");
+  await writeFile(collection, 'import type { NotionGame } from "./types";\nexport async function getCollectionGames(): Promise<NotionGame[]> { return []; }');
   let mutation = null;
   if (fault !== "none") {
     const file = "src/app/api/rules/knowledge/games/[gameId]/editorial/[[...action]]/route.ts";
@@ -83,7 +88,7 @@ try {
   const backendEntry = modelMode ? join(root,"scripts/verification/model_backend.py") : inventoryMode ? join(root,"scripts/verification/inventory_backend.py") : "tests/rule_knowledge/integration_server.py";
   hashes.backendEntry = createHash("sha256").update(await readFile(resolve(backend,backendEntry))).digest("hex");
   start(python,[backendEntry],backend,{
-    ...env,PYTHONDONTWRITEBYTECODE:"1",KNOWLEDGE_BACKEND_DIR:backend,KNOWLEDGE_INTEGRATION_BACKEND_PORT:String(backPort),KNOWLEDGE_DISABLE_LOCAL_ENV:"true",
+    ...env,PYTHONDONTWRITEBYTECODE:"1",KNOWLEDGE_BACKEND_DIR:backend,KNOWLEDGE_INTEGRATION_BACKEND_PORT:String(backPort),KNOWLEDGE_DISABLE_LOCAL_ENV:"true",COLLECTION_SESSION_KEY:"integration-collection-only",
   });
   const health = await ready(upstream + "/health");
   if (health.mode !== (modelMode ? "isolated-model-e2e" : inventoryMode ? "isolated-inventory-control" : "isolated-integration") || health.model_calls_enabled !== modelMode) throw new Error("Backend isolation/model mode did not match explicit test selection");
@@ -92,11 +97,11 @@ try {
     frontendHead:execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),
     backendHead:execFileSync("git",["rev-parse","HEAD"],{cwd:backend,encoding:"utf8"}).trim(),
     snapshot,health,fixture,hashes,fault,mutation,scope:modelMode ? "Real local Next / FastAPI / SQLite / Ollama; source-pinned development example, not held-out quality acceptance" : inventoryMode ? "Real Next / FastAPI / SQLite / core; controlled source selection and inventory response, zero model inference" : "Real local Next API / FastAPI / SQLite; synthetic rules, no model inference",
-    adapters:["Google fonts disabled in copied layout only"],
+    adapters:["Google fonts disabled in copied layout only","Homepage collection reads from a fixed empty list"],
   },null,2));
   start(process.execPath,[join(root,"node_modules/next/dist/bin/next"),"dev",snapshot,"--hostname","127.0.0.1","--port",String(frontPort)],snapshot,{
     ...env,NEXT_TELEMETRY_DISABLED:"1",BOARDGAME_RULES_API_URL:upstream,KNOWLEDGE_PRIVATE_API_URL:upstream,
     KNOWLEDGE_PRIVATE_API_KEY:"integration-only",RULES_API_KEY:"",ADMIN_PASSWORD:"integration-only",KNOWLEDGE_LOCAL_ONLY:"true",
-    VERCEL:"0",COMMUNITY_PROXY_SECRET:"integration-only",NEXT_PUBLIC_COMMUNITY_GOOGLE_CLIENT_ID:"",NEXT_PUBLIC_TURNSTILE_SITE_KEY:"",NOTION_TOKEN:"",NOTION_DATABASE_ID:"",
+    VERCEL:"0",COMMUNITY_PROXY_SECRET:"integration-only",COLLECTION_SESSION_KEY:"integration-collection-only",NEXT_PUBLIC_COMMUNITY_GOOGLE_CLIENT_ID:"",NEXT_PUBLIC_TURNSTILE_SITE_KEY:"",NOTION_TOKEN:"",NOTION_DATABASE_ID:"",
   });
 } catch (error) { console.error(error); process.exitCode = 1; stop(); }

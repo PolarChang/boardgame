@@ -8,6 +8,8 @@
 export type KnowledgeGameStatus = "draft" | "review" | "published";
 
 export interface KnowledgeGameSummary {
+  chineseName?: string;
+  aliases?: string[];
   id: string;
   name: string;
   publisher: string | null;

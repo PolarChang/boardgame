@@ -1,6 +1,7 @@
-import { timingSafeEqual } from "node:crypto";
+import { summarizeMeetings } from "@/lib/meeting-summary";
 import { NextRequest, NextResponse } from "next/server";
 import { getMeetingRegularPlayerIds, getPlayers } from "@/lib/notion";
+import { hasCollectionSession, matchesCollectionPassword } from "@/lib/collection-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,10 +18,10 @@ async function proxy(request: NextRequest) {
 
   const headers = new Headers();
   const password = request.headers.get("x-boardgame-admin");
-  if (password !== null) {
-    const expected = process.env.ADMIN_PASSWORD;
-    if (!expected || !password || Buffer.byteLength(password) !== Buffer.byteLength(expected) ||
-        !timingSafeEqual(Buffer.from(password), Buffer.from(expected))) {
+  const management = password !== null || request.headers.get("x-boardgame-admin-session") === "1";
+  if (management) {
+    const authorized = password !== null ? matchesCollectionPassword(password) : await hasCollectionSession(request);
+    if (!authorized) {
       return NextResponse.json({ error: "管理登入已失效，請返回桌遊清單重新登入" }, { status: 401, headers: privateHeaders });
     }
     if (!process.env.MEETING_ADMIN_BRIDGE_SECRET) {
@@ -34,7 +35,7 @@ async function proxy(request: NextRequest) {
   if (request.method === "POST") headers.set("content-type", "application/json");
   try {
     const body = request.method === "POST" ? await request.text() : undefined;
-    if (body && password !== null) {
+    if (body && management) {
       let input;
       try {
         input = JSON.parse(body);
@@ -60,12 +61,15 @@ async function proxy(request: NextRequest) {
     const outgoing = new Headers(privateHeaders);
     const session = response.headers.get("set-cookie");
     if (session) outgoing.set("set-cookie", session);
+    if (response.ok && request.method === "GET" && request.nextUrl.searchParams.get("summary") === "1") {
+      return NextResponse.json(summarizeMeetings(result.events, management && result.admin === true), {headers: outgoing});
+    }
     const playerId = result.profile?.notionPlayerId;
     if (response.ok && result.admin === false && typeof playerId === "string") {
       const ids = await getMeetingRegularPlayerIds().catch((): string[] => []);
       result.regular = ids.includes(playerId.toLowerCase());
     }
-    if (response.ok && result.admin === true && password !== null) {
+    if (response.ok && result.admin === true && management) {
       const ids = await getMeetingRegularPlayerIds().catch((): string[] => []);
       result.regularPlayerIds = ids;
     }

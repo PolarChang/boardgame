@@ -1,0 +1,47 @@
+import { test,expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+
+test("unresolved inventory stops generation and remains non-authoritative after history reload",async({page,context},info)=>{
+  const metadata=JSON.parse(await readFile("tmp/verification/inventory/version.json","utf8"));
+  await info.attach("controlled-test-version",{body:JSON.stringify(metadata),contentType:"application/json"});
+  expect(metadata.health.model_calls_enabled).toBe(false);
+  await context.route("**/*",route=>new URL(route.request().url()).origin==="http://127.0.0.1:3038" ? route.continue():route.abort("blockedbyclient"));
+  const base=`/api/rules/knowledge/games/${metadata.fixture.game_id}/editorial/imports/${metadata.fixture.import_id}`;
+  const before=await (await context.request.get("http://127.0.0.1:8038/inventory-control-evidence")).json();
+  const question=`這段規則是否適用這次的行動？（${info.project.name}）`;
+  await page.goto(`/knowledge/${metadata.fixture.game_id}/imports/${metadata.fixture.import_id}/questions`);
+  await page.getByLabel("管理登入密碼",{exact:true}).fill("integration-only");
+  await page.getByRole("button",{name:"登入",exact:true}).click();
+  const region=page.getByRole("region",{name:"待校對稿試問"});
+  await region.getByText("情境與問答設定",{exact:true}).click();
+  await region.getByLabel("人數",{exact:true}).fill("2");
+  await region.getByLabel("想詢問的規則").fill(question);
+  const pending=page.waitForResponse(r=>r.url().endsWith(base+"/ask")&&r.request().method()==="POST");
+  await region.getByRole("button",{name:"試問此版本",exact:true}).click();
+  const response=await pending;
+  expect(response.status()).toBe(200);
+  const answer=await response.json();
+  expect(answer.status).toBe("insufficient");
+  expect(answer.kind).toBe("abstained");
+  expect(answer.failure_stage).toBeUndefined();
+  expect(answer.claims).toEqual([]);expect(answer.citations).toEqual([]);expect(answer.missing_context).toEqual([]);
+  expect(answer.inventory_unresolved.length).toBeGreaterThan(0);
+  expect(answer.budget.generation_attempts).toBe(1); // One controlled stage; zero model transport.
+  await expect(region.getByText(answer.answer,{exact:true})).toBeVisible();
+  await expect(region.getByText(/結論 \d+ 的原文依據/)).toHaveCount(0);
+  const after=await (await context.request.get("http://127.0.0.1:8038/inventory-control-evidence")).json();
+  expect(after.actual_model_dispatches).toBe(0);
+  expect(after.controlled_stages.slice(before.controlled_stages.length)).toEqual([{operation:"qa-source-inventory",confirmed_context:{players:"2"}}]);
+  const saved=await (await context.request.get(base+"/answers")).json();
+  const record=saved.jobs.find((j:{id:string})=>j.id===answer.answer_id);
+  expect(record.result.status).toBe("insufficient");
+  expect(record.result.inventory_unresolved).toEqual(answer.inventory_unresolved);
+  await page.reload();
+  await page.getByText("問答紀錄與回饋",{exact:true}).click();
+  const entry=page.getByRole("listitem").filter({hasText:question});
+  await entry.getByRole("button",{name:"查看保存的回答",exact:true}).click();
+  await expect(region.getByText(answer.answer,{exact:true})).toBeVisible();
+  await expect(region.getByText(/結論 \d+ 的原文依據/)).toHaveCount(0);
+  await info.attach("controlled-response",{body:JSON.stringify({answer,evidence:after},null,2),contentType:"application/json"});
+  await info.attach("reloaded-unresolved",{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
+});

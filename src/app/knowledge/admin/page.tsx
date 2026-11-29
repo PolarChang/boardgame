@@ -127,6 +127,7 @@ export default function KnowledgePage() {
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">規則管理</h1><Link href="/knowledge" className="text-brass underline">公開規則庫</Link>
       </header>
+      <p className="mb-4">登入後選擇遊戲的「整理稿管理」，即可加入規則書或圖片，並查看匯入進度。</p>
       <details className="mb-4 rounded-lg border border-grid-line px-4">
         <summary className="min-h-11 cursor-pointer py-3">管理員登入</summary>
         <EditorialLogin onLogin={onLogin} embedded />

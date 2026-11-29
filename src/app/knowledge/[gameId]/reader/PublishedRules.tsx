@@ -6,13 +6,40 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import EditorialCommunity from "@/components/EditorialCommunity";
 import EditorialDraftPreview from "@/components/EditorialDraftPreview";
 import EditorialConversation from "@/components/EditorialConversation";
-import { ids, type EditorialDocument } from "@/lib/editorial";
-import { pdfPageLink } from "@/lib/editorial-reader";
+import PlayerRuleImages from "@/components/PlayerRuleImages";
+import { recentReadingKey } from "@/lib/recent-reading";
+import ReadingNoteEditor from "@/components/ReadingNoteEditor";
+import PlayerRulesOverview from "@/components/PlayerRulesOverview";
+import { ids, pages, type EditorialDocument } from "@/lib/editorial";
+import {
+  hasFullRulesQueryParams,
+  pdfPageLink,
+  reconcileRestoredLocationSearch,
+  resolveInitialPendingId,
+} from "@/lib/editorial-reader";
 import "../../knowledge.css";
 
 type View = "rules" | "source" | "questions" | "community";
-type Release = { document: EditorialDocument | null; version: string };
-const titles = { rules: "查規則", source: "看原書", questions: "問規則", community: "規則討論" };
+type Release = {
+  document: EditorialDocument | null;
+  version: string;
+  pending_versions?: { id: string; submitted_at: string }[];
+};
+
+const hegemonyRecapTitles: Record<string, string> = {
+  "公司有罷工標記時，工人階級還能把自己在這間公司的工人指派到別處嗎？": "罷工時能調走工人嗎？",
+  "公司有罷工標記時，能用一般出售公司行動賣掉它嗎？": "罷工公司能出售嗎？",
+  "罷工結算時，帶有罷工標記的公司已無工人且停止運作，工人階級還會拿到影響力嗎？": "罷工公司停業後還拿得到影響力嗎？",
+  "如果一間帶有工人階級員工空位的中產階級公司，因為中產工人被調離而沒有中產階級工人運營，工人階級在判斷「示威」條件時，應將該空位算入可用空位嗎？": "示威時，停業中產公司的空位算嗎？",
+  "如果IMF干預導致公營公司被出售，國家的儲存上限因此降低，且擁有的資源超過新上限時怎麼辦？": "IMF 介入後，超出容量的資源怎麼辦？",
+};
+
+const titles: Record<View, string> = {
+  rules: "查規則",
+  source: "看原書",
+  questions: "問細節",
+  community: "規則討論",
+};
 
 export default function PublishedRules({ view }: { view: View }) {
   const { gameId } = useParams<{ gameId: string }>();
@@ -28,111 +55,426 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
   const [resumeNotice, setResumeNotice] = useState("");
   const restoreY = useRef<number | null>(null);
   const [readingSearch, setReadingSearch] = useState("");
+  const [fullRulesOpen, setFullRulesOpen] = useState(false);
+  const [pendingId, setPendingId] = useState("");
+  const [pendingRelease, setPendingRelease] = useState<Release | null>(null);
+  const [pendingError, setPendingError] = useState("");
+
   const base = `/knowledge/${encodeURIComponent(gameId)}/reader`;
-  const positionKey = useCallback((version: string, target: View) => `knowledge-reading:v1:${JSON.stringify([gameId, version, target])}`, [gameId]);
+  const readingRelease = pendingId ? pendingRelease : release;
+
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setLibraryQuery(params.get("library") || "");
-    setSource({ block: params.get("block") || "", page: params.get("page") || "", version: params.get("version") || "" });
+    if (!release?.document || !release.version || pendingId || new URLSearchParams(window.location.search).has("pending")) return;
+    const title = release.document.blocks.find(block=>block.kind==="文件")?.fields.遊戲 || gameId;
+    try {sessionStorage.setItem(recentReadingKey,JSON.stringify({gameId,title,version:release.version,view}));} catch {}
+  },[gameId,pendingId,release,view]);
+
+  const positionKey = useCallback(
+    (version: string, target: View) => `knowledge-reading:v1:${JSON.stringify([gameId, version, target])}`,
+    [gameId]
+  );
+
+  useEffect(() => {
+    const initialParams = new URLSearchParams(window.location.search);
+    setLibraryQuery(initialParams.get("library") || "");
+    setSource({
+      block: initialParams.get("block") || "",
+      page: initialParams.get("page") || "",
+      version: initialParams.get("version") || "",
+    });
+
     const controller = new AbortController();
     setError("");
     setRelease(null);
-    fetch(`/api/rules/knowledge/games/${encodeURIComponent(gameId)}/editorial?public=1`, { cache: "no-store", signal: controller.signal })
-      .then(async response => {
+
+    fetch(`/api/rules/knowledge/games/${encodeURIComponent(gameId)}/editorial?public=1`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
         if (response.status === 404) return { document: null, version: "" };
         if (!response.ok) throw new Error("暫時無法載入規則。");
         return response.json();
       })
-      .then(data => {
+      .then(async (data: Release) => {
+        if (gameId === "bgg-321608" && data.document && data.document.blocks.some(block => block.kind === "來源" && block.id === "SRC-001" && block.fields.名稱 === "Hegemony_-_English_Rulebook_v1.2_-_Highlighted_Changes.pdf" && block.fields.版本 === "v1.2")) {
+          const { default: entries } = await import("@/lib/hegemony-player-faq.json");
+          const faqs = entries.map(entry => ({ kind: "FAQ", id: entry.id, fields: { 問題: entry.question, 適用情境: entry.scope || "", 短答: entry.summary || "", 答案: entry.answer, 來源: "SRC-001", PDF頁碼: entry.pages.join(", "), 擴充: "基本遊戲" } }));
+          data = { ...data, document: { ...data.document, blocks: [...data.document.blocks, ...faqs] } };
+        }
         if (controller.signal.aborted) return;
         try {
-          const saved = JSON.parse(sessionStorage.getItem(positionKey(data.version, view)) || "null");
-          const reading = JSON.parse(sessionStorage.getItem(positionKey(data.version, "rules")) || "null");
-          if (typeof reading?.search === "string") setReadingSearch(reading.search);
-          const url = new URL(window.location.href);
-          const explicit = [...url.searchParams.keys()].some(key => key !== "library");
-          if (typeof saved?.search === "string" && Number.isFinite(saved.y) && saved.y >= 0) {
-            const params = new URLSearchParams(saved.search);
-            params.delete("library");
-            const current = new URLSearchParams(url.search); current.delete("library");
-            params.sort(); current.sort();
-            if (!explicit || params.toString() === current.toString()) {
-              if (url.searchParams.has("library")) params.set("library", url.searchParams.get("library")!);
-              url.search = params.toString();
-              window.history.replaceState(window.history.state, "", url);
-              restoreY.current = saved.y;
-            }
+          const activeVersionKey = initialParams.get("pending") || data.version;
+          const savedView = JSON.parse(sessionStorage.getItem(positionKey(activeVersionKey, view)) || "null");
+          const savedReading = JSON.parse(sessionStorage.getItem(positionKey(activeVersionKey, "rules")) || "null");
+          if (typeof savedReading?.search === "string") {
+            setReadingSearch(savedReading.search);
           }
-          const current = new URLSearchParams(window.location.search);
-          setSource({ block: current.get("block") || "", page: current.get("page") || "", version: current.get("version") || "" });
-        } catch { setResumeNotice("瀏覽器無法恢復閱讀位置，仍可正常閱讀。"); }
+
+          const reconciled = reconcileRestoredLocationSearch(window.location.href, savedView);
+          if (reconciled) {
+            window.history.replaceState(window.history.state, "", reconciled.updatedUrl);
+            restoreY.current = reconciled.restoredY;
+          }
+
+          const currentParams = new URLSearchParams(window.location.search);
+          const resolvedPending = resolveInitialPendingId(
+            view,
+            Boolean(data.document),
+            data.pending_versions,
+            currentParams.get("pending") || ""
+          );
+          setPendingId(resolvedPending);
+          setFullRulesOpen(hasFullRulesQueryParams(currentParams));
+          setSource({
+            block: currentParams.get("block") || "",
+            page: currentParams.get("page") || "",
+            version: currentParams.get("version") || "",
+          });
+        } catch {
+          setResumeNotice("瀏覽器無法恢復閱讀位置，仍可正常閱讀。");
+        }
         setRelease(data);
       })
-      .catch(() => { if (!controller.signal.aborted) setError("暫時無法載入規則。"); });
+      .catch(() => {
+        if (!controller.signal.aborted) setError("暫時無法載入規則。");
+      });
+
     return () => controller.abort();
   }, [gameId, attempt, view, positionKey]);
+
   useEffect(() => {
-    if (!release?.document) return;
-    const key = positionKey(release.version, view);
+    setPendingRelease(null);
+    setPendingError("");
+    if (!pendingId) return;
+
+    const controller = new AbortController();
+    fetch(
+      `/api/rules/knowledge/games/${encodeURIComponent(gameId)}/editorial/pending?public=1&identifier=${encodeURIComponent(pendingId)}`,
+      { cache: "no-store", signal: controller.signal }
+    )
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "無法載入待審規則");
+        return data;
+      })
+      .then((data) => {
+        if (!controller.signal.aborted) setPendingRelease(data);
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted) {
+          setPendingError(cause instanceof Error ? cause.message : "無法載入待審規則");
+        }
+      });
+
+    return () => controller.abort();
+  }, [gameId, pendingId, attempt]);
+
+  useEffect(() => {
+    if (!readingRelease?.document) return;
+    const key = positionKey(readingRelease.version, view);
     let frame = 0;
+
     const remember = () => {
-      if (window.location.pathname !== (view === "rules" ? base : `${base}/${view}`)) return;
-      try { sessionStorage.setItem(key, JSON.stringify({ search: window.location.search, y: window.scrollY })); }
-      catch { setResumeNotice("瀏覽器無法保留閱讀位置，離頁後可能需要重新定位。"); }
+      const expectedPath = view === "rules" ? base : `${base}/${view}`;
+      if (window.location.pathname !== expectedPath) return;
+      try {
+        sessionStorage.setItem(key, JSON.stringify({ search: window.location.search, y: window.scrollY }));
+      } catch {
+        setResumeNotice("瀏覽器無法保留閱讀位置，離頁後可能需要重新定位。");
+      }
     };
-    const onScroll = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(remember); };
-    const onClick = (event: MouseEvent) => { if ((event.target as Element)?.closest?.("a")) remember(); };
+
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(remember);
+    };
+    const onClick = (event: MouseEvent) => {
+      if ((event.target as Element)?.closest?.("a")) remember();
+    };
+
     const restored = restoreY.current;
     restoreY.current = null;
-    if (restored !== null) frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => window.scrollTo({ top: restored, behavior: "instant" })); });
+    if (restored !== null) {
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => window.scrollTo({ top: restored, behavior: "instant" }));
+      });
+    }
+
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("click", onClick, true);
     window.addEventListener("pagehide", remember);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", onScroll); window.removeEventListener("click", onClick, true); window.removeEventListener("pagehide", remember); };
-  }, [release, view, base, positionKey]);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("click", onClick, true);
+      window.removeEventListener("pagehide", remember);
+    };
+  }, [readingRelease, view, base, positionKey]);
+
   const libraryHref = libraryQuery ? `/knowledge?${new URLSearchParams({ q: libraryQuery })}` : "/knowledge";
+
   function viewHref(target: View) {
     const path = target === "rules" ? base : `${base}/${target}`;
     const params = new URLSearchParams(target === "rules" ? readingSearch : "");
     params.delete("library");
-    if (libraryQuery) params.set("library", libraryQuery);
+    if (target !== "questions" && pendingId) {
+      params.set("pending", pendingId);
+    } else {
+      params.delete("pending");
+    }
+    if (libraryQuery) {
+      params.set("library", libraryQuery);
+    }
     return params.size ? `${path}?${params}` : path;
   }
-  const document = release?.document;
-  const title = document?.blocks.find(block => block.kind === "文件")?.fields.遊戲;
-  const block = source.block ? document?.blocks.find(item => item.id === source.block) : undefined;
-  const sources = document?.blocks.filter(item => item.kind === "來源" && (!source.block || (block && ids(block.fields.來源).includes(item.id)))) || [];
+
+  const document = readingRelease?.document;
+  const title = document?.blocks.find((block) => block.kind === "文件")?.fields.遊戲;
+  const block = source.block ? document?.blocks.find((item) => item.id === source.block) : undefined;
+  const sources =
+    document?.blocks.filter(
+      (item) => item.kind === "來源" && (!source.block || (block && ids(block.fields.來源).includes(item.id)))
+    ) || [];
+
   function sourceLink(page: number, blockId: string) {
-    return base + "/source?" + new URLSearchParams({ page: String(page), block: blockId, version: release?.version || "", ...(libraryQuery ? { library: libraryQuery } : {}) });
+    const query = new URLSearchParams({
+      page: String(page),
+      block: blockId,
+      version: readingRelease?.version || "",
+      ...(pendingId ? { pending: pendingId } : {}),
+      ...(libraryQuery ? { library: libraryQuery } : {}),
+    });
+    return `${base}/source?${query}`;
   }
-  return <main className="knowledge-page mx-auto max-w-6xl px-4 py-6 sm:px-8">
-    <Link className="knowledge-link inline-flex min-h-11 items-center underline" href={view === "rules" ? libraryHref : viewHref("rules")}>{view === "rules" ? "← 規則庫" : "← 查規則"}</Link>
-    <h1 className="my-3 text-3xl font-bold">{view === "rules" ? title || titles.rules : titles[view]}</h1>
-    {resumeNotice && <p role="status" className="my-3 text-sm">{resumeNotice}</p>}
-    {view !== "rules" && title && <p className="text-sm text-ink-light">{title}</p>}
-    {error ? <div className="knowledge-panel knowledge-error my-5 rounded-lg p-5"><p role="alert">{error} 請檢查連線後重試。</p><button className="btn-euro mt-3 rounded-lg px-4" onClick={() => setAttempt(value => value + 1)}>重新載入規則</button></div> : !release ? <p role="status">正在載入規則…</p> : !document ? <div className="knowledge-empty my-5"><h2 className="font-semibold">規則尚未發布</h2><p className="mt-2 leading-7">目前沒有可閱讀的正式版，請返回規則庫選擇其他遊戲。</p><Link className="knowledge-link mt-3 inline-flex min-h-11 items-center underline" href={libraryHref}>返回規則庫</Link></div> : <>
-      <div className="knowledge-reader-context">
-        <p className="text-sm leading-7">目前範圍：{title || "這款遊戲"} · 已發布版本 <span className="knowledge-version" title={release.version}>{release.version.slice(0, 10) || "未提供"}</span></p>
-        <p className="knowledge-muted text-sm leading-7">閱讀與查來源不會送出問題；需要解釋時，再切換到「問規則」。</p>
-      </div>
-      <nav className="knowledge-reader-navigation" aria-label="規則工具">
-        {(Object.keys(titles) as View[]).map(target => <Link key={target} href={viewHref(target)} aria-current={view === target ? "page" : undefined}>{titles[target]}</Link>)}
-      </nav>
-      <Link className="knowledge-link inline-flex min-h-11 items-center text-sm underline" href="/knowledge/records">已保存答案</Link>
-      {view === "rules" && <>
-        <EditorialDraftPreview document={document} gameId={gameId} published version={release.version} sourceHref={sourceLink} />
-      </>}
-      {view === "questions" && <EditorialConversation gameId={gameId} version={release.version} document={document} query="" publicRead sourceHref={sourceLink} />}
-      {view === "community" && <EditorialCommunity gameId={gameId} publicRead />}
-      {view === "source" && (source.version && source.version !== release.version
-        ? <p role="status">規則已更新。請回到「查規則」重新開啟原文。</p>
-        : sources.length ? <ul className="my-5 space-y-3">{sources.map(item => {
-          const link = pdfPageLink(item.fields.網址 || "", source.page);
-          return <li key={item.id} className="card-euro rounded-lg p-4">
-            <p className="font-semibold">{item.fields.名稱 || "規則書"}</p>
-            {link ? <a className="inline-flex min-h-11 items-center text-brass underline" href={link.href} target="_blank" rel="noreferrer">{link.page ? `開啟 PDF 第 ${link.page} 頁 ↗` : "開啟原書來源 ↗"}</a> : <p className="text-sm">這份原書尚未提供公開連結。</p>}
-          </li>;
-        })}</ul> : <p role="status">這份規則尚未提供公開原書。</p>)}
-    </>}
-  </main>;
+
+  const updatePendingSelection = (nextPendingId: string) => {
+    setPendingId(nextPendingId);
+    const url = new URL(window.location.href);
+    if (nextPendingId) {
+      url.searchParams.set("pending", nextPendingId);
+    } else {
+      url.searchParams.delete("pending");
+    }
+    window.history.replaceState(window.history.state, "", url);
+  };
+
+  return (
+    <main className="knowledge-page mx-auto max-w-6xl px-4 py-6 sm:px-8">
+      <Link
+        className="knowledge-link inline-flex min-h-11 items-center underline"
+        href={view === "rules" ? libraryHref : viewHref("rules")}
+      >
+        {view === "rules" ? "← 規則庫" : "← 查規則"}
+      </Link>
+      <h1 className="my-3 text-3xl font-bold">{view === "rules" ? title || titles.rules : titles[view]}</h1>
+      {resumeNotice && (
+        <p role="status" className="my-3 text-sm">
+          {resumeNotice}
+        </p>
+      )}
+      {view !== "rules" && title && <p className="text-sm text-ink-light">{title}</p>}
+      {!!release?.pending_versions?.length && view !== "questions" && (
+        <div className="my-4">
+          {release.document ? (
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={Boolean(pendingId)}
+                onChange={(event) =>
+                  updatePendingSelection(event.target.checked ? release.pending_versions![0].id : "")
+                }
+              />
+              查看待審規則
+            </label>
+          ) : (
+            <p role="status">尚無正式版</p>
+          )}
+          {pendingId && release.pending_versions.length > 1 && (
+            <label className="block text-sm">
+              待審稿
+              <select
+                className="input-euro ml-3 rounded-lg px-3"
+                value={pendingId}
+                onChange={(event) => updatePendingSelection(event.target.value)}
+              >
+                {release.pending_versions.map((item, index) => (
+                  <option key={item.id} value={item.id}>
+                    待審稿 {index + 1} · {new Date(item.submitted_at).toLocaleDateString("zh-TW")}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      {error || pendingError ? (
+        <div className="knowledge-panel knowledge-error my-5 rounded-lg p-5">
+          <p role="alert">{error || pendingError} 請檢查連線後重試。</p>
+          <button className="btn-euro mt-3 rounded-lg px-4" onClick={() => setAttempt((value) => value + 1)}>
+            重新載入規則
+          </button>
+        </div>
+      ) : !release || (pendingId && !pendingRelease) ? (
+        <p role="status">正在載入規則…</p>
+      ) : !document ? (
+        <div className="knowledge-empty my-5">
+          <h2 className="font-semibold">尚無正式版</h2>
+          <p className="mt-2 leading-7">
+            {view === "questions" ? "目前尚無正式版可供問細節，請先閱讀待審規則。" : "尚無可閱讀的規則。"}
+          </p>
+          <Link
+            className="knowledge-link mt-3 inline-flex min-h-11 items-center underline"
+            href={view === "questions" ? base : libraryHref}
+          >
+            {view === "questions" ? "查看規則" : "返回規則庫"}
+          </Link>
+        </div>
+      ) : (
+        <>
+          {!!release.pending_versions?.length && view !== "questions" && <p className="text-sm text-ink-light">{pendingId ? "待審" : "正式版"}</p>}
+          {pendingId && (
+            <p className="mt-2 text-sm leading-7">
+              此稿尚待審核。{release.document ? "問細節仍以正式版為依據。" : "目前可先閱讀與核對原書。"}
+            </p>
+          )}
+          <nav className="knowledge-reader-navigation" aria-label="規則工具">
+            {(Object.keys(titles) as View[]).map((target) => (
+              <Link key={target} href={viewHref(target)} aria-current={view === target ? "page" : undefined}>
+                {titles[target]}
+              </Link>
+            ))}
+          </nav>
+          {view === "rules" && (
+            <>
+              <EditorialDraftPreview
+                key={readingRelease?.version}
+                document={document}
+                gameId={gameId}
+                published
+                version={readingRelease?.version}
+                sourceHref={sourceLink}
+                browseOpen={fullRulesOpen}
+                onBrowse={setFullRulesOpen}
+                questionHref={!pendingId ? viewHref("questions") : undefined}
+              />
+              {!pendingId && readingRelease?.version && <ReadingNoteEditor key={JSON.stringify([gameId,readingRelease.version])} gameId={gameId} gameName={title || gameId} version={readingRelease.version} />}
+              <PlayerRulesOverview gameId={pendingId ? undefined : gameId} version={readingRelease?.version} document={document} questionHref={viewHref("questions")} sourceHref={sourceLink} />
+              {!pendingId &&
+                (() => {
+                  const reminders = document.blocks
+                    .flatMap((faq) => {
+                      if (faq.kind !== "FAQ" || faq.fields.狀態 !== "已確認" || !faq.fields.問題 || !faq.fields.答案) {
+                        return [];
+                      }
+                      const references = ids(faq.fields.引用);
+                      const rules = references.map((id) =>
+                        document.blocks.find(
+                          (item) =>
+                            item.id === id &&
+                            item.kind === "規則" &&
+                            item.fields.狀態 === "已確認" &&
+                            item.fields.原文
+                        )
+                      );
+                      if (
+                        !rules.length ||
+                        rules.some(
+                          (rule) =>
+                            !rule ||
+                            !pages(rule.fields.PDF頁碼).length ||
+                            !ids(rule.fields.來源).some((id) => sources.some((src) => src.id === id))
+                        )
+                      ) {
+                        return [];
+                      }
+                      return [{ faq, rules }];
+                    })
+                    .slice(0, 5);
+                  return (
+                    reminders.length > 0 && (
+                      <section
+                        id="pre-game"
+                        className="knowledge-panel my-5 rounded-lg p-4"
+                        aria-labelledby="pre-game-heading"
+                      >
+                        <h2 id="pre-game-heading" className="text-lg font-semibold">
+                          開桌前複習
+                        </h2>
+                        {reminders.map(({ faq, rules }) => (
+                          <details key={faq.id} className="mt-2">
+                            <summary className="min-h-11 cursor-pointer py-3 font-medium">{(gameId === "bgg-321608" && hegemonyRecapTitles[faq.fields.問題]) || faq.fields.問題}</summary>
+                            {gameId === "bgg-321608" && hegemonyRecapTitles[faq.fields.問題] && <p className="mb-2 font-medium">{faq.fields.問題}</p>}
+                            <p className="whitespace-pre-wrap leading-7">{faq.fields.答案}</p>
+                            <PlayerRuleImages gameId={gameId} document={document} block={faq} version={release.version} />
+                            <p className="mt-2 text-sm">
+                              人數 {faq.fields.人數} · 角色 {faq.fields.角色} · 擴充 {faq.fields.擴充}
+                            </p>
+                            {rules.flatMap((rule) =>
+                              rule
+                                ? pages(rule.fields.PDF頁碼).map((page) => (
+                                    <Link
+                                      key={`${rule.id}-${page}`}
+                                      className="knowledge-link mr-4 inline-flex min-h-11 items-center underline"
+                                      href={sourceLink(page, rule.id)}
+                                    >
+                                      看原文 · 第 {page} 頁
+                                    </Link>
+                                  ))
+                                : []
+                            )}
+                          </details>
+                        ))}
+                      </section>
+                    )
+                  );
+                })()}
+
+
+            </>
+          )}
+          {view === "questions" && (
+            <EditorialConversation
+              gameId={gameId}
+              version={release.version}
+              document={document}
+              query=""
+              publicRead
+              sourceHref={sourceLink}
+            />
+          )}
+          {view === "community" && <EditorialCommunity gameId={gameId} publicRead />}
+          {view === "source" &&
+            (source.version && source.version !== readingRelease?.version ? (
+              <p role="status">規則已更新。請回到「查規則」重新開啟原文。</p>
+            ) : sources.length ? (
+              <ul className="my-5 space-y-3">
+                {sources.map((item) => {
+                  const link = pdfPageLink(item.fields.網址 || "", source.page);
+                  return (
+                    <li key={item.id} className="card-euro rounded-lg p-4">
+                      <p className="font-semibold">{item.fields.名稱 || "規則書"}</p>
+                      {link ? (
+                        <a
+                          className="inline-flex min-h-11 items-center text-brass underline"
+                          href={link.href}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {link.page ? `開啟 PDF 第 ${link.page} 頁 ↗` : "開啟原書來源 ↗"}
+                        </a>
+                      ) : (
+                        <p className="text-sm">這份原書尚未提供公開連結。</p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p role="status">這份規則尚未提供公開原書。</p>
+            ))}
+        </>
+      )}
+    </main>
+  );
 }

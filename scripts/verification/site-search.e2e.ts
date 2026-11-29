@@ -1,0 +1,30 @@
+import {expect,test} from "@playwright/test";
+
+test("site search opens a matching rule and private note, and keeps working during a partial outage",async({page})=>{
+  await page.goto("/knowledge/harbor/reader");
+  await page.getByText("寫閱讀筆記",{exact:true}).click();
+  await page.getByLabel("我的筆記").fill("私人航線心得");
+  await page.getByRole("button",{name:"保存筆記"}).click();
+  await expect(page.getByRole("link",{name:/查看筆記/})).toBeVisible();
+  await page.getByRole("link",{name:"全站搜尋",exact:true}).click();
+  const search=page.getByLabel("搜尋遊戲、規則內文與本機紀錄");
+  await search.fill("移動兩格");
+  await page.getByRole("link",{name:"港口移動",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"港口移動",exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(search).toHaveValue("移動兩格");
+  await page.route("**/api/games",route=>route.fulfill({status:503,json:{}}));
+  await page.reload();
+  await expect(page.getByText(/部分資料無法讀取：收藏/)).toBeVisible();
+  await search.fill("私人航線");
+  expect(page.url()).toMatch(/\/search$/);
+  const note=page.getByRole("link",{name:"私人航線心得"});
+  await expect(note).toBeVisible();
+  await page.unroute("**/api/games");
+  await page.getByRole("button",{name:"重新讀取"}).click();
+  await search.fill("共築一片牧場");
+  await expect(page.getByRole("link",{name:"驗證草原"})).toHaveAttribute("href","/games/meadow");
+  await search.fill("私人航線");
+  await note.click();
+  await expect(page.getByRole("region",{name:"閱讀筆記"})).toContainText("私人航線心得");
+});

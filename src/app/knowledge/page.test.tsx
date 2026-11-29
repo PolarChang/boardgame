@@ -11,7 +11,7 @@ it("takes a player to published rules without a management form", async () => {
   }) }));
   render(<KnowledgePage />);
   expect(await screen.findByRole("link", { name: "Ark Nova" })).toHaveAttribute("href", "/knowledge/ark/reader");
-  expect(screen.getByRole("link", { name: "管理員入口" })).toHaveAttribute("href", "/knowledge/admin");
+  expect(screen.queryByRole("link", { name: "管理員入口" })).not.toBeInTheDocument();
   expect(screen.queryByLabelText("管理登入密碼")).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "brass" } });
   expect(screen.queryByRole("link", { name: "Ark Nova" })).not.toBeInTheDocument();

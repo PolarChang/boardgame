@@ -13,6 +13,7 @@ export const PlayRecordSchema = z.object({
   location: z.string().min(1, "Location is required"),
   notes: z.string().optional(),
   gatheringPageId: z.string().uuid().optional(),
+  clientRecordId: z.string().min(1).max(120).regex(/^[A-Za-z0-9_-]+$/, "Invalid client record ID").optional(),
   playerScores: z.array(PlayerScoreSchema).min(1, "At least one player score is required"),
 });
 

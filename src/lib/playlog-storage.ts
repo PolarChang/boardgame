@@ -1,8 +1,25 @@
 "use client";
 
 import type { PlayLog, PlayLogPlayer } from "@/lib/types";
+import { z } from "zod";
 
 const STORAGE_KEY = "boardgame_playlogs";
+const playLogSchema = z.object({
+  id: z.string(), gameId: z.string(), gameName: z.string(), date: z.string(),
+  durationMinutes: z.number().finite(), location: z.string().optional(), notes: z.string().optional(),
+  nextSessionReminder: z.string().max(500).optional(),
+  endgamePhotoUrl: z.string().optional(), victoryCondition: z.string().optional(),
+  players: z.array(z.object({ name: z.string(), score: z.number().finite(), isWinner: z.boolean(),
+    scores: z.array(z.object({ label: z.string(), value: z.number().finite() })).optional(),
+    factionOrColor: z.string().optional(), victoryCondition: z.string().optional(),
+  })),
+});
+export function parsePlayLogs(value: unknown): PlayLog[] { return z.array(playLogSchema).parse(value); }
+/** Strict reads for writes and the dashboard: invalid data must never be silently overwritten. */
+export function readPlayLogs(): PlayLog[] {
+  if (typeof window === "undefined") return [];
+  return parsePlayLogs(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+}
 
 // Generate a unique ID
 function generateId(): string {
@@ -13,9 +30,7 @@ function generateId(): string {
 export function getPlayLogs(): PlayLog[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as PlayLog[];
+    return readPlayLogs();
   } catch {
     return [];
   }
@@ -27,15 +42,15 @@ export function savePlayLog(log: Omit<PlayLog, "id">): PlayLog {
     ...log,
     id: generateId(),
   };
-  const existing = getPlayLogs();
-  existing.push(newLog);
+  const existing = readPlayLogs();
+  existing.push(playLogSchema.parse(newLog));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
   return newLog;
 }
 
 // Delete a play log by ID
 export function deletePlayLog(id: string): void {
-  const existing = getPlayLogs();
+  const existing = readPlayLogs();
   const filtered = existing.filter((log) => log.id !== id);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
 }

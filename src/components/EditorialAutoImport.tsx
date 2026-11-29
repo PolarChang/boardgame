@@ -1,4 +1,5 @@
 "use client";
+import { stageEditorialUpload } from "@/lib/editorial-upload";
 import { useEffect, useMemo, useRef, useState } from "react";
 import EditorialImportSource from "./EditorialImportSource";
 
@@ -52,27 +53,41 @@ export default function EditorialAutoImport({ gameId, password, sessionActive = 
     return () => { active = false; clearInterval(timer); };
   }, [base, gameId, password, sessionActive, visible]);
   async function run(action: () => Promise<void>) { setBusy(true); setError(""); try { await action(); } catch (e) { setError(e instanceof Error ? e.message : "匯入失敗"); } finally { setBusy(false); } }
+  const [retryFile,setRetryFile] = useState<{file:File;identity:string} | null>(null);
+  function upload(file:File) {
+    if (file.size > 50_000_000) {setRetryFile(null);setError("檔案不可超過 50 MB");return;}
+    setRetryFile({file,identity});
+    void run(async () => {
+      const form = new FormData();
+      if (file.size > 4_000_000) {
+        const signed = await fetch(base.replace(/\/imports$/, "/visuals/upload-url"), { method: "POST", headers: { "Content-Type": "application/json", "X-Knowledge-Admin": password }, body: JSON.stringify({ content_type: file.type || "application/pdf", size: file.size }) });
+        if (signed.ok) {
+          const upload = await signed.json();
+          const sent = await fetch(upload.upload_url, { method: "PUT", headers: { "Content-Type": file.type || "application/pdf" }, body: file });
+          if (!sent.ok) throw new Error("檔案直傳失敗，請重新上傳");
+          form.append("object_name", upload.object_name); form.append("filename", file.name);
+        } else {
+          const failure = await signed.json();
+          if (failure.code === "staged_upload_available") {
+            form.append("staged_digest", await stageEditorialUpload(base, file, password));
+            form.append("filename", file.name);
+          } else if (signed.status === 503 && failure.code !== "direct_upload_unavailable") form.append("file", file);
+          else throw new Error(failure.error || "無法取得直傳位置");
+        }
+      } else { form.append("file", file); }
+      await request("", form);
+      setRetryFile(null);
+      await refresh();
+    });
+  }
   return <section className={embedded ? "space-y-2" : "card-euro my-5 rounded-lg p-5"} aria-label="PDF 自動整理">
     {!embedded && <h2 className="text-xl font-semibold">PDF／圖片自動整理</h2>}
     <label className="block text-sm">選擇規則書或圖片<input className="my-3 block w-full" type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={(!password && !sessionActive) || busy || disabled} onChange={e => {
-      const file = e.target.files?.[0]; e.target.value = "";
-      if (!file) return;
-      if (file.size > 50_000_000) { setError("檔案不可超過 50 MB"); return; }
-      void run(async () => {
-        const form = new FormData();
-        if (file.size > 4_000_000) {
-          const signed = await fetch(base.replace(/\/imports$/, "/visuals/upload-url"), { method: "POST", headers: { "Content-Type": "application/json", "X-Knowledge-Admin": password }, body: JSON.stringify({ content_type: file.type || "application/pdf", size: file.size }) });
-          if (signed.ok) {
-            const upload = await signed.json();
-            const sent = await fetch(upload.upload_url, { method: "PUT", headers: { "Content-Type": file.type || "application/pdf" }, body: file });
-            if (!sent.ok) throw new Error("檔案直傳失敗，請重新上傳");
-            form.append("object_name", upload.object_name); form.append("filename", file.name);
-          } else if (signed.status === 503) { form.append("file", file); }
-          else { const failure = await signed.json(); throw new Error(failure.error || "無法取得直傳位置"); }
-        } else { form.append("file", file); }
-        await request("", form); await refresh();
-      });
+      const file=e.target.files?.[0];e.target.value="";
+      if (file) upload(file);
     }} /></label>
+    {error && retryFile?.identity === identity && (sessionActive || password) &&
+      <button className="min-h-11 underline" disabled={busy || disabled} onClick={()=>upload(retryFile.file)}>重新送出 {retryFile.file.name}</button>}
     <p className="text-xs text-ink-light">PDF、PNG、JPEG · 上限 50 MB</p>
     <details className="text-sm text-ink-light"><summary className="inline-flex min-h-11 cursor-pointer items-center underline">格式與處理提示</summary><p>PDF 最多 100 頁。本機服務離線時，任務會等待處理。</p></details>
     {(!password && !sessionActive) && <p className="mb-3 text-sm">登入後可匯入。</p>}

@@ -116,6 +116,24 @@ describe("meeting roles and existing registrations", () => {
     } });
   });
 
+  it("lets only an administrator directly adjust a companion on a draft", async () => {
+    const event = "existing-event";
+    await call("join", { event, companions: ["甲", "乙"], pref: ["中"] });
+    const [leader, first, second] = db.events[0].rows;
+    db.events[0].draft = true;
+    expect((await call("editCompanion", { event, row: first.id, kind: "remove" })).statusCode).toBe(403);
+    expect((await call("editCompanion", { event, row: leader.id, kind: "remove" }, true)).statusCode).toBe(400);
+    expect((await call("editCompanion", { event, row: first.id, kind: "replace", name: "乙" }, true)).statusCode).toBe(400);
+    expect((await call("editCompanion", { event, row: first.id, kind: "replace", name: "丙" }, true)).statusCode).toBe(200);
+    expect((await call("editCompanion", { event, row: second.id, kind: "remove" }, true)).statusCode).toBe(200);
+    const saved = (await call("read", {}, true)).body.events[0];
+    expect(saved.count).toBe(2);
+    expect(saved.rows).toMatchObject([
+      { id: leader.id, status: "正取" }, { id: first.id, name: "丙", status: "正取" },
+      { id: second.id, name: "乙", status: "取消" },
+    ]);
+  });
+
   it("waitlists a party together, keeps later applicants behind it, and promotes only when it fits", async () => {
     const event = "existing-event";
     for (let i = 0; i < 5; i++) {

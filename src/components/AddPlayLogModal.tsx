@@ -1,5 +1,7 @@
 "use client";
 
+import { getCollectionAdmin, lockCollectionAdmin, verifyCollectionAdmin } from "@/lib/collection-admin";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import type { PlayLogPlayer, PlayerScoreEntry } from "@/lib/types";
@@ -37,7 +39,7 @@ function emptyPlayer(): PlayerFormEntry {
 
 function todayISO(): string {
   const d = new Date();
-  return d.toISOString().split("T")[0];
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 export default function AddPlayLogModal({
@@ -49,6 +51,7 @@ export default function AddPlayLogModal({
   const [location, setLocation] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [notes, setNotes] = useState("");
+  const [nextSessionReminder, setNextSessionReminder] = useState("");
   const [players, setPlayers] = useState<PlayerFormEntry[]>([
     emptyPlayer(),
     emptyPlayer(),
@@ -56,21 +59,43 @@ export default function AddPlayLogModal({
   const [endgamePhotoBase64, setEndgamePhotoBase64] = useState<string | null>(
     null
   );
+  const [selectedGameId, setSelectedGameId] = useState("");
   const [gameSuggestion, setGameSuggestion] = useState<GameApiItem[]>([]);
   const [allGames, setAllGames] = useState<GameApiItem[]>([]);
   const [gamesLoading, setGamesLoading] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState(false), [saveError, setSaveError] = useState("");
+  const savingRef = useRef(false);
+  const initialDate = useRef(date);
+  const dirty = Boolean(gameName || location || notes || nextSessionReminder || date !== initialDate.current || durationMinutes !== 60 || endgamePhotoBase64 || players.some(player => player.name || player.score || player.factionOrColor || player.isWinner || player.victoryCondition || player.scores.some(score => score.value)));
+  function closeModal() {
+    if (saving || (dirty && !window.confirm("尚未儲存的遊玩紀錄會被放棄，確定關閉？"))) return;
+    onClose();
+  }
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    modalRef.current?.querySelector<HTMLInputElement>("input")?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; previous?.focus(); };
+  }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
-  // Admin password for Notion sync (optional) – stored in sessionStorage for one-time unlock per session
-  const [adminPassword, setAdminPassword] = useState(() => {
-    if (typeof window === "undefined") return "";
-    return sessionStorage.getItem("boardgame_admin_pw") || "";
-  });
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [syncPlayers, setSyncPlayers] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void getCollectionAdmin().then(value => { if (active) setAdminUnlocked(value); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [adminSectionOpen, setAdminSectionOpen] = useState(false);
-  const [adminUnlocked, setAdminUnlocked] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return !!sessionStorage.getItem("boardgame_admin_pw");
-  });
 
   // Player library for autocomplete
   const [playerLibrary, setPlayerLibrary] = useState<string[]>([]);
@@ -147,6 +172,7 @@ export default function AddPlayLogModal({
   // Game name autocomplete from Notion game list
   const handleGameNameChange = (value: string) => {
     setGameName(value);
+    setSelectedGameId("");
     if (value.length > 0) {
       const lower = value.toLowerCase();
       const filtered = allGames.filter(
@@ -162,6 +188,7 @@ export default function AddPlayLogModal({
 
   const selectGame = (item: GameApiItem) => {
     setGameName(item.name);
+    setSelectedGameId(item.pageId);
     setGameSuggestion([]);
   };
 
@@ -245,49 +272,45 @@ export default function AddPlayLogModal({
     }
   };
 
-  // Unlock admin: verify password and store in sessionStorage
   const handleUnlock = async () => {
-    const pw = adminPassword.trim();
-    if (!pw) {
-      window.alert("請輸入管理員密碼");
-      return;
-    }
-    // Quick verification by calling the batch endpoint with a dummy name
+    if (!adminPassword) return;
     try {
-      const res = await fetch("/api/players/batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ names: ["__verify__"], password: pw }),
-      });
-      if (!res.ok) {
+      if (!(await verifyCollectionAdmin(adminPassword))) {
         window.alert("管理員密碼錯誤");
         return;
       }
+      setAdminPassword("");
+      setAdminUnlocked(true);
+      setSyncPlayers(true);
+      setAdminSectionOpen(false);
     } catch {
       window.alert("無法驗證密碼，請檢查網路連線");
-      return;
     }
-    sessionStorage.setItem("boardgame_admin_pw", pw);
-    setAdminUnlocked(true);
-    setAdminSectionOpen(false);
   };
 
-  // Lock admin: clear from sessionStorage
-  const handleLock = () => {
-    sessionStorage.removeItem("boardgame_admin_pw");
-    setAdminPassword("");
-    setAdminUnlocked(false);
+  const handleLock = async () => {
+    try {
+      await lockCollectionAdmin();
+      setAdminPassword("");
+      setAdminUnlocked(false);
+      setSyncPlayers(false);
+    } catch {
+      window.alert("無法登出管理登入，請稍後重試。");
+    }
   };
 
   // Submit handler
   const handleSubmit = async () => {
+    if (savingRef.current) return;
+    setSaveError("");
     if (!gameName.trim()) {
-      window.alert("請輸入遊戲名稱。");
+      setSaveError("請輸入遊戲名稱。");
       return;
     }
     const validPlayers = players.filter((p) => p.name.trim().length > 0);
+    if (!date) { setSaveError("請選擇遊玩日期。"); return; }
     if (validPlayers.length === 0) {
-      window.alert("請至少輸入一位玩家名稱。");
+      setSaveError("請至少輸入一位玩家名稱。");
       return;
     }
 
@@ -300,52 +323,74 @@ export default function AddPlayLogModal({
       victoryCondition: p.victoryCondition || undefined,
     }));
 
-    const newLog = savePlayLog({
-      gameId: gameName.trim().toLowerCase().replace(/\s+/g, "_"),
-      gameName: gameName.trim(),
-      date,
-      location: location.trim() || undefined,
-      durationMinutes,
-      players: playLogPlayers,
-      victoryCondition: players.find((p) => p.isWinner)?.victoryCondition || undefined,
-      endgamePhotoUrl: endgamePhotoBase64 || undefined,
-      notes: notes.trim() || undefined,
-    });
+    savingRef.current = true; setSaving(true);
+    try {
+      const normalizedGameName = gameName.trim().toLowerCase();
+      const exactMatches = allGames.filter(
+        (g) =>
+          g.name.trim().toLowerCase() === normalizedGameName ||
+          (g.chineseName ?? "").trim().toLowerCase() === normalizedGameName
+      );
+      const resolvedGameId =
+        selectedGameId ||
+        (exactMatches.length === 1 ? exactMatches[0].pageId : gameName.trim().toLowerCase().replace(/\s+/g, "_"));
+      const newLog = savePlayLog({
+        gameId: resolvedGameId,
+        gameName: gameName.trim(),
+        date,
+        location: location.trim() || undefined,
+        durationMinutes,
+        players: playLogPlayers,
+        victoryCondition: players.find((p) => p.isWinner)?.victoryCondition || undefined,
+        endgamePhotoUrl: endgamePhotoBase64 || undefined,
+        notes: notes.trim() || undefined,
+        nextSessionReminder: nextSessionReminder.trim() || undefined,
+      });
 
-    if (newLog) {
-      // Sync player names to localStorage player library for autocomplete
-      const playerNames = validPlayers.map((p) => p.name.trim());
-      ensurePlayersExist(playerNames);
+      if (newLog) {
+        // Sync player names to localStorage player library for autocomplete
+        const playerNames = validPlayers.map((p) => p.name.trim());
+        try { ensurePlayersExist(playerNames); } catch { /* The play log is saved; player suggestions are optional. */ }
 
-      // If admin unlocked, also sync to Notion Players DB
-      const pw = sessionStorage.getItem("boardgame_admin_pw");
-      if (pw) {
-        fetch("/api/players/batch", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ names: playerNames, password: pw }),
-        }).catch(() => {
-          // Silently ignore – Notion sync failure is non-critical
-        });
+        // If admin unlocked, also sync to Notion Players DB
+        if (adminUnlocked && syncPlayers) {
+          fetch("/api/players/batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ names: playerNames }),
+          }).catch(() => {
+            // Silently ignore – Notion sync failure is non-critical
+          });
+        }
+
+        onSaved();
       }
-
-      onSaved();
-    }
+    } catch {
+      setSaveError("儲存失敗，請確認瀏覽器有足夠儲存空間、既有紀錄可讀後重試。輸入內容仍保留在表單。");
+    } finally { savingRef.current = false; setSaving(false); }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4">
-      <div className="absolute inset-0" onClick={onClose} />
+    <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="add-play-title" className="fixed inset-0 z-[110] flex items-center justify-center bg-ink/50 p-4" onKeyDown={event => {
+      if (event.key === "Escape") { event.preventDefault(); closeModal(); }
+      if (event.key === "Tab") {
+        const controls = [...(modalRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]') || [])].filter(element => element.getClientRects().length > 0);
+        const first = controls[0], last = controls.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
+    }}>
+      <div className="absolute inset-0" onClick={closeModal} />
 
       <div className="relative max-w-2xl w-[95vw] max-h-[90vh] flex flex-col bg-parchment-light shadow-euro-lg overflow-hidden brass-border-thin">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-grid-line px-6 py-4 shrink-0 bg-parchment">
-          <h2 className="font-heading text-lg font-bold tracking-wider text-ink">
-            ✚ 新增遊玩紀錄
+          <h2 id="add-play-title" className="font-heading text-lg font-bold tracking-wider text-ink">
+            新增遊玩紀錄
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeModal}
             className="rounded-full p-1.5 text-ink-muted hover:bg-parchment-dark hover:text-ink transition-colors"
             aria-label="關閉"
           >
@@ -366,6 +411,7 @@ export default function AddPlayLogModal({
 
         {/* Scrollable Form Body */}
         <div className="overflow-auto flex-grow p-6">
+          <p className="mb-4 text-sm leading-7 text-ink-light">紀錄儲存在目前瀏覽器，不會自動同步到 Notion；清除網站資料會移除本機紀錄。</p>
           <div className="space-y-6">
             {/* Game Name with Autocomplete from Notion */}
             <div className="relative">
@@ -374,6 +420,7 @@ export default function AddPlayLogModal({
               </label>
               <input
                 type="text"
+                aria-label="遊戲名稱"
                 value={gameName}
                 onChange={(e) => handleGameNameChange(e.target.value)}
                 placeholder={gamesLoading ? "載入遊戲清單中..." : "輸入或從下拉選單選擇..."}
@@ -407,6 +454,7 @@ export default function AddPlayLogModal({
                 </label>
                 <input
                   type="date"
+                  aria-label="遊玩日期"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   className="input-euro w-full rounded-lg"
@@ -419,6 +467,7 @@ export default function AddPlayLogModal({
                 <input
                   type="text"
                   value={location}
+                  aria-label="遊玩地點"
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="桌遊店、家裡..."
                   className="input-euro w-full rounded-lg"
@@ -435,6 +484,7 @@ export default function AddPlayLogModal({
                 type="number"
                 min={1}
                 value={durationMinutes}
+                aria-label="遊戲時長（分鐘）"
                 onChange={(e) =>
                   setDurationMinutes(Math.max(1, parseInt(e.target.value) || 60))
                 }
@@ -460,6 +510,7 @@ export default function AddPlayLogModal({
                     <input
                       type="text"
                       value={player.name}
+                      aria-label={`玩家 ${idx + 1} 名稱`}
                       onChange={(e) =>
                         updatePlayer(idx, { name: e.target.value })
                       }
@@ -501,6 +552,7 @@ export default function AddPlayLogModal({
                           <input
                             type="number"
                             value={s.value}
+                            aria-label={`玩家 ${idx + 1} ${s.label}`}
                             onChange={(e) =>
                               updatePlayerScore(idx, si, parseInt(e.target.value) || 0)
                             }
@@ -513,6 +565,7 @@ export default function AddPlayLogModal({
                     <input
                       type="number"
                       value={player.score}
+                      aria-label={`玩家 ${idx + 1} 分數`}
                       onChange={(e) =>
                         updatePlayer(idx, {
                           score: parseInt(e.target.value) || 0,
@@ -526,6 +579,7 @@ export default function AddPlayLogModal({
                   <input
                     type="text"
                     value={player.factionOrColor}
+                    aria-label={`玩家 ${idx + 1} 陣營或顏色`}
                     onChange={(e) =>
                       updatePlayer(idx, {
                         factionOrColor: e.target.value,
@@ -650,6 +704,7 @@ export default function AddPlayLogModal({
               </label>
               <textarea
                 value={notes}
+                aria-label="戰局短評"
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="例如：小剛靠著黑市內線交易翻盤..."
                 rows={3}
@@ -657,13 +712,26 @@ export default function AddPlayLogModal({
               />
             </div>
 
-            {/* Admin Section – unlock once, sync to Notion for the session */}
+            <div>
+              <label htmlFor="next-session-reminder" className="mb-1.5 block font-medium">下次開桌要提醒什麼？（選填）</label>
+              <textarea
+                id="next-session-reminder"
+                value={nextSessionReminder}
+                onChange={(event) => setNextSessionReminder(event.target.value)}
+                maxLength={500}
+                rows={2}
+                className="input-euro w-full rounded-lg"
+              />
+            </div>
+
+            {/* Optional Notion player synchronization */}
             <div className="border-t border-grid-line pt-4">
               {adminUnlocked ? (
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-euro-green font-semibold">
-                    ✓ 管理員已解鎖 — 新玩家將同步到 Notion
-                  </span>
+                  <label className="flex items-center gap-2 text-xs text-euro-green font-semibold">
+                    <input type="checkbox" checked={syncPlayers} onChange={event => setSyncPlayers(event.target.checked)} />
+                    同步新玩家到 Notion
+                  </label>
                   <button
                     type="button"
                     onClick={handleLock}
@@ -724,10 +792,11 @@ export default function AddPlayLogModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-3 border-t border-grid-line px-6 py-4 shrink-0 bg-parchment">
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-grid-line px-6 py-4 shrink-0 bg-parchment">
+          {saveError && <p role="alert" className="w-full text-sm text-wax-red">{saveError}</p>}
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeModal}
             className="btn-euro rounded-lg text-sm"
           >
             取消
@@ -735,9 +804,10 @@ export default function AddPlayLogModal({
           <button
             type="button"
             onClick={handleSubmit}
+            disabled={saving}
             className="btn-wax-seal rounded-lg text-sm"
           >
-            ✚ 儲存紀錄
+            {saving ? "儲存中…" : "儲存紀錄"}
           </button>
         </div>
       </div>

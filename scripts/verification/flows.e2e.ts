@@ -16,6 +16,10 @@ test("F01 finds the exact set and preserves it across views", async ({ page }, i
     if (info.project.name === "mobile") await page.getByRole("button", { name: "篩選條件", exact:true }).click();
     await page.getByRole("button", { name: "4人", exact: true }).click();
     await page.getByRole("slider", { name: /最長時間/ }).fill("60");
+    if (info.project.name === "mobile") {
+      await expect(page.getByTestId("game-grid-section").getByRole("heading")).toHaveCount(4);
+      await page.getByRole("button", {name:"顯示結果"}).click();
+    }
   });
   for (const title of ["網格", "卡片", "清單"]) {
     await test.step(`Check exact game set in ${title}`, async () => {
@@ -33,11 +37,20 @@ test("F01 finds the exact set and preserves it across views", async ({ page }, i
 });
 
 test("F04 reads a rule, checks the original and returns", async ({ page, context }, info) => {
-  await page.goto("/knowledge");
-  await page.getByLabel("搜尋遊戲", {exact:true}).fill("港灣");
-  await page.getByRole("link", {name:"驗證港灣",exact:true}).click();
+  await page.goto("/");
+  await page.getByPlaceholder("搜尋桌遊名稱（中文/英文）...").fill("港灣");
+  await page.getByRole("link", {name:"查看遊戲 · 驗證港灣"}).click();
+  await expect(page.getByRole("heading", {name:"遊戲介紹"})).toBeVisible();
+  await page.getByRole("link", {name:"查看規則", exact:true}).click();
+  await expect(page.getByRole("heading", {name:"大致流程",exact:true})).toBeVisible();
+  for (const title of ["開局準備", "回合怎麼玩", "遊戲結束與計分"]) {
+    const chapter = page.locator("details").filter({has: page.locator("summary", {hasText:title})});
+    await expect(chapter).not.toHaveAttribute("open");
+  }
+  await page.getByText("回合怎麼玩", {exact:true}).click();
+  await expect(page.getByText("此章節尚未整理，可先看原書或問細節。", {exact:true})).toBeVisible();
   await page.getByLabel("搜尋規則或 FAQ").fill("港口移動");
-  await page.getByRole("button", {name:/規則 · R1/}).click();
+  await page.getByRole("button", {name:/規則條文.*港口移動/}).click();
   await expect(page.getByRole("heading", {name:"港口移動",exact:true})).toBeVisible();
   await page.getByRole("link", {name:"看原文 · 第 2 頁",exact:true}).click();
   await expect(page).toHaveURL(/page=2.*block=R1.*version=verification-v1/);
@@ -59,5 +72,25 @@ test("F04 rejects stale source versions and handles unpublished games", async ({
   await expect(page.getByText("規則已更新。請回到「查規則」重新開啟原文。")).toBeVisible();
   await expect(page.getByRole("link", {name:"開啟原書來源 ↗"})).toHaveCount(0);
   await page.goto("/knowledge/unpublished/reader");
-  await expect(page.getByRole("heading", {name:"規則尚未發布"})).toBeVisible();
+  await expect(page.getByRole("heading", {name:"尚無正式版"})).toBeVisible();
+});
+test("Collection tags preserve unknowns and the rules entry can recover", async ({page}, info) => {
+  await page.goto("/");
+  const mobile = info.project.name === "mobile";
+  if (mobile) await page.getByRole("button", {name:"篩選條件"}).click();
+  await page.getByLabel("遊戲機制", {exact:true}).selectOption("路線建設");
+  await page.getByLabel("遊玩感受", {exact:true}).selectOption("緊湊");
+  if (mobile) await page.getByRole("button", {name:"顯示結果"}).click();
+  await expect(page.getByTestId("game-grid-section").getByRole("heading")).toHaveText(["驗證港灣"]);
+  await expect(page.getByTestId("possible-game-grid").getByText("缺少遊戲機制、遊玩感受")).toBeVisible();
+  await page.getByRole("link", {name:"查看遊戲 · 驗證草原"}).click();
+  await expect(page.getByText("尚未找到對應的公開規則。", {exact:false})).toBeVisible();
+  await page.goto("/games/harbor");
+  await expect(page.getByRole("link", {name:"查看規則"})).toBeVisible();
+  await page.route("**/api/rules/knowledge/games?public=1", route => route.fulfill({status:503,body:"unavailable"}));
+  await page.reload();
+  await expect(page.getByRole("button", {name:"規則庫讀取失敗，重試"})).toBeVisible();
+  await page.unroute("**/api/rules/knowledge/games?public=1");
+  await page.getByRole("button", {name:"規則庫讀取失敗，重試"}).click();
+  await expect(page.getByRole("link", {name:"查看規則"})).toBeVisible();
 });
