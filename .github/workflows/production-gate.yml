@@ -156,8 +156,10 @@ jobs:
           persist-credentials: false
       - name: Resolve the trusted backend lock
         id: backend
+        env:
+          LOCK_TREE: ${{ inputs.bootstrap && 'candidate' || 'trusted' }}
         run: |
-          node -e 'const l=require("./trusted/scripts/verification/backend-lock.json"); if(l.repository!=="PolarChang/BoardGameRules"||!/^[a-f0-9]{40}$/.test(l.commit)) process.exit(1); require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `sha=${l.commit}\n`)'
+          node -e 'const l=require("./"+process.env.LOCK_TREE+"/scripts/verification/backend-lock.json"); if(l.repository!=="PolarChang/BoardGameRules"||!/^[a-f0-9]{40}$/.test(l.commit)) process.exit(1); require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `sha=${l.commit}\n`)'
       - uses: actions/checkout@v4
         with:
           repository: PolarChang/BoardGameRules
