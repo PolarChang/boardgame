@@ -58,14 +58,6 @@ try {
   for (const file of ["tsconfig.json","tailwind.config.ts","postcss.config.mjs"]) await cp(join(root,file),join(snapshot,file));
   await writeFile(join(snapshot,"package.json"),JSON.stringify({private:true}));
   await writeFile(join(snapshot,"next.config.mjs"),`export default {turbopack:{root:${JSON.stringify(root)}}};`);
-  let layout = await readFile(join(snapshot,"src/app/layout.tsx"),"utf8");
-  layout = layout.replace(/^import .* from "next\/font\/google";\r?\n/m,"");
-  for (const name of ["cinzel","dmSans","cormorant","notoSansTC"]) {
-    const pattern = new RegExp(`const ${name} = [\\s\\S]*?\\n\\}\\);`);
-    if (!pattern.test(layout)) throw new Error(`Offline font adapter changed: ${name}`);
-    layout = layout.replace(pattern,`const ${name} = {variable:""};`);
-  }
-  await writeFile(join(snapshot,"src/app/layout.tsx"),layout);
   // Replace the collection adapter for both the gallery and individual game pages.
   const collection = join(snapshot,"src/lib/collection-games.ts");
   const collectionSource = await readFile(collection,"utf8");

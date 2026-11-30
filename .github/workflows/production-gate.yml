@@ -110,9 +110,14 @@ jobs:
         with:
           node-version: '24'
       - name: Test candidate product with base verification rules
+        env:
+          BOOTSTRAP: ${{ inputs.bootstrap || false }}
         run: |
           rsync -a --delete --exclude='*.test.ts' --exclude='*.test.tsx' --exclude='*.spec.ts' --exclude='*.spec.tsx' --exclude='__tests__/' candidate/src/ trusted/src/
           cp candidate/package.json candidate/package-lock.json candidate/tsconfig.json candidate/tailwind.config.ts candidate/postcss.config.mjs trusted/
+          if [ "$BOOTSTRAP" = true ]; then
+            cp candidate/scripts/verification/server.mjs trusted/scripts/verification/server.mjs
+          fi
           cd trusted
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium
@@ -173,9 +178,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Prepare isolated model-free integration environment
+        env:
+          BOOTSTRAP: ${{ inputs.bootstrap || false }}
         run: |
           rsync -a --delete --exclude='*.test.ts' --exclude='*.test.tsx' --exclude='*.spec.ts' --exclude='*.spec.tsx' --exclude='__tests__/' candidate/src/ trusted/src/
           cp candidate/package.json candidate/package-lock.json candidate/tsconfig.json candidate/tailwind.config.ts candidate/postcss.config.mjs trusted/
+          if [ "$BOOTSTRAP" = true ]; then
+            cp candidate/scripts/verification/integration-server.mjs trusted/scripts/verification/integration-server.mjs
+          fi
           python -m venv "$RUNNER_TEMP/knowledge-venv"
           "$RUNNER_TEMP/knowledge-venv/bin/python" -m pip install -r backend/tests/rule_knowledge/requirements-ci.txt
           cd trusted
