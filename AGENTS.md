@@ -72,7 +72,7 @@ The user adopted `docs/verification-mechanism.md` on 2026-11-19. Read and strict
 - Missing tools, data or authorization must be reported as an explicit verification gap. Continue independent authorized work, but do not claim full completion while necessary acceptance conditions remain unverified. Do not silently downgrade E2E to static inspection.
 - Preserve failures; after three unsuccessful correction rounds, present the concrete failure and attempts for human judgment. Do not weaken assertions, add arbitrary sleeps or retry until green.
 - Keep judging rules independent from the change being judged; surface changes to checks and expected results explicitly. Turn meaningful misses into regression cases and periodically check that verifiers detect known defects without flagging valid controls.
-- These development requirements apply now. Automated commit/CI enforcement remains unimplemented and starts in observe mode when introduced; that status does not waive the required development verification. Documentation-only changes require appropriate document checks, not unrelated product E2E.
+- These development requirements apply now. The user authorized mandatory production checks on 2026-11-30. Use the PR and Git-backed Vercel release procedure in `docs/release-workflow.md`, and verify the required status and branch protection before reporting enforcement as active. Observation results do not waive development verification. Documentation-only changes require appropriate document checks.
 
 ## Cross-Agent Supervision & Quota Handoff (Antigravity ↔ Codex)
 

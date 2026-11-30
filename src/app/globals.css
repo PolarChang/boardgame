@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --font-cinzel: "Cinzel Variable";
+  --font-dm-sans: "DM Sans Variable";
+  --font-cormorant: "Cormorant Garamond Variable";
+  --font-noto-sans-tc: "Noto Sans TC Variable";
+}
+
 /* Collection refresh: shared navigation and a calm, task-oriented entry. */
 .site-header > div { flex-direction: row; align-items: center; min-height: 76px; }
 .site-brand-mark { display: inline-grid; place-items: center; width: 34px; height: 38px; margin-right: 8px; border-radius: 11px 3px; background: #285c49; color: #fffefa; }

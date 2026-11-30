@@ -43,15 +43,6 @@ for (const path of ["src/app/page.tsx", "src/app/games/[id]/page.tsx"]) {
   await writeFile(file, page.replace('from "@/lib/collection-games"', 'from "@/lib/verification-data"'));
 }
 await writeFile(join(snapshot, "src/lib/verification-data.ts"), `export async function getCollectionGames() { return ${JSON.stringify(games)}; }`);
-// Avoid font downloads; retain the real layout, navigation and CSS. Not a typography test.
-let layout = await readFile(join(snapshot, "src/app/layout.tsx"), "utf8");
-layout = layout.replace(/^import .* from "next\/font\/google";\r?\n/m, "");
-for (const name of ["cinzel", "dmSans", "cormorant", "notoSansTC"]) {
-  const pattern = new RegExp(`const ${name} = [\\s\\S]*?\\n\\}\\);`);
-  if (!pattern.test(layout)) throw new Error(`Font adapter changed: ${name}`);
-  layout = layout.replace(pattern, `const ${name} = { variable: "" };`);
-}
-await writeFile(join(snapshot, "src/app/layout.tsx"), layout);
 if (fault === "ignore-time") {
   const file = join(snapshot, "src/components/GameGallery.tsx");
   const source = await readFile(file, "utf8");

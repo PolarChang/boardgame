@@ -1,0 +1,13 @@
+name: Production gate rehearsal
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  rehearsal:
+    if: github.head_ref == 'codex/release-workflow'
+    uses: ./.github/workflows/production-gate.yml
+    with:
+      bootstrap: true

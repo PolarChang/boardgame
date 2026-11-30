@@ -1,34 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import SiteNavigation from "@/components/SiteNavigation";
-import { Cinzel, DM_Sans, Cormorant_Garamond, Noto_Sans_TC } from "next/font/google";
+import "@fontsource-variable/cinzel";
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/cormorant-garamond";
+import "@fontsource-variable/noto-sans-tc";
 import "./globals.css";
-
-const cinzel = Cinzel({
-  subsets: ["latin"],
-  variable: "--font-cinzel",
-  display: "swap",
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  variable: "--font-dm-sans",
-  display: "swap",
-});
-
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-cormorant",
-  display: "swap",
-});
-
-const notoSansTC = Noto_Sans_TC({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-noto-sans-tc",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "桌遊拾間 · 找到下一場好遊戲",
@@ -44,7 +21,7 @@ export default function RootLayout({
   return (
     <html
       lang="zh-TW"
-      className={`h-full ${cinzel.variable} ${dmSans.variable} ${cormorant.variable} ${notoSansTC.variable}`}
+      className="h-full"
       suppressHydrationWarning
     >
       <head>

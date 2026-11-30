@@ -1,0 +1,275 @@
+name: Production gate
+on:
+  workflow_call:
+    inputs:
+      bootstrap:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: production-gate-${{ github.event.pull_request.number }}-${{ inputs.bootstrap || false }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.files.outputs.base }}
+      head: ${{ steps.files.outputs.head }}
+      integration: ${{ steps.plan.outputs.integration }}
+      integrationCalibration: ${{ steps.plan.outputs.integrationCalibration }}
+      pdf: ${{ steps.plan.outputs.pdf }}
+      calibration: ${{ steps.plan.outputs.calibration }}
+      properties: ${{ steps.plan.outputs.properties }}
+      differential: ${{ steps.plan.outputs.differential }}
+      quality: ${{ steps.plan.outputs.quality }}
+      review: ${{ steps.plan.outputs.review }}
+    steps:
+      - name: Validate PR identity and enumerate every changed path
+        id: files
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const event = context.payload.pull_request;
+            if (!event || event.base.ref !== 'main' || event.head.repo?.full_name !== context.repo.owner + '/' + context.repo.repo) throw new Error('Only same-repository PRs targeting main can use the release gate.');
+            const {data: pr} = await github.rest.pulls.get({...context.repo, pull_number:event.number});
+            if (pr.head.sha !== event.head.sha || pr.base.sha !== event.base.sha) throw new Error('PR changed; run the gate on the current head and base.');
+            const files = await github.paginate(github.rest.pulls.listFiles,{...context.repo,pull_number:pr.number,per_page:100});
+            if (files.length !== pr.changed_files) throw new Error('Incomplete changed-file inventory.');
+            core.setOutput('base',pr.base.sha);
+            core.setOutput('head',pr.head.sha);
+            core.setOutput('paths',JSON.stringify(files.flatMap(file => [file.filename,...(file.previous_filename ? [file.previous_filename] : [])])));
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.files.outputs.base }}
+          path: trusted
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.files.outputs.head }}
+          path: bootstrap
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require the tested head to contain the current base
+        env:
+          BASE_SHA: ${{ steps.files.outputs.base }}
+          HEAD_SHA: ${{ steps.files.outputs.head }}
+        run: git -C bootstrap merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"
+      - name: Use the candidate planner only for the initial rehearsal
+        if: inputs.bootstrap == true
+        run: |
+          mkdir -p trusted/scripts/release
+          cp bootstrap/scripts/release/plan.mjs trusted/scripts/release/plan.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Select checks from immutable base rules
+        id: plan
+        working-directory: trusted
+        env:
+          RELEASE_CHANGED_FILES: ${{ steps.files.outputs.paths }}
+        run: node scripts/release/plan.mjs
+
+  candidate:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.head }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+
+  browser:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          path: trusted
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.head }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test candidate product with base verification rules
+        env:
+          BOOTSTRAP: ${{ inputs.bootstrap || false }}
+        run: |
+          rsync -a --delete --exclude='*.test.ts' --exclude='*.test.tsx' --exclude='*.spec.ts' --exclude='*.spec.tsx' --exclude='__tests__/' candidate/src/ trusted/src/
+          cp candidate/package.json candidate/package-lock.json candidate/tsconfig.json candidate/tailwind.config.ts candidate/postcss.config.mjs trusted/
+          if [ "$BOOTSTRAP" = true ]; then
+            cp candidate/scripts/verification/server.mjs trusted/scripts/verification/server.mjs
+          fi
+          cd trusted
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+          node node_modules/@playwright/test/cli.js test --config scripts/verification/playwright.config.ts
+      - name: Calibrate the trusted browser verifier
+        if: needs.plan.outputs.calibration == 'true'
+        working-directory: trusted
+        run: node scripts/verification/calibrate.mjs
+      - name: Check document properties
+        if: needs.plan.outputs.properties == 'true'
+        working-directory: trusted
+        run: node node_modules/vitest/vitest.mjs run scripts/verification/properties.test.ts
+      - name: Compare recommendation conversion to the immutable base
+        if: needs.plan.outputs.differential == 'true'
+        working-directory: trusted
+        env:
+          VERIFICATION_BASE: ${{ needs.plan.outputs.base }}
+          VERIFICATION_SEED: '20261119'
+        run: node node_modules/tsx/dist/cli.mjs scripts/verification/differential.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trusted-browser-evidence
+          path: trusted/tmp/verification/
+
+  integration:
+    needs: plan
+    if: needs.plan.outputs.integration == 'true' || needs.plan.outputs.pdf == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.head }}
+          path: candidate
+          persist-credentials: false
+      - name: Resolve the trusted backend lock
+        id: backend
+        env:
+          LOCK_TREE: ${{ inputs.bootstrap && 'candidate' || 'trusted' }}
+        run: |
+          node -e 'const l=require("./"+process.env.LOCK_TREE+"/scripts/verification/backend-lock.json"); if(l.repository!=="PolarChang/BoardGameRules"||!/^[a-f0-9]{40}$/.test(l.commit)) process.exit(1); require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `sha=${l.commit}\n`)'
+      - uses: actions/checkout@v4
+        with:
+          repository: PolarChang/BoardGameRules
+          ref: ${{ steps.backend.outputs.sha }}
+          path: backend
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare isolated model-free integration environment
+        env:
+          BOOTSTRAP: ${{ inputs.bootstrap || false }}
+        run: |
+          rsync -a --delete --exclude='*.test.ts' --exclude='*.test.tsx' --exclude='*.spec.ts' --exclude='*.spec.tsx' --exclude='__tests__/' candidate/src/ trusted/src/
+          cp candidate/package.json candidate/package-lock.json candidate/tsconfig.json candidate/tailwind.config.ts candidate/postcss.config.mjs trusted/
+          if [ "$BOOTSTRAP" = true ]; then
+            cp candidate/scripts/verification/integration-server.mjs trusted/scripts/verification/integration-server.mjs
+          fi
+          python -m venv "$RUNNER_TEMP/knowledge-venv"
+          "$RUNNER_TEMP/knowledge-venv/bin/python" -m pip install -r backend/tests/rule_knowledge/requirements-ci.txt
+          cd trusted
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+      - name: Verify real isolated frontend/backend publication and authorization
+        if: needs.plan.outputs.integration == 'true'
+        working-directory: trusted
+        env:
+          KNOWLEDGE_BACKEND_DIR: ${{ github.workspace }}/backend
+        run: |
+          export KNOWLEDGE_PYTHON="$RUNNER_TEMP/knowledge-venv/bin/python"
+          node node_modules/@playwright/test/cli.js test --config scripts/verification/integration.config.ts
+          node scripts/knowledge-integration.mjs --smoke
+      - name: Calibrate the F05 verifier
+        if: needs.plan.outputs.integrationCalibration == 'true'
+        working-directory: trusted
+        env:
+          KNOWLEDGE_BACKEND_DIR: ${{ github.workspace }}/backend
+        run: |
+          export KNOWLEDGE_PYTHON="$RUNNER_TEMP/knowledge-venv/bin/python"
+          node scripts/verification/integration-calibrate.mjs
+      - name: Verify native PDF source flow
+        if: needs.plan.outputs.pdf == 'true'
+        working-directory: trusted
+        env:
+          KNOWLEDGE_BACKEND_DIR: ${{ github.workspace }}/backend
+        run: |
+          export KNOWLEDGE_PYTHON="$RUNNER_TEMP/knowledge-venv/bin/python"
+          node node_modules/@playwright/test/cli.js test --config scripts/verification/pdf.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-integration-evidence
+          path: trusted/tmp/verification/
+
+  quality:
+    needs: plan
+    if: needs.plan.outputs.quality == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/check-knowledge-quality.mjs
+
+  gate:
+    name: gate
+    if: always()
+    needs: [plan, candidate, browser, integration, quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all applicable checks and current PR revisions
+        uses: actions/github-script@v7
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          CANDIDATE_RESULT: ${{ needs.candidate.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          EXPECT_INTEGRATION: ${{ needs.plan.outputs.integration == 'true' || needs.plan.outputs.pdf == 'true' }}
+          EXPECT_QUALITY: ${{ needs.plan.outputs.quality }}
+          REQUIRE_REVIEW: ${{ needs.plan.outputs.review }}
+          BASE_SHA: ${{ needs.plan.outputs.base }}
+          HEAD_SHA: ${{ needs.plan.outputs.head }}
+          BOOTSTRAP: ${{ inputs.bootstrap || false }}
+        with:
+          script: |
+            const e = process.env;
+            for (const [name,value] of [['plan',e.PLAN_RESULT],['candidate',e.CANDIDATE_RESULT],['trusted browser',e.BROWSER_RESULT]]) if (value !== 'success') throw new Error(`${name}: ${value}`);
+            if (e.EXPECT_INTEGRATION === 'true' && e.INTEGRATION_RESULT !== 'success') throw new Error(`isolated integration/PDF: ${e.INTEGRATION_RESULT}`);
+            if (e.EXPECT_QUALITY === 'true' && e.QUALITY_RESULT !== 'success') throw new Error(`knowledge quality: ${e.QUALITY_RESULT}`);
+            const event = context.payload.pull_request;
+            if (!event) throw new Error('Missing PR context.');
+            const {data: pr} = await github.rest.pulls.get({...context.repo,pull_number:event.number});
+            if (pr.base.sha !== e.BASE_SHA || pr.head.sha !== e.HEAD_SHA) throw new Error('PR base or head changed after checks started.');
+            if (e.REQUIRE_REVIEW === 'true' && e.BOOTSTRAP !== 'true') {
+              const comments = await github.paginate(github.rest.issues.listComments, {...context.repo, issue_number:pr.number, per_page:100});
+              const expected = `/verification-reviewed ${e.HEAD_SHA}`;
+              if (!comments.some(comment => comment.user?.login.toLowerCase() === context.repo.owner.toLowerCase() && comment.body?.trim() === expected)) throw new Error(`Verification policy changed: repository owner must review this exact commit and comment: ${expected}`);
+            }
+            core.summary.addHeading('Production gate').addRaw(`Base: ${e.BASE_SHA}\nHead: ${e.HEAD_SHA}\nFixture browser and isolated integration are not model-answer quality evaluation.`).write();
