@@ -18,6 +18,7 @@ import { collectionThemes, defaultSpotlightItems, type CollectionTheme, type Spo
 import type { ViewMode } from "./ViewToggle";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { getCollectionAdmin, lockCollectionAdmin, verifyCollectionAdmin } from "@/lib/collection-admin";
+import { parseDesigners } from "@/lib/designer";
 
 interface GameGalleryProps {
   initialGames: NotionGame[];
@@ -163,14 +164,16 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     return initialGames.filter((game) => {
       return (
         (game.chineseName ?? "").toLowerCase().includes(searchLower) ||
-        game.name.toLowerCase().includes(searchLower)
+        game.name.toLowerCase().includes(searchLower) ||
+        (game.designer ?? "").toLowerCase().includes(searchLower)
       );
     });
   }, [initialGames, searchTerm]);
 
   const [mechanic, setMechanic] = useState("");
   const [feel, setFeel] = useState("");
-  const controls = useMemo(() => ({playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel}), [playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel]);
+  const [designer, setDesigner] = useState("");
+  const controls = useMemo(() => ({playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel, designer}), [playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel, designer]);
   const [applied, setApplied] = useState<typeof controls | null>(null);
   useEffect(() => {
     const desktop = window.matchMedia?.("(min-width: 768px)");
@@ -202,6 +205,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
       setBestPlayerCountOnly(query.get("best") === "1");
       setMechanic(query.get("mechanic") || "");
       setFeel(query.get("feel") || "");
+      setDesigner(query.get("designer") || "");
       setActiveSmartFilterId(smartFilterTags.find(tag => tag.id === query.get("preset"))?.id ?? null);
       setSpotlightTheme(collectionThemes.find(theme => theme.id === query.get("theme")) ?? null);
       setApplied(null);
@@ -217,7 +221,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     q: searchTerm, players: effective.playerCount, minutes: effective.maxPlayTime < 9999 && effective.maxPlayTime,
     weight: effective.minWeight > 1 && effective.minWeight, sort: effective.sortBy !== "rating_desc" && effective.sortBy,
     expansions: effective.showExpansions && "1", ownership: effective.ownershipFilter === "All" && "all",
-    best: effective.bestPlayerCountOnly && "1", mechanic: effective.mechanic, feel: effective.feel,
+    best: effective.bestPlayerCountOnly && "1", mechanic: effective.mechanic, feel: effective.feel, designer: effective.designer,
     preset: effective.activeSmartFilterId, theme: effective.spotlightTheme?.id,
   };
   for (const [key,value] of Object.entries(parameters)) if (value) collectionQuery.set(key,String(value));
@@ -225,7 +229,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
   useEffect(() => {
     if (!locationReady) return;
     const url = new URL(window.location.href);
-    for (const key of ["q","players","minutes","weight","sort","expansions","ownership","best","mechanic","feel","preset","theme"]) url.searchParams.delete(key);
+    for (const key of ["q","players","minutes","weight","sort","expansions","ownership","best","mechanic","feel","designer","preset","theme"]) url.searchParams.delete(key);
     new URLSearchParams(collectionSearch).forEach((value,key) => url.searchParams.set(key,value));
     if (url.href !== window.location.href) window.history.replaceState(window.history.state,"",url);
   }, [collectionSearch, locationReady]);
@@ -235,13 +239,13 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
       setPlayerCount(applied.playerCount); setMaxPlayTime(applied.maxPlayTime); setMinWeight(applied.minWeight);
       setSortBy(applied.sortBy); setShowExpansions(applied.showExpansions); setOwnershipFilter(applied.ownershipFilter);
       setActiveSmartFilterId(applied.activeSmartFilterId); setBestPlayerCountOnly(applied.bestPlayerCountOnly);
-      setSpotlightTheme(applied.spotlightTheme); setMechanic(applied.mechanic); setFeel(applied.feel);
+      setSpotlightTheme(applied.spotlightTheme); setMechanic(applied.mechanic); setFeel(applied.feel); setDesigner(applied.designer);
     }
     setApplied(null);
     setIsFilterExpanded(false);
   }
   const filteredGames = useMemo(() => {
-    const {playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel} = effective;
+    const {playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel, designer} = effective;
     let games = searchedGames.filter((game) => {
       if (!showExpansions && game.type === 'Expansion') return false;
       if (ownershipFilter === 'Owned' && game.ownership !== 'Owned') return false;
@@ -249,6 +253,10 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
 
       if (mechanic && game.mechanics?.length && !game.mechanics.includes(mechanic)) return false;
       if (feel && game.playFeel?.length && !game.playFeel.includes(feel)) return false;
+      if (designer) {
+        const gameDesigners = parseDesigners(game.designer);
+        if (gameDesigners.length && !gameDesigners.includes(designer)) return false;
+      }
       if (playerCount !== null) {
         if (game.minPlayers > playerCount || (game.maxPlayers > 0 && game.maxPlayers < playerCount)) {
           return false;
@@ -359,10 +367,11 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
       effective.minWeight > 1 && !game.complexity && "難度",
       effective.mechanic && !game.mechanics?.length && "遊戲機制",
       effective.feel && !game.playFeel?.length && "遊玩感受",
+      effective.designer && !parseDesigners(game.designer).length && "作者",
     ].filter(Boolean).join("、");
   }
   const resetFilters = () => {
-    closeFilters(false); setMechanic(""); setFeel("");
+    closeFilters(false); setMechanic(""); setFeel(""); setDesigner("");
     setSearchTerm("");
     setPlayerCount(null);
     setMaxPlayTime(9999);
@@ -590,12 +599,15 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
           onBestPlayerCountOnlyChange={setBestPlayerCountOnly}
         />
         <div className="mx-auto flex max-w-7xl flex-wrap gap-5 px-6 py-4">
-          {([{label:"遊戲機制", key:"mechanics", value:mechanic, set:setMechanic}, {label:"遊玩感受", key:"playFeel", value:feel, set:setFeel}] as const).map(({label,key,value,set}) => {
-            const options = Array.from(new Set(initialGames.flatMap(game => game[key] || []))).sort();
-            return <label key={key}>{label} <select aria-label={label} className="rounded border border-grid-line p-2" value={value} disabled={!locationReady || !options.length} onChange={event => set(event.target.value)}>
-              <option value="">{options.length ? "不限" : "尚無已整理標籤"}</option>{options.map(option => <option key={option}>{option}</option>)}
-            </select></label>;
-          })}
+          {([
+            { label: "遊戲機制", key: "mechanics", value: mechanic, set: setMechanic, emptyLabel: "尚無已整理標籤", options: Array.from(new Set(initialGames.flatMap(game => game.mechanics || []))).sort() },
+            { label: "遊玩感受", key: "playFeel", value: feel, set: setFeel, emptyLabel: "尚無已整理標籤", options: Array.from(new Set(initialGames.flatMap(game => game.playFeel || []))).sort() },
+            { label: "作者", key: "designer", value: designer, set: setDesigner, emptyLabel: "尚無已整理作者", options: Array.from(new Set(initialGames.flatMap(game => parseDesigners(game.designer)))).sort((a, b) => a.localeCompare(b, "zh-TW")) },
+          ] as const).map(({ label, key, value, set, emptyLabel, options }) => (
+            <label key={key}>{label} <select aria-label={label} className="rounded border border-grid-line p-2" value={value} disabled={!locationReady || !options.length} onChange={event => set(event.target.value)}>
+              <option value="">{options.length ? "不限" : emptyLabel}</option>{options.map(option => <option key={option}>{option}</option>)}
+            </select></label>
+          ))}
           <button className="btn-euro-primary rounded px-4 md:hidden" onClick={() => { closeFilters(false); resultsHeading.current?.focus(); }}>顯示結果</button>
         </div>
       </fieldset>

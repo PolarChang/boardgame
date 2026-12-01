@@ -53,7 +53,7 @@ describe("adding a game by BGG ID", () => {
     const result = await submit(" 0042 ");
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual({ success: true, pageId: "fixture-game", type: "Base" });
-    expect(fetch).toHaveBeenCalledWith("https://boardgamegeek.com/xmlapi2/thing?id=42", {
+    expect(fetch).toHaveBeenCalledWith("https://boardgamegeek.com/xmlapi2/thing?id=42&stats=1", {
       headers: expect.any(Headers), redirect: "error",
     });
     const request = vi.mocked(fetch).mock.calls[0][1];
@@ -61,7 +61,55 @@ describe("adding a game by BGG ID", () => {
     expect(notion.create).toHaveBeenCalledOnce();
     expect(notion.create.mock.calls[0][0].properties).toMatchObject({
       "BGG ID": { number: 42 },
+      "BGG Link": { url: "https://boardgamegeek.com/boardgame/42" },
       "Game Title": { title: [{ text: { content: "Fixture Game" } }] },
+    });
+  });
+
+  it("populates full BGG metadata fields when available in thing XML", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(`
+      <items>
+        <item type="boardgame" id="342942">
+          <image>https://cf.geekdo-images.com/arknova.jpg</image>
+          <name type="primary" value="Ark Nova" />
+          <name type="alternate" value="方舟動物園" />
+          <minplayers value="1" />
+          <maxplayers value="4" />
+          <playingtime value="150" />
+          <poll name="suggested_numplayers" title="User Suggested Number of Players">
+            <results numplayers="2"><result value="Best" numvotes="120" /></results>
+            <results numplayers="3"><result value="Best" numvotes="80" /></results>
+          </poll>
+          <link type="boardgamedesigner" id="1" value="Mathias Wigge" />
+          <link type="boardgamedesigner" id="2" value="Co-Author" />
+          <link type="boardgamepublisher" id="10" value="Feuerland Spiele" />
+          <link type="boardgamepublisher" id="11" value="Capstone Games" />
+          <statistics>
+            <ratings>
+              <average value="8.53" />
+              <averageweight value="3.74" />
+            </ratings>
+          </statistics>
+        </item>
+      </items>
+    `));
+
+    const response = await submit(342942);
+    expect(response.status).toBe(200);
+    expect(notion.create.mock.calls[0][0].properties).toMatchObject({
+      "Game Title": { title: [{ text: { content: "Ark Nova" } }] },
+      "Chinese Name": { rich_text: [{ text: { content: "方舟動物園" } }] },
+      "BGG ID": { number: 342942 },
+      "BGG Link": { url: "https://boardgamegeek.com/boardgame/342942" },
+      "Cover Image": { files: [{ name: "cover", type: "external", external: { url: "https://cf.geekdo-images.com/arknova.jpg" } }] },
+      "Min Players": { number: 1 },
+      "Max Players": { number: 4 },
+      "Best Player Count": { rich_text: [{ text: { content: "2" } }] },
+      Playtime: { number: 150 },
+      Complexity: { number: 3.74 },
+      "BGG Rating": { number: 8.53 },
+      Designer: { rich_text: [{ text: { content: "Mathias Wigge, Co-Author" } }] },
+      Publisher: { rich_text: [{ text: { content: "Feuerland Spiele, Capstone Games" } }] },
     });
   });
 

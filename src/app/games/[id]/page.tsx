@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCollectionGames } from "@/lib/collection-games";
+import { parseDesigners } from "@/lib/designer";
 import GameRulesEntry from "@/components/GameRulesEntry";
 import GamePlayRecords from "@/components/GamePlayRecords";
 
@@ -30,6 +31,19 @@ export default async function GamePage({ params, searchParams }: { params: Promi
         <h2 className="text-xl">遊戲介紹</h2><p className="my-3 whitespace-pre-line">{game.description || "尚未收錄遊戲介紹。"}</p>
         {!game.description && game.bggId > 0 && <a className="inline-block py-2 underline" href={`https://boardgamegeek.com/boardgame/${game.bggId}`}>閱讀 BoardGameGeek 遊戲介紹</a>}
         {game.comment?.trim() && <section className="my-5"><h2 className="text-xl">收藏筆記</h2><p className="mt-2 whitespace-pre-line">{game.comment}</p></section>}
+        {parseDesigners(game.designer).length > 0 && (
+          <p className="my-2">
+            作者 ·{" "}
+            {parseDesigners(game.designer).map((name, index) => (
+              <span key={name}>
+                {index > 0 && "、"}
+                <Link className="underline" href={`/?${new URLSearchParams({ designer: name })}`}>
+                  {name}
+                </Link>
+              </span>
+            ))}
+          </p>
+        )}
         {game.mechanics?.length ? <p>遊戲機制 · {game.mechanics.join("、")}</p> : null}
         {game.playFeel?.length ? <p>管理者標註的遊玩感受 · {game.playFeel.join("、")}</p> : null}
         <GameRulesEntry bggId={game.bggId} names={[game.name, game.chineseName || ""]} />

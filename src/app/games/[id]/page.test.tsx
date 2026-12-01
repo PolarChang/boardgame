@@ -22,3 +22,10 @@ it("shows a written collection note on the game page", async () => {
   expect(screen.getByRole("heading", { name: "收藏筆記" })).toBeInTheDocument();
   expect(screen.getByText("適合四人同樂")).toBeInTheDocument();
 });
+
+it("shows clickable designer links when designer data exists", async () => {
+  getGames.mockResolvedValue([{ pageId: "one", name: "測試遊戲", designer: "Mathias Wigge, Uwe Rosenberg" }]);
+  render(await GamePage(props));
+  expect(screen.getByRole("link", { name: "Mathias Wigge" })).toHaveAttribute("href", "/?designer=Mathias+Wigge");
+  expect(screen.getByRole("link", { name: "Uwe Rosenberg" })).toHaveAttribute("href", "/?designer=Uwe+Rosenberg");
+});

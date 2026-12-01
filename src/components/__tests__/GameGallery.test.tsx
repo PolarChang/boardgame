@@ -216,4 +216,47 @@ describe('GameGallery', () => {
       expect(gameSection.className).toContain('grid-cols-1');
     });
   });
+
+  describe('作者篩選與搜尋', () => {
+    it('可透過作者下拉選單篩選遊戲並同步至網址，缺少作者的遊戲歸入資料不足群組', () => {
+      const [first, second, third] = mockGames;
+      render(
+        <GameGallery
+          initialGames={[
+            { ...first, designer: 'Martin Wallace, Gavan Brown' },
+            { ...second, designer: 'Mathias Wigge' },
+            { ...third, designer: '' },
+          ]}
+        />
+      );
+
+      const designerSelect = screen.getByLabelText('作者');
+      fireEvent.change(designerSelect, { target: { value: 'Mathias Wigge' } });
+
+      const matched = screen.getByTestId('game-grid-section');
+      expect(matched).toHaveTextContent('方舟動物園');
+      expect(matched).not.toHaveTextContent('伯明翰');
+      expect(screen.getByTestId('possible-game-grid')).toHaveTextContent('展翅翱翔');
+      expect(window.location.search).toContain('designer=Mathias+Wigge');
+    });
+
+    it('首頁關鍵字搜尋也能比對作者名稱', () => {
+      const [first, second] = mockGames;
+      render(
+        <GameGallery
+          initialGames={[
+            { ...first, designer: 'Martin Wallace' },
+            { ...second, designer: 'Mathias Wigge' },
+          ]}
+        />
+      );
+
+      fireEvent.change(screen.getByPlaceholderText('搜尋桌遊名稱（中文/英文）...'), {
+        target: { value: 'Wigge' },
+      });
+      const matched = screen.getByTestId('game-grid-section');
+      expect(matched).toHaveTextContent('方舟動物園');
+      expect(matched).not.toHaveTextContent('伯明翰');
+    });
+  });
 });
