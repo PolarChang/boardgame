@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookOpen } from "lucide-react";
-import { pages, type EditorialDocument } from "@/lib/editorial";
+import { ids, pages, type EditorialBlock, type EditorialDocument } from "@/lib/editorial";
 import PlayerRuleImages from "./PlayerRuleImages";
 import EditorialBlockCard from "./EditorialBlockCard";
 
@@ -68,6 +68,31 @@ export default function PlayerRulesOverview({
     setOpened(next);
   }
 
+  function blocksForCategory(category: string): EditorialBlock[] {
+    if (category === "例外與 FAQ") {
+      return document.blocks.filter(
+        (block) =>
+          (block.kind === "規則" && block.fields.大項 === category) ||
+          (block.kind === "FAQ" && block.fields.狀態 === "已確認")
+      );
+    }
+    return document.blocks.filter(
+      (block) => block.kind === "規則" && block.fields.大項 === category
+    );
+  }
+
+  function blockPages(block: EditorialBlock): { page: number; targetId: string }[] {
+    const direct = pages(block.fields.PDF頁碼);
+    if (direct.length) return direct.map((page) => ({ page, targetId: block.id }));
+    if (block.kind === "FAQ") {
+      return ids(block.fields.引用).flatMap((refId) => {
+        const rule = document.blocks.find((b) => b.kind === "規則" && b.id === refId);
+        return rule ? pages(rule.fields.PDF頁碼).map((page) => ({ page, targetId: rule.id })) : [];
+      });
+    }
+    return [];
+  }
+
   const otherRules = document.blocks.filter(
     (block) =>
       block.kind === "規則" &&
@@ -78,9 +103,7 @@ export default function PlayerRulesOverview({
   const visibleChapters = [
     ...OVERVIEW_CHAPTERS.map((chapter) => ({
       ...chapter,
-      rules: document.blocks.filter(
-        (block) => block.kind === "規則" && block.fields.大項 === chapter.category
-      ),
+      rules: blocksForCategory(chapter.category),
     })),
     ...(otherRules.length > 0
       ? [
@@ -168,13 +191,13 @@ export default function PlayerRulesOverview({
                         />
                       )}
                       <nav
-                        aria-label={`${block.fields.標題 || block.id}的原書`}
+                        aria-label={`${block.fields.標題 || block.fields.問題 || block.id}的原書`}
                         className="mt-2.5 flex flex-wrap gap-2"
                       >
-                        {pages(block.fields.PDF頁碼).map((page) => (
+                        {blockPages(block).map(({ page, targetId }) => (
                           <Link
-                            key={page}
-                            href={sourceHref(page, block.id)}
+                            key={`${targetId}-${page}`}
+                            href={sourceHref(page, targetId)}
                             className="knowledge-link inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-grid-line bg-parchment-light px-3 text-sm underline"
                           >
                             <BookOpen size={14} aria-hidden="true" />

@@ -281,9 +281,15 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
       title: chapter.title,
       category: chapter.category,
       count:
-        document?.blocks.filter(
-          (b) => b.kind === "規則" && b.fields.大項 === chapter.category
-        ).length ?? 0,
+        chapter.category === "例外與 FAQ"
+          ? (document?.blocks.filter(
+              (b) =>
+                (b.kind === "規則" && b.fields.大項 === chapter.category) ||
+                (b.kind === "FAQ" && b.fields.狀態 === "已確認")
+            ).length ?? 0)
+          : (document?.blocks.filter(
+              (b) => b.kind === "規則" && b.fields.大項 === chapter.category
+            ).length ?? 0),
     })),
     ...(otherRulesCount > 0
       ? [
@@ -299,17 +305,20 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
   ];
   const autoGuideChapters = chapterCounts
     .filter((c) => c.count > 0)
-    .slice(0, 4)
+    .slice(0, 5)
     .map((chapter) => ({
       ...chapter,
       highlights: (document?.blocks ?? [])
         .filter((b) =>
           chapter.category === OTHER_CHAPTER_CATEGORY
             ? b.kind === "規則" && b.fields.大項 && !coreCategories.has(b.fields.大項)
-            : b.kind === "規則" && b.fields.大項 === chapter.category
+            : chapter.category === "例外與 FAQ"
+              ? (b.kind === "規則" && b.fields.大項 === chapter.category) ||
+                (b.kind === "FAQ" && b.fields.狀態 === "已確認")
+              : b.kind === "規則" && b.fields.大項 === chapter.category
         )
         .slice(0, 3)
-        .map((b) => b.fields.標題 || b.id),
+        .map((b) => b.fields.標題 || b.fields.問題 || ""),
     }));
   const hasQuickStart = overviewFields.length > 0 || autoGuideChapters.length > 0;
   const hideOuterToc = fullRulesOpen || Boolean(activeSearchQuery.trim());
@@ -550,7 +559,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                     </dl>
                   ) : (
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      {autoGuideChapters.map((chapter) => (
+                      {autoGuideChapters.map((chapter, index) => (
                         <button
                           key={chapter.id}
                           type="button"
@@ -559,13 +568,13 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                         >
                           <span className="flex items-center justify-between gap-2">
                             <span className="font-heading text-sm font-bold text-ink">
-                              {chapter.numeral}. {chapter.title}
+                              {String(index + 1).padStart(2, "0")}. {chapter.title}
                             </span>
                             <span className="text-xs text-brass">{chapter.count} 條 →</span>
                           </span>
-                          {chapter.highlights.length > 0 && (
+                          {chapter.highlights.filter(Boolean).length > 0 && (
                             <span className="mt-1.5 block truncate text-xs text-ink-light">
-                              {chapter.highlights.join(" · ")}
+                              {chapter.highlights.filter(Boolean).join(" · ")}
                             </span>
                           )}
                         </button>
