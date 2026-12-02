@@ -11,7 +11,7 @@ import EditorialLogin from "@/components/EditorialLogin";
 import ImportSourceImages from "@/components/ImportSourceImages";
 import EditorialDraftPreview from "@/components/EditorialDraftPreview";
 import EditorialBlockCard from "@/components/EditorialBlockCard";
-import { type EditorialDocument } from "@/lib/editorial";
+import { selectReaderDocument, type EditorialDocument } from "@/lib/editorial";
 import "../../../knowledge.css";
 
 type Classification = { classified_rules: number; total_rules: number; unassigned_rules: number; queued: number; processing: number; done: number; unresolved: number; budget_exhausted: boolean; waiting_budget?: number; waiting_service?: number; daily_paused?: boolean; historical_tasks?: number };
@@ -120,7 +120,7 @@ function ImportReaderContent({ gameId, jobId, view }: { gameId: string; jobId: s
           <Link className="inline-flex min-h-11 items-center" href={readerPath + "/source" + versionQuery}>看原書</Link>
           <Link className="inline-flex min-h-11 items-center" href={readerPath + "/questions" + versionQuery}>問規則</Link>
         </nav>
-        <EditorialDraftPreview document={snapshot.document} sourceHref={page => sourceHref(page, snapshot.version)} version={snapshot.version} />
+        <EditorialDraftPreview document={selectReaderDocument(snapshot.document)} sourceHref={page => sourceHref(page, snapshot.version)} version={snapshot.version} />
         <Link className="inline-flex min-h-11 items-center text-sm text-brass underline" href={readerPath + "/info" + versionQuery}>文件資訊</Link>
       </>}
       {view === "source" && <ImportSourceImages base={base} initialPage={location.page} totalPages={snapshot.total} version={snapshot.version} />}

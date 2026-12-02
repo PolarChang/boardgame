@@ -17,6 +17,54 @@ const fields: Record<string, string[]> = {
   流程連線: ["流程", "起點", "終點", "條件", "順序", "循環", "狀態"],
 };
 export const editorialFields = fields;
+/**
+ * Return a clean reader-facing view of an imported document:
+ * - Drops raw English `NATIVE-` segments on pages that already have `LOCAL-`
+ *   Chinese translations.
+ * - Drops decorative image-OCR noise blocks whose content explicitly states
+ *   there are no readable rules (e.g. `沒有可讀規則`).
+ */
+export function selectReaderDocument(document: EditorialDocument): EditorialDocument {
+  const blocks = document.blocks || [];
+  const translatedPages = new Set(
+    blocks
+      .filter(b => b.kind === "規則" && b.id.startsWith("LOCAL-"))
+      .map(b => (b.fields.PDF頁碼 || "").trim())
+      .filter(Boolean)
+  );
+  const noRuleNoise = /^(?:此圖(?:片)?|這張圖(?:片)?|本圖(?:片)?|圖片)?(?:中)?(?:沒有|無)(?:任何)?可讀(?:的)?規則(?:文字)?[。．.]*$/;
+  const dropped = new Set<string>();
+  for (const b of blocks) {
+    if (b.kind !== "規則") continue;
+    const page = (b.fields.PDF頁碼 || "").trim();
+    if (b.id.startsWith("NATIVE-") && translatedPages.has(page)) {
+      dropped.add(b.id);
+      continue;
+    }
+    const content = (b.fields.內容 || "").trim();
+    if (b.id.startsWith("LOCAL-") && (!content || noRuleNoise.test(content))) {
+      dropped.add(b.id);
+    }
+  }
+  if (!dropped.size) return document;
+  const filteredBlocks = blocks
+    .filter(b => !dropped.has(b.id))
+    .map(b => {
+      if (b.kind !== "涵蓋") return b;
+      const kept = ids(b.fields.規則).filter(id => !dropped.has(id));
+      return { ...b, fields: { ...b.fields, 規則: kept.join("、") } };
+    });
+  const filteredChapters = document.chapters?.map(ch => ({
+    ...ch,
+    rule_ids: ch.rule_ids.filter(id => !dropped.has(id)),
+  }));
+  return {
+    ...document,
+    blocks: filteredBlocks,
+    ...(filteredChapters ? { chapters: filteredChapters } : {}),
+  };
+}
+
 export function serializeEditorial(doc: EditorialDocument): string {
   const version = doc.blocks.some(b => b.kind === "圖片" || flowKinds.includes(b.kind)) ? 2 : 1;
   return `# 規則整理稿 v${version}\n\n` + doc.blocks.map(b => `## ${b.kind} ${b.id}\n` + Object.entries(b.fields).map(([key, value]) => `${key}：${value}`).join("\n")).join("\n\n");

@@ -1,6 +1,6 @@
 ﻿import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { confirmImportedDraft, editorialDiff, pages, parseEditorial, searchEditorial } from "./editorial";
+import { confirmImportedDraft, editorialDiff, pages, parseEditorial, searchEditorial, selectReaderDocument } from "./editorial";
 
 const valid = `# 規則整理稿 v1
 ## 文件 META
@@ -194,6 +194,18 @@ PDF頁碼：2
     expect(r1?.fields.例外).toBe("無");
     expect(r2?.fields.狀態).toBe("待確認");
     expect(parsed.issues.every(i => i.id === "LOCAL-P002-R001")).toBe(true);
+  });
+  it("selectReaderDocument hides raw English NATIVE fragments and no-rule OCR noise blocks", () => {
+    const doc = {
+      blocks: [
+        { kind: "文件", id: "META", fields: { 遊戲: "Ark Nova", 版本: "v2" } },
+        { kind: "規則", id: "NATIVE-P001-R001", fields: { 大項: "開始遊戲", 標題: "Setup", 內容: "English", PDF頁碼: "1" } },
+        { kind: "規則", id: "LOCAL-P001-R001", fields: { 大項: "開始遊戲", 標題: "開局設置", 內容: "每人 25 元", PDF頁碼: "1" } },
+        { kind: "規則", id: "LOCAL-P001-R002", fields: { 大項: "其他規則", 標題: "來源內容（MATHIAS）", 內容: "沒有可讀規則", PDF頁碼: "1" } },
+      ],
+    };
+    const cleaned = selectReaderDocument(doc);
+    expect(cleaned.blocks.filter(b => b.kind === "規則").map(b => b.id)).toEqual(["LOCAL-P001-R001"]);
   });
 });
 
