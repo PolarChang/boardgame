@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { Client } from "@notionhq/client";
 import type { CreatePageParameters } from "@notionhq/client/build/src/api-endpoints";
@@ -173,6 +174,7 @@ export async function POST(req: NextRequest) {
 
     invalidateCache("notion:main_games");
     invalidateDashboardCache();
+    try { revalidatePath("/"); } catch {}
 
     return NextResponse.json({ success: true, pageId: page.id, type: gameType }, { status: 200 });
   } catch (error) {

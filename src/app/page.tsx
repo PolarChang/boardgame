@@ -3,7 +3,7 @@ import GameGallery from "@/components/GameGallery";
 import type { NotionGame } from "@/lib/types";
 import { readSpotlightSettings } from "@/lib/collection-spotlight-storage";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function Home() {
   let games: NotionGame[] = [];

@@ -45,7 +45,13 @@ export async function GET(request: Request) {
         aliases: [...new Set([...(game.aliases ?? []), game.chineseName, localNames[game.id]].filter((name): name is string => Boolean(name)))],
       })) };
     }
-    return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json(result, {
+      headers: {
+        "Cache-Control": publicList
+          ? "public, s-maxage=60, stale-while-revalidate=600"
+          : "private, no-store",
+      },
+    });
   } catch (error) {
     console.error("Failed to proxy rules knowledge games:", error);
     return NextResponse.json(

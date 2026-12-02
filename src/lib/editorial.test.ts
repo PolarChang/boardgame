@@ -113,6 +113,16 @@ describe("editorial import", () => {
     expect(searchEditorial(doc, "物資", "", "其他角色", "3", "基本遊戲")).toHaveLength(0);
     expect(searchEditorial(doc, "物資", "", "工人", "2", "基本遊戲")).toHaveLength(0);
   });
+  it("parses optional guide, example, and glossary definition fields in Ark Nova manuscript with zero issues", () => {
+    const parsed = parseEditorial(readFileSync("docs/knowledge-drafts/ark-nova-core-v1.md", "utf8"));
+    expect(parsed.issues).toEqual([]);
+    const meta = parsed.document.blocks.find(b => b.kind === "文件");
+    expect(meta?.fields.勝利目標).toContain("最高正分獲勝");
+    expect(meta?.fields.核心循環).toContain("五張行動牌");
+    const rule1 = parsed.document.blocks.find(b => b.id === "RULE-001");
+    expect(rule1?.fields.範例).toContain("強度 4");
+    expect(rule1?.fields.教學提示).toContain("行動開始前");
+  });
 });
 
 it("matches colloquial repayment questions without exchanging equal and greater-than thresholds", () => {

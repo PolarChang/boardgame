@@ -449,7 +449,9 @@ async function proxy(request: Request, context: Context) {
     return NextResponse.json(response.ok ? data : errorPayload, {
       status: response.status,
       headers: {
-        ...NO_STORE_HEADERS,
+        ...(publicRead && path === "" && response.ok
+          ? { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=600" }
+          : NO_STORE_HEADERS),
         ...(response.headers.has("Retry-After") ? { "Retry-After": response.headers.get("Retry-After")! } : {}),
       },
     });

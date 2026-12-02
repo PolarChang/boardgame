@@ -60,7 +60,7 @@ export default function EditorialBlockCard({
       ([key, value]) =>
         value &&
         !emptyField(value) &&
-        !(playerView && ["引用", "來源", "相關規則"].includes(key)) &&
+        !(playerView && ["引用", "來源", "相關規則", "PDF頁碼"].includes(key)) &&
         !["標題", "問題", "原文", ...METADATA].includes(key) &&
         value.trim() !== "未確認"
     )
@@ -123,7 +123,7 @@ export default function EditorialBlockCard({
         </div>
       )}
 
-      {pending.length > 0 && (
+      {!playerView && pending.length > 0 && (
         <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
           待校對：{pending.join("、")}（尚未核實，不代表沒有條件或例外）
         </p>

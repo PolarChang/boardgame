@@ -3,10 +3,15 @@ import type { BoardGameNewsData } from "./boardgamenews";
 import { getPicks } from "./picks-source";
 
 // A recommendation can appear in several player-count buckets.
+// Bound optional picks enrichment to 2s so a slow external JSON fetch never stalls homepage SSR.
 export async function getCollectionGames() {
+  const picksWithTimeout = Promise.race<BoardGameNewsData>([
+    getPicks().catch((): BoardGameNewsData => ({})),
+    new Promise<BoardGameNewsData>((resolve) => setTimeout(() => resolve({}), 2000)),
+  ]);
   const [games, picks] = await Promise.all([
     getGamesFromNotion(),
-    getPicks().catch((): BoardGameNewsData => ({})),
+    picksWithTimeout,
   ]);
   const byId = new Map<number, Set<string>>();
   for (const entry of Object.values(picks).flat()) {

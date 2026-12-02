@@ -5,10 +5,10 @@ export type EditorialCategory = { id: string; name: string; method: string; rule
 export type EditorialDocument = { blocks: EditorialBlock[]; categories?: EditorialCategory[]; chapters?: { id: string; title: string; parent_id: string | null; page: string; rule_ids: string[] }[] };
 export type EditorialIssue = { id: string; message: string };
 const fields: Record<string, string[]> = {
-  文件: ["遊戲", "版本", "NotebookLM"],
+  文件: ["遊戲", "版本", "NotebookLM", "簡介", "勝利目標", "核心循環", "開局設置", "配件"],
   來源: ["名稱", "版本", "PDF頁數", "網址"],
-  術語: ["中文", "原文", "別名"],
-  規則: ["大項", "標題", "角色", "人數", "擴充", "內容", "條件", "步驟", "成本", "結果", "限制", "例外", "相關規則", "來源", "PDF頁碼", "原文", "狀態"],
+  術語: ["中文", "原文", "別名", "定義", "說明"],
+  規則: ["大項", "標題", "角色", "人數", "擴充", "內容", "詳細說明", "條件", "步驟", "成本", "結果", "限制", "例外", "範例", "舉例", "教學提示", "注意事項", "相關規則", "來源", "PDF頁碼", "原文", "狀態"],
   FAQ: ["問題", "答案", "引用", "角色", "人數", "擴充", "狀態"],
   涵蓋: ["章節", "來源", "PDF頁碼", "規則", "狀態", "說明"],
   圖片: ["名稱", "別名", "替代文字", "類型", "來源", "PDF頁碼", "資產", "裁切範圍", "相關規則", "順序", "公開", "狀態"],

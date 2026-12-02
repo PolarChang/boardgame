@@ -77,7 +77,8 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
   useEffect(() => {
     if (!release?.document || !release.version || pendingId || new URLSearchParams(window.location.search).has("pending")) return;
     const title = release.document.blocks.find(block=>block.kind==="文件")?.fields.遊戲 || gameId;
-    try {sessionStorage.setItem(recentReadingKey,JSON.stringify({gameId,title,version:release.version,view}));} catch {}
+    const readable = formatDisplayVersion(release.document, release.version);
+    try {sessionStorage.setItem(recentReadingKey,JSON.stringify({gameId,title,version:release.version,...(readable ? {displayVersion:readable} : {}),view}));} catch {}
   },[gameId,pendingId,release,view]);
 
   const positionKey = useCallback(
@@ -259,7 +260,6 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
     ) || [];
   const ruleCount = document?.blocks.filter((item) => item.kind === "規則").length ?? 0;
   const faqCount = document?.blocks.filter((item) => item.kind === "FAQ").length ?? 0;
-  const allSourcesCount = document?.blocks.filter((item) => item.kind === "來源").length ?? 0;
   const glossaryTerms = (document?.blocks ?? []).filter(
     (item) =>
       item.kind === "術語" &&
@@ -297,6 +297,21 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
         ]
       : []),
   ];
+  const autoGuideChapters = chapterCounts
+    .filter((c) => c.count > 0)
+    .slice(0, 4)
+    .map((chapter) => ({
+      ...chapter,
+      highlights: (document?.blocks ?? [])
+        .filter((b) =>
+          chapter.category === OTHER_CHAPTER_CATEGORY
+            ? b.kind === "規則" && b.fields.大項 && !coreCategories.has(b.fields.大項)
+            : b.kind === "規則" && b.fields.大項 === chapter.category
+        )
+        .slice(0, 3)
+        .map((b) => b.fields.標題 || b.id),
+    }));
+  const hasQuickStart = overviewFields.length > 0 || autoGuideChapters.length > 0;
   const hideOuterToc = fullRulesOpen || Boolean(activeSearchQuery.trim());
 
   function openTocChapter(id: string, category: string) {
@@ -359,11 +374,6 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
             {faqCount > 0 && (
               <span className="knowledge-stat-pill">
                 常見問答 <strong>{faqCount}</strong>
-              </span>
-            )}
-            {allSourcesCount > 0 && (
-              <span className="knowledge-stat-pill">
-                原書來源 <strong>{allSourcesCount}</strong>
               </span>
             )}
           </div>
@@ -453,7 +463,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                   <div className="knowledge-toc">
                     <p className="knowledge-eyebrow mb-2">HANDBOOK INDEX</p>
                     <nav className="space-y-1">
-                      {overviewFields.length > 0 && (
+                      {hasQuickStart && (
                         <a href="#quick-start-guide" className="knowledge-toc-link font-medium">
                           <span>規則導讀</span>
                         </a>
@@ -512,7 +522,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                 onQuery={setActiveSearchQuery}
                 questionHref={!pendingId ? viewHref("questions") : undefined}
               />
-              {overviewFields.length > 0 && (
+              {hasQuickStart && (
                 <section
                   id="quick-start-guide"
                   className="knowledge-dossier my-5 scroll-mt-24"
@@ -522,21 +532,46 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                   <h2 id="quick-start-heading" className="mt-1 font-heading text-xl font-bold text-ink">
                     規則導讀與遊戲概覽
                   </h2>
-                  <dl className="mt-4 space-y-4">
-                    {overviewFields.map((item) => (
-                      <div
-                        key={item.label}
-                        className={item.label === "勝利目標" ? "rule-callout" : ""}
-                      >
-                        <dt className="text-xs font-semibold tracking-wider text-ink-light">
-                          {item.label}
-                        </dt>
-                        <dd className="mt-1.5 max-w-prose whitespace-pre-wrap text-base leading-8 text-ink">
-                          {item.value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
+                  {overviewFields.length > 0 ? (
+                    <dl className="mt-4 space-y-4">
+                      {overviewFields.map((item) => (
+                        <div
+                          key={item.label}
+                          className={item.label === "勝利目標" ? "rule-callout" : ""}
+                        >
+                          <dt className="text-xs font-semibold tracking-wider text-ink-light">
+                            {item.label}
+                          </dt>
+                          <dd className="mt-1.5 max-w-prose whitespace-pre-wrap text-base leading-8 text-ink">
+                            {item.value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {autoGuideChapters.map((chapter) => (
+                        <button
+                          key={chapter.id}
+                          type="button"
+                          onClick={() => openTocChapter(chapter.id, chapter.category)}
+                          className="rounded-lg border border-grid-line bg-parchment-light/60 p-3.5 text-left transition-colors hover:border-brass hover:bg-brass/5"
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-heading text-sm font-bold text-ink">
+                              {chapter.numeral}. {chapter.title}
+                            </span>
+                            <span className="text-xs text-brass">{chapter.count} 條 →</span>
+                          </span>
+                          {chapter.highlights.length > 0 && (
+                            <span className="mt-1.5 block truncate text-xs text-ink-light">
+                              {chapter.highlights.join(" · ")}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </section>
               )}
               {primaryFlow && primaryFlowNodes.length > 0 && (
@@ -740,7 +775,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                             <div className="min-w-0">
                               <p className="knowledge-eyebrow flex items-center gap-1.5">
                                 <FileText size={13} aria-hidden="true" />
-                                <span>ORIGINAL SOURCE · {item.id}</span>
+                                <span>ORIGINAL RULEBOOK</span>
                               </p>
                               <p className="mt-1 font-heading text-lg font-bold text-ink">
                                 {item.fields.名稱 || "規則書"}
