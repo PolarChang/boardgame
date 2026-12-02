@@ -7,12 +7,15 @@ import { pages, type EditorialDocument } from "@/lib/editorial";
 import PlayerRuleImages from "./PlayerRuleImages";
 import EditorialBlockCard from "./EditorialBlockCard";
 
-const chapters = [
-  { numeral: "I", title: "開局準備", category: "開始遊戲" },
-  { numeral: "II", title: "回合怎麼玩", category: "進行遊戲" },
-  { numeral: "III", title: "常見例外", category: "例外與 FAQ" },
-  { numeral: "IV", title: "遊戲結束與計分", category: "計分與結束" },
-];
+export const OVERVIEW_CHAPTERS = [
+  { id: "chapter-i", numeral: "I", title: "開局準備", category: "開始遊戲" },
+  { id: "chapter-ii", numeral: "II", title: "回合怎麼玩", category: "進行遊戲" },
+  { id: "chapter-iii", numeral: "III", title: "常見例外", category: "例外與 FAQ" },
+  { id: "chapter-iv", numeral: "IV", title: "遊戲結束與計分", category: "計分與結束" },
+] as const;
+
+const CORE_CATEGORY_SET = new Set<string>(OVERVIEW_CHAPTERS.map((c) => c.category));
+export const OTHER_CHAPTER_CATEGORY = "其他規則";
 
 export default function PlayerRulesOverview({
   document,
@@ -20,12 +23,14 @@ export default function PlayerRulesOverview({
   sourceHref,
   gameId,
   version,
+  externalOpenCategory,
 }: {
   document: EditorialDocument;
   gameId?: string;
   version?: string;
   questionHref: string;
   sourceHref: (page: number, blockId: string) => string;
+  externalOpenCategory?: { category: string; seq: number } | null;
 }) {
   const [opened, setOpened] = useState<string[]>([]);
 
@@ -37,40 +42,100 @@ export default function PlayerRulesOverview({
     return () => window.removeEventListener("popstate", restore);
   }, []);
 
+  function syncUrl(next: string[]) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("chapter");
+    next.forEach((value) => url.searchParams.append("chapter", value));
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  useEffect(() => {
+    if (!externalOpenCategory?.category) return;
+    setOpened((prev) => {
+      if (prev.includes(externalOpenCategory.category)) return prev;
+      const next = [...prev, externalOpenCategory.category];
+      syncUrl(next);
+      return next;
+    });
+  }, [externalOpenCategory]);
+
   function toggleChapter(category: string, open: boolean) {
     if (opened.includes(category) === open) return;
     const next = open
       ? [...opened, category]
       : opened.filter((value) => value !== category);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("chapter");
-    next.forEach((value) => url.searchParams.append("chapter", value));
-    window.history.replaceState(window.history.state, "", url);
+    syncUrl(next);
+    setOpened(next);
+  }
+
+  const otherRules = document.blocks.filter(
+    (block) =>
+      block.kind === "規則" &&
+      block.fields.大項 &&
+      !CORE_CATEGORY_SET.has(block.fields.大項)
+  );
+
+  const visibleChapters = [
+    ...OVERVIEW_CHAPTERS.map((chapter) => ({
+      ...chapter,
+      rules: document.blocks.filter(
+        (block) => block.kind === "規則" && block.fields.大項 === chapter.category
+      ),
+    })),
+    ...(otherRules.length > 0
+      ? [
+          {
+            id: "chapter-v",
+            numeral: "V",
+            title: "配件與進階規則",
+            category: OTHER_CHAPTER_CATEGORY,
+            rules: otherRules,
+          },
+        ]
+      : []),
+  ];
+
+  const allOpen =
+    visibleChapters.length > 0 &&
+    visibleChapters.every((chapter) => opened.includes(chapter.category));
+
+  function toggleAll() {
+    const next = allOpen ? [] : visibleChapters.map((c) => c.category);
+    syncUrl(next);
     setOpened(next);
   }
 
   return (
     <section aria-labelledby="player-overview-title" className="my-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-grid-line pb-3">
-        <h2 id="player-overview-title" className="font-heading text-xl font-bold text-ink">
+        <h2
+          id="player-overview-title"
+          className="font-heading text-xl font-bold text-ink"
+        >
           大致流程
         </h2>
-        <Link
-          href={questionHref}
-          className="btn-euro-primary inline-flex min-h-11 items-center rounded-lg px-4 text-sm"
-        >
-          問細節
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleAll}
+            className="btn-euro min-h-11 rounded-lg px-3 text-xs"
+          >
+            {allOpen ? "全部收合" : "展開全部章節"}
+          </button>
+          <Link
+            href={questionHref}
+            className="btn-euro-primary inline-flex min-h-11 items-center rounded-lg px-4 text-sm"
+          >
+            問細節
+          </Link>
+        </div>
       </div>
-      {chapters.map((chapter) => {
-        const rules = document.blocks.filter(
-          (block) => block.kind === "規則" && block.fields.大項 === chapter.category
-        );
+      {visibleChapters.map((chapter) => {
         const open = opened.includes(chapter.category);
         return (
           <details
             key={chapter.category}
-            id={`chapter-${chapter.numeral.toLowerCase()}`}
+            id={chapter.id}
             open={open}
             onToggle={(event) =>
               toggleChapter(chapter.category, event.currentTarget.open)
@@ -85,13 +150,13 @@ export default function PlayerRulesOverview({
                 <span>{chapter.title}</span>
               </span>
               <span className="knowledge-stat-pill shrink-0">
-                {rules.length ? `${rules.length} 條` : "待整理"}
+                {chapter.rules.length ? `${chapter.rules.length} 條` : "待整理"}
               </span>
             </summary>
             {open && (
               <div className="space-y-5 border-t border-grid-line/70 py-4">
-                {rules.length ? (
-                  rules.map((block) => (
+                {chapter.rules.length ? (
+                  chapter.rules.map((block) => (
                     <div key={block.id}>
                       <EditorialBlockCard block={block} playerView />
                       {gameId && version && (
