@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BookOpen, FileText } from "lucide-react";
 import EditorialCommunity from "@/components/EditorialCommunity";
 import EditorialDraftPreview from "@/components/EditorialDraftPreview";
 import EditorialConversation from "@/components/EditorialConversation";
@@ -236,6 +237,15 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
     document?.blocks.filter(
       (item) => item.kind === "來源" && (!source.block || (block && ids(block.fields.來源).includes(item.id)))
     ) || [];
+  const ruleCount = document?.blocks.filter((item) => item.kind === "規則").length ?? 0;
+  const faqCount = document?.blocks.filter((item) => item.kind === "FAQ").length ?? 0;
+  const allSourcesCount = document?.blocks.filter((item) => item.kind === "來源").length ?? 0;
+  const chapterCounts = [
+    { id: "chapter-i", numeral: "I", title: "開局準備", count: document?.blocks.filter((b) => b.kind === "規則" && b.fields.大項 === "開始遊戲").length ?? 0 },
+    { id: "chapter-ii", numeral: "II", title: "回合怎麼玩", count: document?.blocks.filter((b) => b.kind === "規則" && b.fields.大項 === "進行遊戲").length ?? 0 },
+    { id: "chapter-iii", numeral: "III", title: "常見例外", count: document?.blocks.filter((b) => b.kind === "規則" && b.fields.大項 === "例外與 FAQ").length ?? 0 },
+    { id: "chapter-iv", numeral: "IV", title: "遊戲結束與計分", count: document?.blocks.filter((b) => b.kind === "規則" && b.fields.大項 === "計分與結束").length ?? 0 },
+  ];
 
   function sourceLink(page: number, blockId: string) {
     const query = new URLSearchParams({
@@ -261,19 +271,52 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
 
   return (
     <main className="knowledge-page mx-auto max-w-6xl px-4 py-6 sm:px-8">
-      <Link
-        className="knowledge-link inline-flex min-h-11 items-center underline"
-        href={view === "rules" ? libraryHref : viewHref("rules")}
-      >
-        {view === "rules" ? "← 規則庫" : "← 查規則"}
-      </Link>
-      <h1 className="my-3 text-3xl font-bold">{view === "rules" ? title || titles.rules : titles[view]}</h1>
+      <div className="mb-4">
+        <Link
+          className="knowledge-link inline-flex min-h-11 items-center underline"
+          href={view === "rules" ? libraryHref : viewHref("rules")}
+        >
+          {view === "rules" ? "← 規則庫" : "← 查規則"}
+        </Link>
+      </div>
+
+      <header className="knowledge-dossier mb-5">
+        <p className="knowledge-eyebrow">ARCHIVAL RULEBOOK HANDBOOK</p>
+        <h1 className="mt-1 font-heading text-3xl font-bold text-ink">
+          {view === "rules" ? title || titles.rules : titles[view]}
+        </h1>
+        {view !== "rules" && title && (
+          <p className="mt-1 text-sm text-ink-light">{title}</p>
+        )}
+        {document && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {readingRelease?.version && (
+              <span className="knowledge-stat-pill knowledge-version">
+                {pendingId ? "待審版本" : "正式版"} <strong>{readingRelease.version}</strong>
+              </span>
+            )}
+            <span className="knowledge-stat-pill">
+              規則條文 <strong>{ruleCount}</strong>
+            </span>
+            {faqCount > 0 && (
+              <span className="knowledge-stat-pill">
+                常見問答 <strong>{faqCount}</strong>
+              </span>
+            )}
+            {allSourcesCount > 0 && (
+              <span className="knowledge-stat-pill">
+                原書來源 <strong>{allSourcesCount}</strong>
+              </span>
+            )}
+          </div>
+        )}
+      </header>
+
       {resumeNotice && (
         <p role="status" className="my-3 text-sm">
           {resumeNotice}
         </p>
       )}
-      {view !== "rules" && title && <p className="text-sm text-ink-light">{title}</p>}
       {!!release?.pending_versions?.length && view !== "questions" && (
         <div className="my-4">
           {release.document ? (
@@ -346,7 +389,30 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
             ))}
           </nav>
           {view === "rules" && (
-            <>
+            <div className="knowledge-reader-layout has-toc mt-4">
+              <aside className="hidden lg:block" aria-label="手冊目錄">
+                <div className="knowledge-toc">
+                  <p className="knowledge-eyebrow mb-2">HANDBOOK INDEX</p>
+                  <nav className="space-y-1">
+                    <a href="#player-overview-title" className="knowledge-toc-link font-medium">
+                      <span>大致流程</span>
+                      <span className="text-xs">{ruleCount}</span>
+                    </a>
+                    {chapterCounts.map((item) => (
+                      <a key={item.id} href={`#${item.id}`} className="knowledge-toc-link pl-3 text-xs">
+                        <span>{item.numeral}. {item.title}</span>
+                        <span>{item.count}</span>
+                      </a>
+                    ))}
+                    {!pendingId && faqCount > 0 && (
+                      <a href="#pre-game" className="knowledge-toc-link font-medium">
+                        <span>開桌前複習</span>
+                      </a>
+                    )}
+                  </nav>
+                </div>
+              </aside>
+              <div className="min-w-0">
               <EditorialDraftPreview
                 key={readingRelease?.version}
                 document={document}
@@ -395,43 +461,55 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                     reminders.length > 0 && (
                       <section
                         id="pre-game"
-                        className="knowledge-panel my-5 rounded-lg p-4"
+                        className="knowledge-dossier my-6 scroll-mt-24"
                         aria-labelledby="pre-game-heading"
                       >
-                        <h2 id="pre-game-heading" className="text-lg font-semibold">
+                        <p className="knowledge-eyebrow">PRE-GAME BRIEFING</p>
+                        <h2 id="pre-game-heading" className="mt-1 font-heading text-xl font-bold text-ink">
                           開桌前複習
                         </h2>
-                        {reminders.map(({ faq, rules }) => (
-                          <details key={faq.id} className="mt-2">
-                            <summary className="min-h-11 cursor-pointer py-3 font-medium">{(gameId === "bgg-321608" && hegemonyRecapTitles[faq.fields.問題]) || faq.fields.問題}</summary>
-                            {gameId === "bgg-321608" && hegemonyRecapTitles[faq.fields.問題] && <p className="mb-2 font-medium">{faq.fields.問題}</p>}
-                            <p className="whitespace-pre-wrap leading-7">{faq.fields.答案}</p>
-                            <PlayerRuleImages gameId={gameId} document={document} block={faq} version={release.version} />
-                            <p className="mt-2 text-sm">
-                              人數 {faq.fields.人數} · 角色 {faq.fields.角色} · 擴充 {faq.fields.擴充}
-                            </p>
-                            {rules.flatMap((rule) =>
-                              rule
-                                ? pages(rule.fields.PDF頁碼).map((page) => (
-                                    <Link
-                                      key={`${rule.id}-${page}`}
-                                      className="knowledge-link mr-4 inline-flex min-h-11 items-center underline"
-                                      href={sourceLink(page, rule.id)}
-                                    >
-                                      看原文 · 第 {page} 頁
-                                    </Link>
-                                  ))
-                                : []
-                            )}
+                        <div className="mt-4 divide-y divide-grid-line/70">
+                        {reminders.map(({ faq, rules }, index) => (
+                          <details key={faq.id} className="py-2">
+                            <summary className="flex min-h-11 cursor-pointer items-center gap-3 py-2 font-medium">
+                              <span className="knowledge-chapter-numeral text-[11px]" aria-hidden="true">
+                                {String(index + 1).padStart(2, "0")}
+                              </span>
+                              <span>{(gameId === "bgg-321608" && hegemonyRecapTitles[faq.fields.問題]) || faq.fields.問題}</span>
+                            </summary>
+                            <div className="mt-2 space-y-2 pb-2 pl-11">
+                              {gameId === "bgg-321608" && hegemonyRecapTitles[faq.fields.問題] && <p className="font-medium text-ink">{faq.fields.問題}</p>}
+                              <p className="max-w-prose whitespace-pre-wrap leading-8 text-ink">{faq.fields.答案}</p>
+                              <PlayerRuleImages gameId={gameId} document={document} block={faq} version={release.version} />
+                              <p className="text-xs text-ink-light">
+                                人數 {faq.fields.人數} · 角色 {faq.fields.角色} · 擴充 {faq.fields.擴充}
+                              </p>
+                              <div className="flex flex-wrap gap-2 pt-1">
+                              {rules.flatMap((rule) =>
+                                rule
+                                  ? pages(rule.fields.PDF頁碼).map((page) => (
+                                      <Link
+                                        key={`${rule.id}-${page}`}
+                                        className="knowledge-link inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-grid-line bg-parchment-light px-3 text-sm underline"
+                                        href={sourceLink(page, rule.id)}
+                                      >
+                                        <BookOpen size={14} aria-hidden="true" />
+                                        <span>看原文 · 第 {page} 頁</span>
+                                      </Link>
+                                    ))
+                                  : []
+                              )}
+                              </div>
+                            </div>
                           </details>
                         ))}
+                        </div>
                       </section>
                     )
                   );
                 })()}
-
-
-            </>
+              </div>
+            </div>
           )}
           {view === "questions" && (
             <EditorialConversation
@@ -448,24 +526,51 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
             (source.version && source.version !== readingRelease?.version ? (
               <p role="status">規則已更新。請回到「查規則」重新開啟原文。</p>
             ) : sources.length ? (
-              <ul className="my-5 space-y-3">
+              <ul className="my-5 space-y-4">
                 {sources.map((item) => {
                   const link = pdfPageLink(item.fields.網址 || "", source.page);
                   return (
-                    <li key={item.id} className="card-euro rounded-lg p-4">
-                      <p className="font-semibold">{item.fields.名稱 || "規則書"}</p>
-                      {link ? (
-                        <a
-                          className="inline-flex min-h-11 items-center text-brass underline"
-                          href={link.href}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {link.page ? `開啟 PDF 第 ${link.page} 頁 ↗` : "開啟原書來源 ↗"}
-                        </a>
-                      ) : (
-                        <p className="text-sm">這份原書尚未提供公開連結。</p>
-                      )}
+                    <li key={item.id} className="knowledge-source-card">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="knowledge-eyebrow flex items-center gap-1.5">
+                            <FileText size={13} aria-hidden="true" />
+                            <span>ORIGINAL SOURCE · {item.id}</span>
+                          </p>
+                          <p className="mt-1 font-heading text-lg font-bold text-ink">
+                            {item.fields.名稱 || "規則書"}
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {item.fields.版本 && (
+                              <span className="knowledge-stat-pill">
+                                版本 <strong>{item.fields.版本}</strong>
+                              </span>
+                            )}
+                            {item.fields.PDF頁數 && (
+                              <span className="knowledge-stat-pill">
+                                共 <strong>{item.fields.PDF頁數}</strong> 頁
+                              </span>
+                            )}
+                            {source.page && (
+                              <span className="knowledge-stat-pill">
+                                定位 <strong>第 {source.page} 頁</strong>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {link ? (
+                          <a
+                            className="btn-euro-primary inline-flex min-h-11 shrink-0 items-center rounded-lg px-4 text-sm"
+                            href={link.href}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {link.page ? `開啟 PDF 第 ${link.page} 頁 ↗` : "開啟原書來源 ↗"}
+                          </a>
+                        ) : (
+                          <p className="text-sm text-ink-light">這份原書尚未提供公開連結。</p>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
