@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseEditorial, searchEditorial, type EditorialDocument } from "./editorial";
-import { entryPages, matchReasons, pdfPageLink, relatedEntries, sourcePageCount } from "./editorial-reader";
+import {
+  entryPages,
+  formatDisplayVersion,
+  matchReasons,
+  pdfPageLink,
+  relatedEntries,
+  sourcePageCount,
+} from "./editorial-reader";
+
 const doc = parseEditorial(readFileSync("docs/knowledge-drafts/hegemony-local-review.md", "utf8")).document;
+
 it("keeps source and document boundaries when resolving FAQ page ranges", () => {
   const rules: EditorialDocument = { blocks: [
     {kind:"規則",id:"R1",fields:{來源:"S1",PDF頁碼:"2-4"}},
@@ -15,6 +24,7 @@ it("keeps source and document boundaries when resolving FAQ page ranges", () => 
   expect(sourcePageCount({kind:"來源",id:"S1",fields:{PDF頁數:"1000000"}})).toBe(0);
   expect(sourcePageCount({kind:"來源",id:"S1",fields:{PDF頁數:"3.5"}})).toBe(0);
 });
+
 describe("full Hegemony manuscript reader", () => {
   it("keeps all 214 blocks and locates every rule by its exact id", () => {
     expect(doc.blocks).toHaveLength(214);
@@ -46,6 +56,7 @@ describe("full Hegemony manuscript reader", () => {
     expect(pendingRelated.every(b => b.fields.狀態 === "待確認")).toBe(true);
   });
 });
+
 it("links only valid PDF page ranges and keeps website links honest", () => {
   expect(pdfPageLink("https://example.com/rules.pdf?version=2#old", "18–20")?.href).toBe("https://example.com/rules.pdf?version=2#page=18");
   expect(pdfPageLink("https://example.com/files/123", "18")?.page).toBeUndefined();
@@ -55,4 +66,22 @@ it("links only valid PDF page ranges and keeps website links honest", () => {
   expect(pdfPageLink(exportUrl.replace("/export?", "/edit?"), "3")?.page).toBeUndefined();
   expect(pdfPageLink("javascript:alert(1)", "1")).toBeNull();
   expect(pdfPageLink("https://example.com/rules.pdf", "未確認")?.page).toBeUndefined();
+});
+
+it("prefers human-readable document/source version and hides opaque revision hashes", () => {
+  expect(
+    formatDisplayVersion(
+      { blocks: [{ kind: "文件", id: "DOC", fields: { 遊戲: "Hegemony", 版本: "v1.2" } }] },
+      "9f86d081884c7d659a2feaa0c55ad015"
+    )
+  ).toBe("v1.2");
+  expect(
+    formatDisplayVersion(
+      { blocks: [{ kind: "來源", id: "S1", fields: { 版本: "v2.0" } }] },
+      "9f86d081884c7d659a2feaa0c55ad015"
+    )
+  ).toBe("v2.0");
+  expect(formatDisplayVersion({ blocks: [] }, "9f86d081884c7d659a2feaa0c55ad015")).toBe("");
+  expect(formatDisplayVersion({ blocks: [] }, "550e8400-e29b-41d4-a716-446655440000")).toBe("");
+  expect(formatDisplayVersion({ blocks: [] }, "v1.0")).toBe("v1.0");
 });

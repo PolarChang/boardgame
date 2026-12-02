@@ -3,6 +3,8 @@ import { emptyField } from "@/lib/editorial-topics";
 
 const ORDER = [
   "內容",
+  "詳細說明",
+  "說明",
   "答案",
   "條件",
   "步驟",
@@ -10,6 +12,10 @@ const ORDER = [
   "結果",
   "限制",
   "例外",
+  "範例",
+  "舉例",
+  "教學提示",
+  "注意事項",
   "相關規則",
   "引用",
   "角色",
@@ -26,6 +32,8 @@ const METADATA = ["角色", "人數", "擴充", "大項", "狀態"];
 function calloutClass(key: string): string {
   if (key === "限制") return "rule-callout rule-callout-restriction";
   if (key === "例外") return "rule-callout rule-callout-exception";
+  if (key === "範例" || key === "舉例") return "rule-callout rule-callout-example";
+  if (key === "教學提示" || key === "注意事項") return "rule-callout rule-callout-tip";
   if (key === "條件" || key === "成本") return "rule-callout";
   return "";
 }
@@ -33,6 +41,8 @@ function calloutClass(key: string): string {
 function fieldBadge(key: string): string | null {
   if (key === "限制") return "禁止與限制";
   if (key === "例外") return "特殊例外";
+  if (key === "範例" || key === "舉例") return "實戰範例";
+  if (key === "教學提示" || key === "注意事項") return "開桌提醒";
   if (key === "條件") return "觸發條件";
   if (key === "成本") return "執行成本";
   return null;

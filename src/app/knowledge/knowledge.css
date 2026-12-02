@@ -311,3 +311,12 @@
     padding: 0.25rem 0.75rem;
   }
 }
+
+.rule-callout-example {
+  border-left-color: var(--knowledge-accent);
+  background: var(--knowledge-selected);
+}
+.rule-callout-tip {
+  border-left-color: var(--knowledge-forest);
+  background: var(--knowledge-forest-soft);
+}

@@ -9,10 +9,12 @@ export default function ReadingNoteEditor({
   gameId,
   gameName,
   version,
+  displayVersion,
 }: {
   gameId: string;
   gameName: string;
   version: string;
+  displayVersion?: string;
 }) {
   const draftKey = "reading-note-draft:" + JSON.stringify([gameId, version]);
   const [text, setText] = useState("");
@@ -77,7 +79,7 @@ export default function ReadingNoteEditor({
         </label>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-ink-light">
-            保存於本機 · {gameName} · {version}
+            保存於本機 · {gameName}{displayVersion ? ` · ${displayVersion}` : ""}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <button

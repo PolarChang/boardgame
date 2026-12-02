@@ -92,3 +92,31 @@ export function reconcileRestoredLocationSearch(
   }
   return null;
 }
+
+
+export function formatDisplayVersion(
+  document: EditorialDocument | null | undefined,
+  rawVersion?: string
+): string {
+  const docVersion = document?.blocks
+    .find((b) => b.kind === "文件")
+    ?.fields.版本?.trim();
+  if (docVersion && docVersion !== "未確認") return docVersion;
+
+  const sourceVersion = document?.blocks
+    .find((b) => b.kind === "來源" && b.fields.版本?.trim())
+    ?.fields.版本?.trim();
+  if (sourceVersion && sourceVersion !== "未確認") return sourceVersion;
+
+  const trimmed = (rawVersion || "").trim();
+  if (!trimmed) return "";
+  if (
+    /^[a-f0-9]{12,}$/i.test(trimmed) ||
+    /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(trimmed) ||
+    /^(rev|ver|v)?[-_]?[a-f0-9]{16,}$/i.test(trimmed) ||
+    (trimmed.length >= 24 && !/\s/.test(trimmed))
+  ) {
+    return "";
+  }
+  return trimmed;
+}

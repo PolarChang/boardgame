@@ -17,6 +17,7 @@ import PlayerRulesOverview, {
 import { flowParts } from "@/lib/editorial-flow";
 import { ids, pages, type EditorialDocument } from "@/lib/editorial";
 import {
+  formatDisplayVersion,
   hasFullRulesQueryParams,
   pdfPageLink,
   reconcileRestoredLocationSearch,
@@ -240,7 +241,17 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
   }
 
   const document = readingRelease?.document;
-  const title = document?.blocks.find((block) => block.kind === "文件")?.fields.遊戲;
+  const docBlock = document?.blocks.find((block) => block.kind === "文件");
+  const title = docBlock?.fields.遊戲;
+  const displayVersion = formatDisplayVersion(document, readingRelease?.version);
+  const overviewBlock = document?.blocks.find((item) => item.kind === "概覽" || item.kind === "教學");
+  const overviewFields = [
+    { label: "遊戲簡介", value: overviewBlock?.fields.簡介 || overviewBlock?.fields.內容 || docBlock?.fields.概覽 || docBlock?.fields.簡介 },
+    { label: "勝利目標", value: overviewBlock?.fields.勝利目標 || docBlock?.fields.勝利目標 },
+    { label: "核心循環", value: overviewBlock?.fields.核心循環 || docBlock?.fields.核心循環 },
+    { label: "開局設置", value: overviewBlock?.fields.開局設置 || docBlock?.fields.開局設置 },
+    { label: "配件一覽", value: overviewBlock?.fields.配件 || docBlock?.fields.配件 },
+  ].filter((item): item is { label: string; value: string } => Boolean(item.value?.trim() && item.value.trim() !== "未確認"));
   const block = source.block ? document?.blocks.find((item) => item.id === source.block) : undefined;
   const sources =
     document?.blocks.filter(
@@ -338,11 +349,10 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
         )}
         {document && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {readingRelease?.version && (
-              <span className="knowledge-stat-pill knowledge-version">
-                {pendingId ? "待審版本" : "正式版"} <strong>{readingRelease.version}</strong>
-              </span>
-            )}
+            <span className="knowledge-stat-pill knowledge-version">
+              {pendingId ? "待審版本" : "已核對正式版"}
+              {displayVersion && <strong>{displayVersion}</strong>}
+            </span>
             <span className="knowledge-stat-pill">
               規則條文 <strong>{ruleCount}</strong>
             </span>
@@ -443,6 +453,11 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                   <div className="knowledge-toc">
                     <p className="knowledge-eyebrow mb-2">HANDBOOK INDEX</p>
                     <nav className="space-y-1">
+                      {overviewFields.length > 0 && (
+                        <a href="#quick-start-guide" className="knowledge-toc-link font-medium">
+                          <span>規則導讀</span>
+                        </a>
+                      )}
                       {primaryFlowNodes.length > 0 && (
                         <a href="#turn-flow-strip" className="knowledge-toc-link font-medium">
                           <span>回合流程總覽</span>
@@ -497,6 +512,33 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                 onQuery={setActiveSearchQuery}
                 questionHref={!pendingId ? viewHref("questions") : undefined}
               />
+              {overviewFields.length > 0 && (
+                <section
+                  id="quick-start-guide"
+                  className="knowledge-dossier my-5 scroll-mt-24"
+                  aria-labelledby="quick-start-heading"
+                >
+                  <p className="knowledge-eyebrow">QUICK START GUIDE</p>
+                  <h2 id="quick-start-heading" className="mt-1 font-heading text-xl font-bold text-ink">
+                    規則導讀與遊戲概覽
+                  </h2>
+                  <dl className="mt-4 space-y-4">
+                    {overviewFields.map((item) => (
+                      <div
+                        key={item.label}
+                        className={item.label === "勝利目標" ? "rule-callout" : ""}
+                      >
+                        <dt className="text-xs font-semibold tracking-wider text-ink-light">
+                          {item.label}
+                        </dt>
+                        <dd className="mt-1.5 max-w-prose whitespace-pre-wrap text-base leading-8 text-ink">
+                          {item.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              )}
               {primaryFlow && primaryFlowNodes.length > 0 && (
                 <section
                   id="turn-flow-strip"
@@ -645,6 +687,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                   gameId={gameId}
                   gameName={title || gameId}
                   version={readingRelease.version}
+                  displayVersion={displayVersion}
                 />
               )}
               </div>
