@@ -114,7 +114,7 @@ it("does not send an oversized multipart request after a hosted direct-upload fa
   vi.stubGlobal("fetch", fetcher);
   render(<EditorialAutoImport gameId="game" password="admin" disabled={false} onPreview={vi.fn()} />);
   const file = new File([new Uint8Array(4_500_000)], "big.pdf", { type: "application/pdf" });
-  fireEvent.change(screen.getByLabelText("選擇規則書或圖片"), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText("選擇 PDF 規則書"), { target: { files: [file] } });
   expect(await screen.findByRole("alert")).toHaveTextContent("請使用不超過 4 MB");
   expect(fetcher).toHaveBeenCalledOnce();
   expect(fetcher.mock.calls[0][0]).toMatch(/\/visuals\/upload-url$/);

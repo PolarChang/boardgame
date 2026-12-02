@@ -10,7 +10,7 @@ describe("visual import preserves concurrent manuscript edits", () => {
     const original = vi.fn(() => true), latest = vi.fn(() => true);
     const view = render(<EditorialVisualImport gameId="game" password="admin" text="old" onAppend={original} />);
     fireEvent.click(screen.getByText("加入原書圖示／元件圖片"));
-    fireEvent.change(screen.getByLabelText("來源檔案"), { target: { files: [new File(["pdf"], "source.pdf", { type: "application/pdf" })] } });
+    fireEvent.change(screen.getByLabelText("來源檔案（PDF）"), { target: { files: [new File(["pdf"], "source.pdf", { type: "application/pdf" })] } });
     fireEvent.change(screen.getByLabelText("稿件來源編號"), { target: { value: "S1" } });
     fireEvent.click(screen.getByRole("button", { name: "上傳並加入待校對稿" }));
     view.rerender(<EditorialVisualImport gameId="game" password="admin" text="newly edited" onAppend={latest} />);
@@ -23,7 +23,7 @@ describe("visual import preserves concurrent manuscript edits", () => {
     const append = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
     render(<EditorialVisualImport gameId="game" password="admin" text="draft" onAppend={append} />);
     fireEvent.click(screen.getByText("加入原書圖示／元件圖片"));
-    fireEvent.change(screen.getByLabelText("來源檔案"), { target: { files: [new File(["pdf"], "source.pdf")] } });
+    fireEvent.change(screen.getByLabelText("來源檔案（PDF）"), { target: { files: [new File(["pdf"], "source.pdf")] } });
     fireEvent.change(screen.getByLabelText("稿件來源編號"), { target: { value: "S1" } });
     fireEvent.click(screen.getByRole("button", { name: "上傳並加入待校對稿" }));
     fireEvent.click(await screen.findByRole("button", { name: "將圖片加入目前草稿" }));

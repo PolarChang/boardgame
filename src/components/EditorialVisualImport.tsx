@@ -53,7 +53,8 @@ export default function EditorialVisualImport({ gameId, password, sessionActive 
   }
   return <details className="card-euro my-5 rounded-lg p-5"><summary className="cursor-pointer font-semibold">加入原書圖示／元件圖片</summary><div className="mt-3 space-y-3">
     <p className="text-sm leading-7">上傳同版本 PDF、PNG 或 JPEG，裁切原圖後加入待校對稿。最多 50 MB、100 頁；不會生成新圖片。</p>
-    <label className="block">來源檔案<input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy} onChange={e => setFile(e.target.files?.[0] || null)} /></label>
+    <label className="block text-sm font-medium">來源檔案（PDF）<input className="mt-1 block w-full" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e => setFile(e.target.files?.[0] || null)} /></label>
+    <label className="block text-xs text-ink-light">或上傳圖片（PNG / JPEG）<input className="mt-1 block w-full text-sm text-ink" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={busy} onChange={e => setFile(e.target.files?.[0] || null)} /></label>
     <label className="block">稿件來源編號<input className="input-euro ml-2 min-h-11" value={source} onChange={e => setSource(e.target.value)} placeholder="SRC-001" /></label>
     <label className="block">PDF 實際頁次<input type="number" min={1} max={100} value={page} className="input-euro ml-2 min-h-11" onChange={e => setPage(Number(e.target.value))} /></label>
     <label className="block">裁切範圍（左、上、右、下，0 到 1）<input className="input-euro mt-1 min-h-11 w-full" value={bounds} onChange={e => setBounds(e.target.value)} /></label>

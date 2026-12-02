@@ -82,7 +82,11 @@ export default function EditorialAutoImport({ gameId, password, sessionActive = 
   }
   return <section className={embedded ? "space-y-2" : "card-euro my-5 rounded-lg p-5"} aria-label="PDF 自動整理">
     {!embedded && <h2 className="text-xl font-semibold">PDF／圖片自動整理</h2>}
-    <label className="block text-sm">選擇規則書或圖片<input className="my-3 block w-full" type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={(!password && !sessionActive) || busy || disabled} onChange={e => {
+    <label className="block text-sm font-medium">選擇 PDF 規則書<input className="my-2 block w-full" type="file" accept="application/pdf,.pdf" disabled={(!password && !sessionActive) || busy || disabled} onChange={e => {
+      const file=e.target.files?.[0];e.target.value="";
+      if (file) upload(file);
+    }} /></label>
+    <label className="block text-xs text-ink-light">或從圖片匯入（PNG / JPEG）<input className="my-2 block w-full text-sm text-ink" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={(!password && !sessionActive) || busy || disabled} onChange={e => {
       const file=e.target.files?.[0];e.target.value="";
       if (file) upload(file);
     }} /></label>
