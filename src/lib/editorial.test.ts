@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { editorialDiff, pages, parseEditorial, searchEditorial } from "./editorial";
+import { confirmImportedDraft, editorialDiff, pages, parseEditorial, searchEditorial } from "./editorial";
 
 const valid = `# 規則整理稿 v1
 ## 文件 META
@@ -122,6 +122,78 @@ describe("editorial import", () => {
     const rule1 = parsed.document.blocks.find(b => b.id === "RULE-001");
     expect(rule1?.fields.範例).toContain("強度 4");
     expect(rule1?.fields.教學提示).toContain("行動開始前");
+  });
+  it("batch-confirms auto-imported handbook drafts while leaving unresolved OCR blocks flagged", () => {
+    const imported = `# 規則整理稿 v2
+
+## 文件 META
+遊戲：測試遊戲
+版本：本機自動擷取・待人工校對
+簡介：測試簡介
+
+## 來源 LOCAL-SOURCE
+名稱：rules.pdf
+版本：abc123
+PDF頁數：2
+
+## 術語 TERM-001
+中文：分數
+原文：VP
+定義：勝利分數
+
+## 規則 LOCAL-P001-R001
+大項：開始遊戲
+標題：開局設置
+內容：每人發 4 張牌。
+原文：Deal 4 cards.
+角色：未確認
+人數：未確認
+擴充：未確認
+條件：未確認，請核對內容
+例外：未確認，請核對原文
+來源：LOCAL-SOURCE
+PDF頁碼：1
+狀態：待確認
+
+## 規則 LOCAL-P002-R001
+大項：其他規則
+標題：待辨識區塊 1
+內容：未確認：請對照原頁。
+原文：123
+角色：未確認
+人數：未確認
+擴充：未確認
+條件：未確認，請核對內容
+例外：未確認，請核對原文
+來源：LOCAL-SOURCE
+PDF頁碼：2
+狀態：待確認
+
+## 涵蓋 LOCAL-C001
+章節：PDF 第 1 頁
+來源：LOCAL-SOURCE
+PDF頁碼：1
+規則：LOCAL-P001-R001
+狀態：待確認
+說明：已完成機器處理
+
+## 涵蓋 LOCAL-C002
+章節：PDF 第 2 頁
+來源：LOCAL-SOURCE
+PDF頁碼：2
+規則：LOCAL-P002-R001
+狀態：待確認
+說明：已完成機器處理`;
+
+    const confirmed = confirmImportedDraft(imported);
+    const parsed = parseEditorial(confirmed);
+    const r1 = parsed.document.blocks.find(b => b.id === "LOCAL-P001-R001");
+    const r2 = parsed.document.blocks.find(b => b.id === "LOCAL-P002-R001");
+    expect(r1?.fields.狀態).toBe("已確認");
+    expect(r1?.fields.角色).toBe("全部");
+    expect(r1?.fields.例外).toBe("無");
+    expect(r2?.fields.狀態).toBe("待確認");
+    expect(parsed.issues.every(i => i.id === "LOCAL-P002-R001")).toBe(true);
   });
 });
 

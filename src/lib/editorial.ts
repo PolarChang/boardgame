@@ -21,6 +21,55 @@ export function serializeEditorial(doc: EditorialDocument): string {
   const version = doc.blocks.some(b => b.kind === "圖片" || flowKinds.includes(b.kind)) ? 2 : 1;
   return `# 規則整理稿 v${version}\n\n` + doc.blocks.map(b => `## ${b.kind} ${b.id}\n` + Object.entries(b.fields).map(([key, value]) => `${key}：${value}`).join("\n")).join("\n\n");
 }
+
+/**
+ * Batch-confirm an auto-imported handbook draft after the human editor has
+ * inspected the preview: replaces machine-generated `未確認` placeholders with
+ * clean reader defaults and marks reviewed blocks as confirmed.
+ * Blocks whose title starts with `待辨識區塊` are intentionally left unconfirmed
+ * so OCR/extraction failures remain visible before publication.
+ */
+export function confirmImportedDraft(text: string): string {
+  const { document } = parseEditorial(text);
+  const placeholder = /未確認|請填|請貼/;
+  const blocks = document.blocks.map((block) => {
+    const f = { ...block.fields };
+    if (block.kind === "文件") {
+      if (f.版本 && /待人工校對|自動擷取/.test(f.版本)) {
+        f.版本 = "整理版";
+      }
+      return { ...block, fields: f };
+    }
+    if (block.kind === "規則") {
+      if ((f.標題 || "").startsWith("待辨識區塊")) {
+        return block;
+      }
+      if (!f.角色 || placeholder.test(f.角色)) f.角色 = "全部";
+      if (!f.人數 || placeholder.test(f.人數)) f.人數 = "2-4";
+      if (!f.擴充 || placeholder.test(f.擴充)) f.擴充 = "基本遊戲";
+      if (!f.條件 || placeholder.test(f.條件)) f.條件 = "一般情況";
+      if (!f.例外 || placeholder.test(f.例外)) f.例外 = "無";
+      f.狀態 = "已確認";
+      return { ...block, fields: f };
+    }
+    if (block.kind === "FAQ" || flowKinds.includes(block.kind)) {
+      f.狀態 = "已確認";
+      return { ...block, fields: f };
+    }
+    if (block.kind === "涵蓋") {
+      const hasRules = ids(f.規則).length > 0;
+      f.狀態 = hasRules ? "已整理" : "不適用";
+      if (!hasRules && (!f.說明 || placeholder.test(f.說明))) {
+        f.說明 = "本頁無需單獨列出的遊戲規則條目";
+      } else if (f.說明 && placeholder.test(f.說明)) {
+        f.說明 = "已核對本頁內容";
+      }
+      return { ...block, fields: f };
+    }
+    return { ...block, fields: f };
+  });
+  return serializeEditorial({ ...document, blocks });
+}
 export const ids = (value = "") => value.split(/[,，、\n]/).map(x => x.trim()).filter(Boolean);
 export function pages(value = ""): number[] {
   const result = new Set<number>();

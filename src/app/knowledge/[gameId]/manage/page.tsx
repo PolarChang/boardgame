@@ -16,7 +16,7 @@ import EditorialReview from "@/components/EditorialReview";
 import EditorialChapterApproval from "@/components/EditorialChapterApproval";
 import { draftKey } from "@/lib/editorial-local";
 import EditorialDraftPreview from "@/components/EditorialDraftPreview";
-import { editorialDiff, parseEditorial, serializeEditorial, validateDraft, validateEditorial, type EditorialDocument } from "@/lib/editorial";
+import { confirmImportedDraft, editorialDiff, parseEditorial, serializeEditorial, validateDraft, validateEditorial, type EditorialDocument } from "@/lib/editorial";
 
 const steps = [
   { id: "source", label: "匯入 PDF／圖片", short: "匯入" },
@@ -179,7 +179,16 @@ export default function EditorialManager() {
       <p className="my-2 text-sm text-ink-light">草稿 · 尚未發布</p>
       {preview ? <>
         <EditorialDraftPreview key={text + rollback} document={preview.document} published />
-        {preview.issues.length > 0 && <p role="status">還有 {preview.issues.length} 項待處理。發布前請完成校對。</p>}
+        {preview.issues.length > 0 && <div className="my-3 flex flex-wrap items-center gap-3 rounded-lg border border-brass/30 bg-parchment/70 p-3 text-sm">
+          <p role="status">還有 {preview.issues.length} 項待處理。發布前請完成校對。</p>
+          {!rollback && <button type="button" className="btn-euro min-h-10 rounded-lg px-3 text-xs font-semibold" onClick={() => {
+            const next = confirmImportedDraft(text);
+            change(next);
+            const parsed = parseEditorial(next);
+            setPreview(parsed);
+            setNotice(parsed.issues.length === 0 ? "已批次標記為可發布，請確認後前往發布。" : `已批次標記完成，尚餘 ${parsed.issues.length} 項需手動確認。`);
+          }}>我已核對此手冊，批次標記為可發布</button>}
+        </div>}
         <div className="my-4 flex flex-wrap gap-3">
           <button type="button" className="btn-euro min-h-11 rounded-lg px-4" onClick={() => setWorkspace("review")}>返回校對</button>
           <button type="button" className="btn-euro-primary min-h-11 rounded-lg px-4" onClick={() => setWorkspace("publish")}>前往發布</button>
