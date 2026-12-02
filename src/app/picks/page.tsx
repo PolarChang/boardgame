@@ -1,11 +1,25 @@
 ﻿import { Suspense } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   type BoardGameNewsData,
   type BoardGameNewsEntry,
 } from '@/lib/boardgamenews';
+import { getCollectionGames } from '@/lib/collection-games';
 import { getVisiblePlayerCountSections } from '@/lib/picks';
 import { getPicks } from "@/lib/picks-source";
+import type { NotionGame } from '@/lib/types';
+
+const OPTIMIZED_IMAGE_HOSTS = new Set(["cf.geekdo-images.com", "boardgamegeek.com"]);
+
+function isOptimizableImage(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && OPTIMIZED_IMAGE_HOSTS.has(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
 
 function formatBestPlayers(entry: BoardGameNewsEntry): string {
   const nums = entry.best_for
@@ -27,9 +41,11 @@ function formatBestPlayers(entry: BoardGameNewsEntry): string {
 function PlayerCountSection({
   count,
   games,
+  collectionByBggId,
 }: {
   count: number;
   games: BoardGameNewsEntry[];
+  collectionByBggId: Map<string, NotionGame>;
 }) {
   return (
     <section className='mb-12'>
@@ -44,32 +60,49 @@ function PlayerCountSection({
 
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
         {games.map((game) => {
-          const primaryName = game.name;
+          const owned = collectionByBggId.get(String(game.bgg_id));
+          const chineseName = owned?.chineseName?.trim();
+          const primaryName = chineseName || game.name;
           return (
             <article
               key={`${count}-${game.bgg_id}`}
-              className='card-euro rounded-sm overflow-hidden'
+              className='card-euro flex flex-col rounded-sm overflow-hidden'
             >
               <div className='relative h-44 bg-parchment-dark'>
                 {game.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={game.image}
-                    alt={primaryName}
-                    loading='lazy'
-                    decoding='async'
-                    className='h-full w-full object-contain p-3'
-                  />
+                  isOptimizableImage(game.image) ? (
+                    <Image
+                      src={game.image}
+                      alt={primaryName}
+                      fill
+                      sizes='(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw'
+                      className='object-contain p-3'
+                    />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={game.image}
+                      alt={primaryName}
+                      loading='lazy'
+                      decoding='async'
+                      className='h-full w-full object-contain p-3'
+                    />
+                  )
                 ) : (
                   <div className='flex h-full items-center justify-center text-xs text-ink-muted'>
                     No cover image
                   </div>
                 )}
 
-                <div className='absolute left-2 top-2 rounded-full bg-ink/60 px-2 py-1'>
-                  <span className='text-[10px] font-bold text-brass'>
+                <div className='absolute left-2 top-2 flex items-center gap-1'>
+                  <span className='rounded-full bg-ink/60 px-2 py-1 text-[10px] font-bold text-brass'>
                     #{game.bgg_rank}
                   </span>
+                  {owned && (
+                    <span className='rounded-full bg-emerald-800/90 px-2 py-1 text-[10px] font-bold text-parchment'>
+                      已收藏
+                    </span>
+                  )}
                 </div>
 
                 <div className='absolute right-2 top-2 rounded-full bg-ink/60 px-2 py-1'>
@@ -79,10 +112,12 @@ function PlayerCountSection({
                 </div>
               </div>
 
-              <div className='flex flex-col gap-2 p-4'>
+              <div className='flex flex-1 flex-col gap-2 p-4'>
                 <div>
                   <h3 className='truncate text-sm font-bold text-ink'>{primaryName}</h3>
-                  <p className='mt-0.5 text-[11px] text-ink-light'>{game.year}</p>
+                  <p className='mt-0.5 truncate text-[11px] text-ink-light'>
+                    {chineseName ? `${game.name} · ${game.year}` : game.year}
+                  </p>
                 </div>
 
                 <div className='flex flex-wrap items-center gap-1.5'>
@@ -113,14 +148,24 @@ function PlayerCountSection({
                   ))}
                 </div>
 
-                <Link
-                  href={`https://boardgamegeek.com/boardgame/${game.bgg_id}`}
-                  target='_blank'
-                  rel='noreferrer'
-                  className='btn-euro mt-1 rounded-sm text-center text-xs'
-                >
-                  在 BGG 查看
-                </Link>
+                <div className='mt-auto flex gap-2 pt-2'>
+                  {owned && (
+                    <Link
+                      href={`/games/${encodeURIComponent(owned.pageId)}`}
+                      className='btn-euro-primary flex-1 rounded-sm text-center text-xs'
+                    >
+                      查看館藏
+                    </Link>
+                  )}
+                  <Link
+                    href={`https://boardgamegeek.com/boardgame/${game.bgg_id}`}
+                    target='_blank'
+                    rel='noreferrer'
+                    className='btn-euro flex-1 rounded-sm text-center text-xs'
+                  >
+                    在 BGG 查看
+                  </Link>
+                </div>
               </div>
             </article>
           );
@@ -247,9 +292,13 @@ export default async function PicksPage({
 async function PicksContent({ selectedCount }: { selectedCount: number | null }) {
   let data: BoardGameNewsData;
   let loadError: string | null = null;
+  let collectionGames: NotionGame[] = [];
 
   try {
-    data = await getPicks();
+    [data, collectionGames] = await Promise.all([
+      getPicks(),
+      getCollectionGames().catch(() => []),
+    ]);
   } catch (err) {
     data = {};
     loadError = err instanceof Error ? err.message : '無法載入精選推薦資料';
@@ -276,6 +325,10 @@ async function PicksContent({ selectedCount }: { selectedCount: number | null })
     );
   }
 
+  const collectionByBggId = new Map<string, NotionGame>(
+    collectionGames.filter((g) => g.bggId > 0).map((g) => [String(g.bggId), g])
+  );
+
   return (
     <>
       {sections.map((section) => (
@@ -283,6 +336,7 @@ async function PicksContent({ selectedCount }: { selectedCount: number | null })
           key={section.count}
           count={section.count}
           games={section.games}
+          collectionByBggId={collectionByBggId}
         />
       ))}
     </>

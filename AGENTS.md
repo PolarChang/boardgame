@@ -30,7 +30,11 @@ Follow the formatting, linting, and naming patterns already used in the module y
 
 ## Testing Guidelines
 
-Add or update focused tests whenever behavior changes. Name tests after the observable behavior, for example `calculates_score_for_completed_route`. Cover boundary cases and invalid inputs when practical. Run the full relevant test suite as well as the smallest affected test group; report any test you could not run in the pull request.
+Follow a **Thin UT + Strong SIT** strategy:
+- **Daily fast check (`npm run check`)**: Runs `eslint` + pure Node logic unit tests (`npm run test:unit`, using `vitest.unit.config.ts` without `jsdom`). Add `.test.ts` unit tests only for pure algorithms, parsers, caching, auth/session boundaries, and hard-to-reproduce failure/rollback paths.
+- **Core browser SIT (`npm run sit`)**: Runs parallelized Playwright System Integration Tests across real Next.js pages (`scripts/verification/sit.config.ts`). Prefer adding or extending SIT user journeys for UI and cross-page flows instead of writing thin `jsdom` component unit tests that mock `fetch`.
+- **Pre-release gate (`npm run sit:release`)**: Runs production `build` + `sit` + real backend `verify:integration`.
+- Name tests after the observable behavior, for example `calculates_score_for_completed_route`. Cover boundary cases and invalid inputs when practical, and report any test you could not run.
 
 ## Commit & Pull Request Guidelines
 

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +8,44 @@ import GameRulesEntry from "@/components/GameRulesEntry";
 import GamePlayRecords from "@/components/GamePlayRecords";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const games = await getCollectionGames().catch(() => null);
+  const game = games?.find((item) => item.pageId === id);
+  if (!game) {
+    return { title: "找不到遊戲 · 桌遊拾間" };
+  }
+  const primaryName = game.chineseName?.trim() || game.name;
+  const title =
+    game.chineseName?.trim() && game.chineseName.trim() !== game.name
+      ? `${game.chineseName.trim()}（${game.name}）· 桌遊拾間`
+      : `${primaryName} · 桌遊拾間`;
+  const summaryParts = [
+    game.minPlayers && game.maxPlayers ? `${game.minPlayers}–${game.maxPlayers} 人` : null,
+    game.playTime ? `${game.playTime} 分鐘` : null,
+    game.complexity ? `難度 ${game.complexity.toFixed(1)}` : null,
+    parseDesigners(game.designer).length ? `作者：${parseDesigners(game.designer).join("、")}` : null,
+  ].filter(Boolean);
+  const description =
+    [summaryParts.join(" · "), game.description?.trim()?.slice(0, 120)]
+      .filter(Boolean)
+      .join(" — ") || `${primaryName} 的館藏資訊、規則與遊玩紀錄。`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      ...(game.image ? { images: [game.image] } : {}),
+    },
+  };
+}
 
 export default async function GamePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string,string | string[] | undefined>> }) {
   const { id } = await params;

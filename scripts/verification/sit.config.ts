@@ -1,0 +1,47 @@
+import { defineConfig } from "@playwright/test";
+
+/**
+ * Streamlined System Integration Test (SIT) configuration:
+ * - Parallel workers for fast feedback (~30-60s instead of 3+ min serial)
+ * - Full core user journeys on desktop + layout-critical journeys on mobile
+ * - Isolated fixture server (same adapter as `verify`, does not touch production data)
+ */
+export default defineConfig({
+  testDir: ".",
+  testMatch: "*.e2e.ts",
+  testIgnore: ["integration.e2e.ts", "model.e2e.ts", "pdf.e2e.ts", "inventory.e2e.ts"],
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
+  retries: 0,
+  forbidOnly: true,
+  timeout: 45000,
+  expect: { timeout: 10000 },
+  globalTimeout: 180000,
+  outputDir: "../../tmp/verification/sit-results",
+  reporter: [
+    ["list"],
+    ["json", { outputFile: "../../tmp/verification/sit-results.json" }],
+  ],
+  use: {
+    baseURL: "http://127.0.0.1:3026",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    serviceWorkers: "block",
+  },
+  projects: [
+    {
+      name: "desktop",
+      use: { viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "mobile",
+      testMatch: [
+        "flows.e2e.ts",
+        "collection-return.e2e.ts",
+        "site-search.e2e.ts",
+        "theme-navigation.e2e.ts",
+      ],
+      use: { viewport: { width: 390, height: 844 } },
+    },
+  ],
+});
