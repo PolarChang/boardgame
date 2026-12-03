@@ -16,9 +16,10 @@ async function proxy(request: NextRequest) {
     }
   }
 
+  const isPublic = request.method === "GET" && request.nextUrl.searchParams.get("public") === "1";
   const headers = new Headers();
   const password = request.headers.get("x-boardgame-admin");
-  const management = password !== null || request.headers.get("x-boardgame-admin-session") === "1";
+  const management = !isPublic && (password !== null || request.headers.get("x-boardgame-admin-session") === "1");
   if (management) {
     const authorized = password !== null ? matchesCollectionPassword(password) : await hasCollectionSession(request);
     if (!authorized) {
@@ -30,7 +31,7 @@ async function proxy(request: NextRequest) {
     headers.set("x-meeting-admin", process.env.MEETING_ADMIN_BRIDGE_SECRET);
   }
   // Never forward arbitrary incoming headers, including a client-supplied bridge secret.
-  const cookie = request.cookies.get("club")?.value;
+  const cookie = isPublic ? undefined : request.cookies.get("club")?.value;
   if (cookie && /^[a-f0-9]{64}$/.test(cookie)) headers.set("cookie", `club=${cookie}`);
   if (request.method === "POST") headers.set("content-type", "application/json");
   try {
@@ -49,7 +50,9 @@ async function proxy(request: NextRequest) {
         }
       }
     }
-    const response = await fetch(process.env.MEETING_SERVICE_URL || "https://table-night-tw-demo.vercel.app/api/club", {
+    const baseUrl = process.env.MEETING_SERVICE_URL || "https://table-night-tw-demo.vercel.app/api/club";
+    const targetUrl = isPublic ? `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}public=1` : baseUrl;
+    const response = await fetch(targetUrl, {
       method: request.method,
       headers,
       body,

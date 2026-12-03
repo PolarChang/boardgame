@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import type { PlayLog, PlayLogPlayer } from "@/lib/types";
 import { getCollectionAdmin } from "@/lib/collection-admin";
-import AddPlayLogModal from "@/components/AddPlayLogModal";
+import AddPlayLogModal, { type PlayLogPrefill } from "@/components/AddPlayLogModal";
 import AdminLoginDialog from "@/components/AdminLoginDialog";
 import { deletePlayLog, parsePlayLogs, readPlayLogs } from "@/lib/playlog-storage";
 
@@ -52,6 +52,7 @@ export default function DashboardClient() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [playLogPrefill, setPlayLogPrefill] = useState<PlayLogPrefill | undefined>(undefined);
   const [dataReady, setDataReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState("");
@@ -65,6 +66,20 @@ export default function DashboardClient() {
     catch { setLocalError("無法讀取本機紀錄，原資料已保留。請確認瀏覽器儲存設定，或先備份後檢查資料。"); }
   }, []);
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("prefillPlay") === "1") {
+      const players = (params.get("players") || "").split(",").map(s => s.trim()).filter(Boolean);
+      setPlayLogPrefill({
+        gameName: params.get("game") || "",
+        date: params.get("date") || "",
+        location: params.get("location") || "",
+        players,
+      });
+      setShowAddModal(true);
+      const url = new URL(window.location.href);
+      for (const key of ["prefillPlay", "game", "date", "location", "players"]) url.searchParams.delete(key);
+      window.history.replaceState(window.history.state, "", url);
+    }
     const restore = () => setQuery(new URLSearchParams(window.location.search).get("q") || "");
     restore(); loadLocal();
     window.addEventListener("popstate", restore); window.addEventListener("storage", loadLocal);
@@ -931,9 +946,11 @@ export default function DashboardClient() {
       {/* Add Play Log Modal */}
       {showAddModal && (
         <AddPlayLogModal
-          onClose={() => setShowAddModal(false)}
+          initialPrefill={playLogPrefill}
+          onClose={() => { setShowAddModal(false); setPlayLogPrefill(undefined); }}
           onSaved={() => {
             setShowAddModal(false);
+            setPlayLogPrefill(undefined);
             search("");
             setSavedNotice("已儲存至目前瀏覽器，新增紀錄已加入下方列表。");
             refreshLogs();

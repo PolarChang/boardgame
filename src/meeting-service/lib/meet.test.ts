@@ -203,4 +203,103 @@ describe("meeting roles and existing registrations", () => {
     expect(db.events).toHaveLength(2);
     expect((await call(undefined,{},true,"")).body.events[0].title).toBe("測試場次");
   });
+
+  it("supports custom fee, minPlayers, capacity up to 20, and validates bounds", async () => {
+    const invalid = await call("create", {
+      title: "無效門檻", area: "台北", start: "2099-03-02T18:00", end: "2099-03-02T22:00", deadline: "2099-03-01T18:00",
+      capacity: 3, minPlayers: 4, fee: 450,
+    }, true);
+    expect(invalid.statusCode).toBe(400);
+
+    const created = await call("create", {
+      title: "兩人重策局", area: "台北", start: "2099-03-02T18:00", end: "2099-03-02T22:00", deadline: "2099-03-01T18:00",
+      capacity: 12, minPlayers: 2, fee: 450,
+      tables: [{ name: "A桌", game: "工業革命", capacity: 4 }, { name: "B桌", game: "火星殖民", capacity: 4 }],
+    }, true);
+    expect(created.statusCode).toBe(200);
+    const eventId = created.body.selected;
+    expect(created.body.events[0]).toMatchObject({ capacity: 12, minPlayers: 2, fee: 450 });
+    expect(created.body.events[0].tables).toHaveLength(2);
+
+    const tableA = created.body.events[0].tables[0].id;
+    const joined = await call("join", { event: eventId, pref: ["重"], teachingRole: "can_teach", preferredTable: tableA });
+    expect(joined.statusCode).toBe(200);
+    const ev = joined.body.events.find((e: { id: string }) => e.id === eventId);
+    expect(ev.me).toMatchObject({ status: "正取", teachingRole: "can_teach", preferredTable: tableA });
+    expect(ev.tables[0].selectedCount).toBe(1);
+    expect(ev.attendees).toEqual([{ name: "既有玩家", status: "正取", pref: "重", teachingRole: "can_teach", preferredTable: tableA }]);
+    expect(ev.attendees[0]).not.toHaveProperty("uid");
+    expect(ev.attendees[0]).not.toHaveProperty("paid");
+
+    await call("guest", { event: eventId, name: "對手", pref: ["重"], teachingRole: "need_teaching" }, true);
+    const confirmed = await call("confirmEvent", { event: eventId }, true);
+    expect(confirmed.statusCode).toBe(200);
+  });
+
+  it("supports wish pool voting, deduplication, and admin-only removal", async () => {
+    const event = "existing-event";
+    const first = await call("voteWish", { event, game: "Brass: Birmingham" });
+    expect(first.statusCode).toBe(200);
+    expect(first.body.events[0].wishes).toMatchObject([{ game: "Brass: Birmingham", voteCount: 1, votedByMe: true }]);
+    const wishId = first.body.events[0].wishes[0].id;
+
+    const invited = await call("invite", { name: "第二位玩家" }, true);
+    const upvoted = await call("voteWish", { event, game: "brass: birmingham" }, false, invited.body.invite);
+    expect(upvoted.body.events[0].wishes).toHaveLength(1);
+    expect(upvoted.body.events[0].wishes[0]).toMatchObject({ id: wishId, voteCount: 2, votedByMe: true });
+
+    expect((await call("removeWish", { event, wishId })).statusCode).toBe(403);
+    const unvoted = await call("voteWish", { event, wishId });
+    expect(unvoted.body.events[0].wishes[0]).toMatchObject({ voteCount: 1, votedByMe: false });
+
+    const removed = await call("removeWish", { event, wishId }, true);
+    expect(removed.statusCode).toBe(200);
+    expect(removed.body.events[0].wishes).toEqual([]);
+  });
+
+  it("exposes sanitized public showcase without authentication or PII", async () => {
+    db.events[0].address = "台北市秘境路 99 號";
+    db.events[0].featuredGame = "工業革命";
+    await call("join", { event: "existing-event", pref: ["中"] });
+    await call("create", { title: "私密草稿", start: "2099-05-01T18:00", draft: true }, true);
+
+    const handler = clubHandler("club/v1.json", { get: async () => ({ stream: JSON.stringify(db), blob: { etag: '"existing"' } }), put });
+    const result: any = { statusCode: 200, headers: {} };
+    const res = { setHeader: (k: string, v: string) => { result.headers[k] = v; }, status: (s: number) => { result.statusCode = s; return res; }, json: (v: any) => { result.body = v; return result; } };
+    await handler({ method: "GET", url: "/api/club?public=1", headers: { host: "meeting.test" } }, res);
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body.public).toBe(true);
+    expect(result.body.events).toHaveLength(1);
+    expect(result.body.events[0]).toMatchObject({ id: "existing-event", title: "既有場次", featuredGame: "工業革命", count: 1, fee: 300, minPlayers: 4 });
+    expect(result.body.events[0]).not.toHaveProperty("address");
+    expect(result.body.events[0]).not.toHaveProperty("rows");
+    expect(result.body.events[0]).not.toHaveProperty("attendees");
+    expect(result.body).not.toHaveProperty("members");
+  });
+
+  it("computes historical memberStats for admin and triggers optional onNotify hook", async () => {
+    const eventsFired: any[] = [];
+    const handler = clubHandler(
+      "club/v1.json",
+      { get: async () => ({ stream: JSON.stringify(db), blob: { etag: '"existing"' } }), put },
+      { onNotify: async (item: any) => { eventsFired.push(item); } },
+    );
+    const run = async (action?: string, body: object = {}, admin = false) => {
+      const result: any = { statusCode: 200, headers: {} };
+      const res = { setHeader: (k: string, v: string) => { result.headers[k] = v; }, status: (s: number) => { result.statusCode = s; return res; }, json: (v: any) => { result.body = v; return result; } };
+      await handler({ method: action ? "POST" : "GET", body: { action, ...body }, headers: { host: "meeting.test", cookie: `club=${token}`, ...(admin ? { "x-meeting-admin": "bridge-secret" } : {}) } }, res);
+      return result;
+    };
+
+    await run("join", { event: "existing-event", pref: ["中"] });
+    const rowId = db.events[0].rows[0].id;
+    const accounted = await run("account", { event: "existing-event", row: rowId, due: 300, paid: 300, attend: "到場" }, true);
+    expect(accounted.body.memberStats[hash(token)]).toEqual({ attended: 1, absent: 0, cancelled: 0 });
+    expect((await run()).body.memberStats).toBeUndefined();
+
+    await run("cancel", { event: "existing-event", row: rowId }, true);
+    await new Promise(r => setTimeout(r, 10));
+    expect(eventsFired).toEqual([expect.objectContaining({ type: "cancel", eventId: "existing-event", rowId })]);
+  });
 });

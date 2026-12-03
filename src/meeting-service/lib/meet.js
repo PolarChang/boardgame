@@ -10,16 +10,24 @@ const fail=(m,status=400)=>{throw Object.assign(new Error(m),{status})};
 const assert=(ok,m)=>{if(!ok)fail(m)};
 const positive=e=>e.rows.filter(r=>r.status==='正取');
 const capacity=e=>e.capacity??6;
+const minPlayers=e=>Math.min(e.minPlayers??4,capacity(e));
+const eventFee=e=>e.fee??300;
 const waiting=e=>e.rows.filter(r=>r.status==='候補');
 const party=(e,row)=>row.groupId?e.rows.filter(entry=>entry.groupId===row.groupId&&entry.status===row.status):[row];
 const partyKey=row=>row.groupId||row.id;
+const TEACHING_ROLES=new Set(['','need_teaching','played','can_teach']);
+function parseTeachingRole(value){
+ const role=clean(value,24);
+ assert(TEACHING_ROLES.has(role),'無效的教學需求選項');
+ return role;
+}
 function attachReservedRows(db,uid,playerId){
  for(const event of db.events){
  const queued=event.rows.find(row=>row.notionPlayerId===playerId&&row.status!=='取消');
  if(queued&&!event.rows.some(row=>row.uid===uid&&row.status!=='取消'))queued.uid=uid;
  }
 }
-const fee=r=>r.due??(r.status==='正取'?300:0);
+const fee=(r,e)=>r.due??(r.status==='正取'?(e?eventFee(e):300):0);
 function preferences(body){
  const list=['輕','中','重'].filter(x=>Array.isArray(body.pref)&&body.pref.includes(x));
  assert(list.length,'請選擇策略程度');return list.join('、');
@@ -27,19 +35,66 @@ function preferences(body){
 function cutoff(e,now){
  if(e.draft||e.done||e.closed||e.cutoff||now<time(e.deadline))return;
  e.cutoff={deadline:e.deadline,count:positive(e).length};
- if(e.cutoff.count<3&&!e.reached&&!e.published){e.closed=true;e.log.push('截止時少於 3 位玩家，已停辦')}
+ const min=minPlayers(e),stopBelow=min>=3?min-1:min;
+ if(e.cutoff.count<stopBelow&&!e.reached&&!e.published){e.closed=true;e.log.push('截止時少於 '+stopBelow+' 位玩家，已停辦')}
+}
+function computeMemberStats(db){
+ const stats={};
+ for(const event of db.events){
+  for(const row of event.rows){
+   if(!row.uid)continue;
+   const entry=stats[row.uid]??={attended:0,absent:0,cancelled:0};
+   if(row.attend==='到場')entry.attended++;
+   else if(row.attend==='缺席')entry.absent++;
+   if(row.status==='取消')entry.cancelled++;
+  }
+ }
+ return stats;
+}
+function projectTables(e){
+ const active=positive(e);
+ return (e.tables||[]).map(t=>({
+  id:t.id,name:t.name,game:t.game||'',capacity:t.capacity,
+  selectedCount:active.filter(r=>r.preferredTable===t.id).length,
+ }));
+}
+function publicShowcase(db,now=Date.now()){
+ return {
+  public:true,
+  events:db.events
+   .filter(e=>!e.draft&&!e.closed&&!e.done&&time(e.start)>=now)
+   .sort((a,b)=>a.start.localeCompare(b.start))
+   .map(e=>({
+    id:e.id,title:e.title,area:e.area,start:e.start,end:e.end,deadline:e.deadline,
+    capacity:capacity(e),minPlayers:minPlayers(e),fee:eventFee(e),
+    count:positive(e).length,waiting:waiting(e).length,
+    confirmed:!!e.confirmed,published:!!e.published,reached:!!e.reached,
+    featuredGame:e.featuredGame||'',backupGame:e.backupGame||'',
+    teachingMinutes:e.teachingMinutes||0,teachingMode:e.teachingMode||'',
+    nearby:e.nearby||'',venueType:e.venueType||'',
+    tables:(e.tables||[]).map(t=>({id:t.id,name:t.name,game:t.game||'',capacity:t.capacity})),
+   })),
+ };
 }
 function project(db,admin,uid){
- return {admin,catalog:db.catalog||[],profile:db.members[uid],...(admin?{members:db.members}:{}),
+ const voterKey=uid||(admin?'__admin__':'');
+ return {admin,catalog:db.catalog||[],profile:db.members[uid],...(admin?{members:db.members,memberStats:computeMemberStats(db)}:{}),
  events:db.events.filter(e=>admin||!e.draft).map(e=>{
- const {rows,address,travel,gameNotes,arrivalContact,teachingStart,...basic}=e;
+ const {rows,address,travel,gameNotes,arrivalContact,teachingStart,wishes:rawWishes,tables:rawTables,...basic}=e;
  const me=rows.findLast(r=>r.uid===uid),qualified=me?.status==='正取'&&e.published&&!e.closed;
  const queue=[...new Set(waiting(e).map(partyKey))];
  const companions=me?.groupId?party(e,me).filter(row=>row!==me).map(row=>({id:row.id,name:row.name,table:qualified?row.table:'',changeRequest:row.changeRequest,changeResult:row.changeResult})):[];
  const removedCompanions=me?.groupId&&me.status!=='取消'?rows.filter(row=>row.groupId===me.groupId&&row.status==='取消').map(row=>row.name):[];
- return {...basic,capacity:capacity(e),count:positive(e).length,waiting:rows.filter(r=>r.status==='候補').length,
+ const attendees=rows.filter(r=>r.status==='正取'||r.status==='候補').map(r=>({
+  name:r.name,status:r.status,pref:r.pref||'',teachingRole:r.teachingRole||'',preferredTable:r.preferredTable||'',
+ }));
+ const wishes=(rawWishes||[]).map(w=>({
+  id:w.id,game:w.game,voteCount:(w.votes||[]).length,votedByMe:!!voterKey&&(w.votes||[]).includes(voterKey),
+ })).sort((a,b)=>b.voteCount-a.voteCount);
+ return {...basic,capacity:capacity(e),minPlayers:minPlayers(e),fee:eventFee(e),count:positive(e).length,waiting:rows.filter(r=>r.status==='候補').length,
+ attendees,wishes,tables:projectTables(e),
  ...(admin||qualified?{address,travel,gameNotes,arrivalContact,teachingStart}:{}),...(admin?{rows,gatheringPageId:db.notionGatherings?.[e.id]}:{}),
- me:me?{status:me.status,pref:me.pref,wish:me.wish||'',table:qualified?me.table:'',
+ me:me?{status:me.status,pref:me.pref,wish:me.wish||'',teachingRole:me.teachingRole||'',preferredTable:me.preferredTable||'',table:qualified?me.table:'',
  cancellationRequested:!!me.cancellationRequestedAt,
  ...(companions.length?{companions}:{}),...(removedCompanions.length?{removedCompanions}:{}),
  ...(me.status==='候補'?{waitPosition:queue.indexOf(partyKey(me))+1}:{})}:null};
@@ -55,8 +110,32 @@ function timetable(b){
 }
 function eventCapacity(value){
  const count=Number(value??6);
- assert(Number.isInteger(count)&&count>=1&&count<=9,'名額須為 1 至 9 位');
+ assert(Number.isInteger(count)&&count>=1&&count<=20,'名額須為 1 至 20 位');
  return count;
+}
+function eventMinPlayers(value,seats){
+ if(value===undefined||value===null||value==='')return Math.min(4,seats);
+ const min=Number(value);
+ assert(Number.isInteger(min)&&min>=1&&min<=seats,'成團人數須為 1 至場次名額之間');
+ return min;
+}
+function eventFeeInput(value){
+ if(value===undefined||value===null||value==='')return 300;
+ const amount=Number(value);
+ assert(Number.isInteger(amount)&&amount>=0&&amount<=100000,'費用須為 0 至 100000 元');
+ return amount;
+}
+function parseEventTables(input){
+ if(input===undefined)return undefined;
+ assert(Array.isArray(input)&&input.length<=8,'最多設定 8 桌');
+ return input.map(item=>{
+  const name=clean(item?.name,40);
+  const game=clean(item?.game,120);
+  const seats=Number(item?.capacity??4);
+  assert(name,'桌次名稱不可空白');
+  assert(Number.isInteger(seats)&&seats>=1&&seats<=10,'每桌人數須為 1 至 10 位');
+  return {id:clean(item?.id,64)||randomUUID(),name,game,capacity:seats};
+ });
 }
 function eventDetails(b){
  const details={};
@@ -68,14 +147,17 @@ function eventDetails(b){
  assert(Number.isInteger(minutes)&&minutes>=0&&minutes<=1440,'預估時間須為 0 至 1440 分鐘');
  details.teachingMinutes=minutes;
  }
+ if(Object.hasOwn(b,'fee'))details.fee=eventFeeInput(b.fee);
+ if(Object.hasOwn(b,'tables'))details.tables=parseEventTables(b.tables);
  return details;
 }
 function importEvent(input){
  assert(input&&Array.isArray(input.rows)&&input.rows.length<=2000,'無效場次備份');
  const groups=new Map();
+ const importedFee=eventFeeInput(input.fee);
  const rows=input.rows.map(r=>{
  assert(r&&['正取','候補','取消'].includes(r.status)&&typeof r.uid==='string'&&typeof r.name==='string','備份名單無效');
- const result={id:randomUUID(),uid:r.uid,name:clean(r.name,40),status:r.status,pref:clean(r.pref),wish:clean(r.wish,300),at:clean(r.at),table:clean(r.table),attend:clean(r.attend),due:fee(r),paid:r.paid??0};
+ const result={id:randomUUID(),uid:r.uid,name:clean(r.name,40),status:r.status,pref:clean(r.pref),wish:clean(r.wish,300),teachingRole:TEACHING_ROLES.has(clean(r.teachingRole,24))?clean(r.teachingRole,24):'',preferredTable:clean(r.preferredTable,64),at:clean(r.at),table:clean(r.table),attend:clean(r.attend),due:r.due??(r.status==='正取'?importedFee:0),paid:r.paid??0};
  if(typeof r.notionPlayerId==='string'&&/^[a-f0-9-]{36}$/.test(r.notionPlayerId))result.notionPlayerId=r.notionPlayerId;
  if(typeof r.groupId==='string'&&r.groupId){
  if(!groups.has(r.groupId))groups.set(r.groupId,randomUUID());
@@ -84,16 +166,17 @@ function importEvent(input){
  assert([result.due,result.paid].every(n=>Number.isInteger(n)&&n>=0&&n<=100000),'備份金額無效');return result;
  });
  const seats=eventCapacity(input.capacity);
+ const min=eventMinPlayers(input.minPlayers,seats);
  assert(rows.filter(r=>r.status==='正取').length<=seats,'備份正取超過場次名額');
  for(const groupId of groups.values()){
  const group=rows.filter(r=>r.groupId===groupId);
  assert(group.length<=6&&group.filter(r=>r.groupLeader).length===1&&new Set(group.filter(r=>r.status!=='取消').map(r=>r.status)).size<=1,'團體備份名單無效');
  }
- return {...timetable({...input,draft:true}),...eventDetails(input),capacity:seats,title:clean('還原｜'+input.title),id:randomUUID(),draft:true,rows,reached:!!input.reached,published:!!input.published,done:!!input.done,closed:!!input.closed,address:clean(input.address),travel:clean(input.travel),arrivalContact:clean(input.arrivalContact),teachingStart:clean(input.teachingStart),gameNotes:clean(input.gameNotes,2000),log:[...(Array.isArray(input.log)?input.log.map(x=>clean(x)):[]),'自備份還原為獨立場次']};
+ return {...timetable({...input,draft:true}),...eventDetails(input),capacity:seats,minPlayers:min,fee:importedFee,title:clean('還原｜'+input.title),id:randomUUID(),draft:true,rows,wishes:Array.isArray(input.wishes)?input.wishes.slice(0,30).map(w=>({id:randomUUID(),game:clean(w?.game,120),votes:Array.isArray(w?.votes)?w.votes.filter(v=>typeof v==='string'):[]})).filter(w=>w.game):[],reached:!!input.reached,published:!!input.published,done:!!input.done,closed:!!input.closed,address:clean(input.address),travel:clean(input.travel),arrivalContact:clean(input.arrivalContact),teachingStart:clean(input.teachingStart),gameNotes:clean(input.gameNotes,2000),log:[...(Array.isArray(input.log)?input.log.map(x=>clean(x)):[]),'自備份還原為獨立場次']};
 }
-function mutate(db,action,b,uid,admin){
+function mutate(db,action,b,uid,admin,notifications=[]){
  const now=Date.now();db.events.forEach(e=>cutoff(e,now));
- if(!admin&&!['profile','join','registration','requestCancellation','requestCompanionChange'].includes(action))fail('限主辦人操作',403);
+ if(!admin&&!['profile','join','registration','requestCancellation','requestCompanionChange','voteWish'].includes(action))fail('限主辦人操作',403);
  if(action==='invite'||action==='reissue'){
  const invite=key(),id=hash(invite),previous=db.members[b.uid];
  if(action==='reissue'){assert(previous?.active,'請選擇有效會員');previous.playerId??=randomUUID();db.members[id]=previous;delete db.members[b.uid];for(const e of db.events)for(const r of e.rows)if(r.uid===b.uid)r.uid=id}
@@ -139,7 +222,9 @@ function mutate(db,action,b,uid,admin){
  if(action==='profile'){Object.assign(db.members[uid],{name:clean(b.name,40)||'玩家',contact:clean(b.contact),experience:clean(b.experience),pref:preferences(b),note:clean(b.note)});return}
  if(action==='create'){
  const seats=eventCapacity(b.capacity);
- let e={...timetable(b),...eventDetails(b),capacity:seats,id:randomUUID(),draft:!!b.draft,rows:[],log:[]};
+ const min=eventMinPlayers(b.minPlayers,seats);
+ const amount=eventFeeInput(b.fee);
+ let e={...timetable(b),...eventDetails(b),capacity:seats,minPlayers:min,fee:amount,id:randomUUID(),draft:!!b.draft,rows:[],wishes:[],log:[]};
  if(b.roster!==undefined){
  assert(e.draft&&Array.isArray(b.roster),'只能預填草稿名單');
  const ids=new Set(),at=new Date().toISOString();
@@ -152,9 +237,9 @@ function mutate(db,action,b,uid,admin){
  const groupId=companions.length?randomUUID():null;
  const names=[name,...companions.map(value=>clean(value,40))];
  assert(names.every(Boolean)&&e.rows.length+names.length<=seats,'預填名單超過場次名額');
- e.rows.push(...names.map((player,index)=>({id:randomUUID(),uid:index===0?uid:randomUUID(),name:player,pref:'',wish:'',status:'正取',at,paid:0,...(index===0?{notionPlayerId}:{}),...(groupId?{groupId,groupLeader:index===0}:{})})));
+ e.rows.push(...names.map((player,index)=>({id:randomUUID(),uid:index===0?uid:randomUUID(),name:player,pref:'',wish:'',teachingRole:'',preferredTable:'',status:'正取',at,paid:0,...(index===0?{notionPlayerId}:{}),...(groupId?{groupId,groupLeader:index===0}:{})})));
  }
- e.reached=e.rows.length>=4;
+ e.reached=e.rows.length>=minPlayers(e);
  }
  db.events.unshift(e);return {selected:e.id}
  }
@@ -162,18 +247,52 @@ function mutate(db,action,b,uid,admin){
  if(action==='edit'){
  const fields=timetable(b);
  const seats=eventCapacity(b.capacity??capacity(e));
+ const min=eventMinPlayers(b.minPlayers??e.minPlayers,seats);
  assert(positive(e).length<=seats&&waiting(e).every(row=>party(e,row).length<=seats),'名額不可少於已正取人數或既有候補團體');
  if(e.deadline!==fields.deadline)delete e.cutoff;
  if(e.start!==fields.start||e.end!==fields.end||e.area!==fields.area||b.draft){
  delete e.confirmed;delete e.published;
  }
- Object.assign(e,fields,eventDetails(b),{draft:!!b.draft,capacity:seats});e.log.push('活動資料已更新');return
+ Object.assign(e,fields,eventDetails(b),{draft:!!b.draft,capacity:seats,minPlayers:min});e.log.push('活動資料已更新');return
  }
  assert(!(e.closed||e.done)||action==='account','本場已關閉');
  const active=positive(e),wait=waiting(e),row=e.rows.find(r=>r.id===b.row);
+ if(action==='voteWish'){
+ assert(!e.draft,'草稿場次不可許願');
+ const voter=uid||(admin?'__admin__':'');
+ assert(voter,'找不到投票身分');
+ e.wishes??=[];
+ let target=b.wishId?e.wishes.find(w=>w.id===b.wishId):null;
+ if(!target){
+  const game=clean(b.game,120);
+  assert(game,'請輸入遊戲名稱');
+  const norm=game.normalize('NFKC').toLowerCase();
+  target=e.wishes.find(w=>w.game.normalize('NFKC').toLowerCase()===norm);
+  if(!target){
+   assert(e.wishes.length<30,'本場許願上限為 30 款遊戲');
+   target={id:randomUUID(),game,votes:[]};
+   e.wishes.push(target);
+  }
+ }
+ target.votes??=[];
+ const idx=target.votes.indexOf(voter);
+ if(idx>=0){
+  target.votes.splice(idx,1);
+  if(target.votes.length===0)e.wishes=e.wishes.filter(w=>w!==target);
+ }else{
+  target.votes.push(voter);
+ }
+ return;
+ }
+ if(action==='removeWish'){
+ assert(typeof b.wishId==='string'&&b.wishId,'請指定許願項目');
+ e.wishes=(e.wishes||[]).filter(w=>w.id!==b.wishId);
+ return;
+ }
  if(action==='confirmEvent'){
- assert(!e.draft&&active.length>=4,'至少四位正取才能確認成團');
- if(!e.confirmed){e.confirmed=true;e.log.push('主辦人已確認成團')}
+ const required=minPlayers(e);
+ assert(!e.draft&&active.length>=required,'至少 '+required+' 位正取才能確認成團');
+ if(!e.confirmed){e.confirmed=true;e.log.push('主辦人已確認成團');notifications.push({type:'confirmEvent',eventId:e.id,title:e.title,at:new Date().toISOString()})}
  return;
  }
  if(['requestCompanionChange','resolveCompanionChange','editCompanion'].includes(action)){
@@ -221,17 +340,27 @@ function mutate(db,action,b,uid,admin){
  const names=[name,...(supplied||[]).map(value=>clean(value,40))];
  assert(names.length<=capacity(e),'團體人數超過本場名額');
  assert(new Set(names.map(value=>value.normalize('NFKC').toLowerCase())).size===names.length,'同團暱稱不可重複');
+ const role=parseTeachingRole(b.teachingRole);
+ const preferredTable=clean(b.preferredTable,64);
+ if(preferredTable){assert((e.tables||[]).some(t=>t.id===preferredTable),'找不到指定的桌次')}
  const groupId=names.length>1?randomUUID():null;
- const common={pref:preferences(b),wish:clean(b.wish,300),status:active.length+names.length<=capacity(e)&&!wait.length?'正取':'候補',at:new Date().toISOString(),paid:0};
+ const common={pref:preferences(b),wish:clean(b.wish,300),teachingRole:role,preferredTable,status:active.length+names.length<=capacity(e)&&!wait.length?'正取':'候補',at:new Date().toISOString(),paid:0};
  e.rows.push(...names.map((member,index)=>({id:randomUUID(),uid:index===0?who:randomUUID(),name:member,...common,...(groupId?{groupId,groupLeader:index===0}:{})})));
  }else if(action==='registration'||action==='requestCancellation'){
  const r=e.rows.findLast(r=>r.uid===uid&&r.status!=='取消');assert(r&&!e.draft,'無可修改的報名');
  if(action==='requestCancellation')r.cancellationRequestedAt??=new Date().toISOString();
- else{const pref=preferences(b),wish=clean(b.wish,300);for(const member of party(e,r)){member.pref=pref;member.wish=wish}}
+ else{
+  const pref=preferences(b),wish=clean(b.wish,300);
+  const role=Object.hasOwn(b,'teachingRole')?parseTeachingRole(b.teachingRole):(r.teachingRole||'');
+  const preferredTable=Object.hasOwn(b,'preferredTable')?clean(b.preferredTable,64):(r.preferredTable||'');
+  if(preferredTable){assert((e.tables||[]).some(t=>t.id===preferredTable),'找不到指定的桌次')}
+  for(const member of party(e,r)){member.pref=pref;member.wish=wish;member.teachingRole=role;member.preferredTable=preferredTable}
+ }
  }
  else if(action==='cancel'){
  assert(row&&row.status!=='取消'&&(!row.groupId||row.groupLeader),'請由主揪的報名紀錄取消');
  for(const member of party(e,row)){member.status='取消';member.cancelledAt=new Date().toISOString();member.due=0;delete member.cancellationRequestedAt;delete member.changeRequest}
+ notifications.push({type:'cancel',eventId:e.id,title:e.title,rowId:row.id,at:new Date().toISOString()});
  }
  else if(action==='promote'){
  assert(row&&row===wait[0]&&!row.cancellationRequestedAt,'請依候補順序遞補，先處理取消申請');
@@ -239,16 +368,18 @@ function mutate(db,action,b,uid,admin){
  assert(active.length+group.length<=capacity(e),'空位不足，請等候整團可入席');
  assert(!group.some(member=>member.changeRequest),'請先處理同行變更申請');
  for(const member of group){member.status='正取';delete member.due}
+ notifications.push({type:'promote',eventId:e.id,title:e.title,rowId:row.id,at:new Date().toISOString()});
  }
- else if(action==='publish'){assert(clean(b.address)&&active.every(r=>clean(b.tables?.[r.id])),'請填寫集合地址及各席分桌');Object.assign(e,{published:true,address:clean(b.address),travel:clean(b.travel),gameNotes:clean(b.gameNotes,2000)});for(const field of ['arrivalContact','teachingStart'])if(Object.hasOwn(b,field))e[field]=clean(b[field]);for(const r of active)r.table=clean(b.tables[r.id]);e.log.push('集合地址與分桌已公布')}
+ else if(action==='publish'){assert(clean(b.address)&&active.every(r=>clean(b.tables?.[r.id])),'請填寫集合地址及各席分桌');Object.assign(e,{published:true,address:clean(b.address),travel:clean(b.travel),gameNotes:clean(b.gameNotes,2000)});for(const field of ['arrivalContact','teachingStart'])if(Object.hasOwn(b,field))e[field]=clean(b[field]);for(const r of active)r.table=clean(b.tables[r.id]);e.log.push('集合地址與分桌已公布');notifications.push({type:'publish',eventId:e.id,title:e.title,at:new Date().toISOString()})}
  else if(action==='account'){assert(row,'找不到玩家');const due=Number(b.due),paid=Number(b.paid);assert([due,paid].every(n=>Number.isInteger(n)&&n>=0&&n<=100000),'金額無效');Object.assign(row,{due,paid,attend:clean(b.attend)})}
  else if(action==='stop'){e.closed=true;e.log.push('活動已停辦')}
  else if(action==='finish')e.done=true;
  else fail('未知操作');
- if(positive(e).length>=4)e.reached=true;
+ if(positive(e).length>=minPlayers(e))e.reached=true;
 }
 // Storage is injected so authorization can be exercised independently of Blob.
-export function clubHandler(path,storage,{records,defer}={}){
+// Future LINE notifications can be wired through the optional `onNotify` callback.
+export function clubHandler(path,storage,{records,defer,onNotify}={}){
  const {get,put}=storage;
  const load=async()=>{
  const loaded=await get(path,{access:'private',useCache:false,headers:{'accept-encoding':'identity'}});
@@ -266,11 +397,25 @@ export function clubHandler(path,storage,{records,defer}={}){
  while(Date.now()<deadline&&await flushNotionMeeting({load,save,records})==='progress'){}
  })().catch(error=>console.error('Meeting Notion sync deferred',error.message)));
  };
+ const dispatchNotifications=items=>{
+ if(!onNotify||!items.length)return;
+ const run=async()=>{for(const item of items)await onNotify(item)};
+ if(defer)defer(run().catch(error=>console.error('Meeting notification hook failed',error.message)));
+ else void run().catch(error=>console.error('Meeting notification hook failed',error.message));
+ };
  return async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');
  try{
  const b=req.body||{},action=req.method==='GET'?'read':b.action;
  if(!['GET','POST'].includes(req.method))fail('方法不支援',405);
+ if(req.method==='GET'){
+  const isPublic=req.query?.public==='1'||(typeof req.url==='string'&&new URL(req.url,'http://localhost').searchParams.get('public')==='1');
+  if(isPublic){
+   const {db}=await load();
+   db.events.forEach(e=>cutoff(e,Date.now()));
+   return res.json(publicShowcase(db));
+  }
+ }
  if(req.method==='POST'&&req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)fail('來源無效',403);
  if(['rotate','recover'].includes(action))fail('主辦人金鑰功能已停用，請由桌遊清單管理員登入',410);
  const secret=process.env.MEETING_ADMIN_BRIDGE_SECRET;
@@ -286,7 +431,8 @@ export function clubHandler(path,storage,{records,defer}={}){
  if(action==='login'||action==='read'||action==='backup'){if(action==='backup'&&!admin)fail('限主辦人操作',403);db.events.forEach(e=>cutoff(e,Date.now()));if(action==='login')session(token);sync(db);
  return res.json(action==='backup'?{version:1,events:db.events,catalog:db.catalog||[],members:db.members}:project(db,admin,uid))}
  const before=records?new Map(db.events.map(event=>[event.id,structuredClone(event)])):null;
- const extra=mutate(db,action,b,uid,admin);
+ const notifications=[];
+ const extra=mutate(db,action,b,uid,admin,notifications);
  if(before){
  for(const event of db.events)queueNotionEvent(db,event,action==='syncNotion'?undefined:before.get(event.id));
  if(action==='linkPlayer')queueLinkedPlayer(db,b.uid);
@@ -296,6 +442,7 @@ export function clubHandler(path,storage,{records,defer}={}){
  fail('名單剛更新，請重新整理後再操作',409);
  }
  sync(db);
+ dispatchNotifications(notifications);
  return res.json({...project(db,admin,uid),...extra})
  }
  }catch(err){res.status(err.status||503).json({error:err.status?err.message:'資料服務暫時無法使用'})}

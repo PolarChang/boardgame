@@ -17,9 +17,17 @@ interface GameApiItem {
   victoryConditions?: string[];
 }
 
+export interface PlayLogPrefill {
+  gameName?: string;
+  date?: string;
+  location?: string;
+  players?: string[];
+}
+
 interface AddPlayLogModalProps {
   onClose: () => void;
   onSaved: () => void;
+  initialPrefill?: PlayLogPrefill;
 }
 
 interface PlayerFormEntry {
@@ -45,17 +53,24 @@ function todayISO(): string {
 export default function AddPlayLogModal({
   onClose,
   onSaved,
+  initialPrefill,
 }: AddPlayLogModalProps) {
-  const [gameName, setGameName] = useState("");
-  const [date, setDate] = useState(todayISO);
-  const [location, setLocation] = useState("");
+  const [gameName, setGameName] = useState(initialPrefill?.gameName || "");
+  const [date, setDate] = useState(initialPrefill?.date && /^\d{4}-\d{2}-\d{2}$/.test(initialPrefill.date) ? initialPrefill.date : todayISO);
+  const [location, setLocation] = useState(initialPrefill?.location || "");
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [notes, setNotes] = useState("");
   const [nextSessionReminder, setNextSessionReminder] = useState("");
-  const [players, setPlayers] = useState<PlayerFormEntry[]>([
-    emptyPlayer(),
-    emptyPlayer(),
-  ]);
+  const [players, setPlayers] = useState<PlayerFormEntry[]>(() => {
+    const names = (initialPrefill?.players || []).map(n => n.trim()).filter(Boolean);
+    if (names.length >= 2) {
+      return names.map(name => ({ ...emptyPlayer(), name }));
+    }
+    if (names.length === 1) {
+      return [{ ...emptyPlayer(), name: names[0] }, emptyPlayer()];
+    }
+    return [emptyPlayer(), emptyPlayer()];
+  });
   const [endgamePhotoBase64, setEndgamePhotoBase64] = useState<string | null>(
     null
   );

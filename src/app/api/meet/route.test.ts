@@ -46,4 +46,16 @@ describe("meeting authorization boundary", () => {
     expect(result.status).toBe(403);
     expect(result.headers.get("cache-control")).toBe("private, no-store");
   });
+  it("forwards public showcase reads without admin or player credentials", async () => {
+    upstream.mockResolvedValue(new Response('{"public":true,"events":[]}', { status: 200 }));
+    const token = "a".repeat(64);
+    const result = await GET(new NextRequest("https://boardgame.test/api/meet?public=1", {
+      headers: { "x-boardgame-admin": "existing-password", cookie: `club=${token}` },
+    }));
+    expect(result.status).toBe(200);
+    expect(upstream.mock.calls[0][0]).toContain("public=1");
+    const sent = upstream.mock.calls[0][1].headers as Headers;
+    expect(sent.get("x-meeting-admin")).toBeNull();
+    expect(sent.get("cookie")).toBeNull();
+  });
 });

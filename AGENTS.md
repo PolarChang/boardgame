@@ -1,5 +1,9 @@
 # Repository Guidelines
 
+## Cost & Billing Guardrails
+
+Before recommending, configuring, enabling, or deploying any feature, cloud service, database, storage tier, or third-party API that could incur ongoing or usage-based monetary charges (including GCP Cloud SQL, Cloud Run overages, Artifact Registry, GCS, paid LLM APIs, or paid SaaS tiers), explicitly inform the user of the expected cost model, whether a credit card / auto-overage applies, and any zero-cost alternatives, and wait for explicit user approval before proceeding.
+
 ## Production and Git Synchronization
 
 When the user requests a production release, include the corresponding Git commit and push in the release workflow. Verify the actual production source and remote branch, preserve unrelated work, and report both the deployed version and pushed commit. If either side cannot be completed, report the mismatch explicitly; never imply deployment and Git are synchronized without checking.
