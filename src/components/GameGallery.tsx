@@ -14,7 +14,7 @@ import ResumeReading from "./ResumeReading";
 import CollectionMeetings from "./CollectionMeetings";
 import CollectionSpotlight from "./CollectionSpotlight";
 import CollectionSpotlightEditor from "./CollectionSpotlightEditor";
-import { collectionThemes, defaultSpotlightItems, type CollectionTheme, type SpotlightItem } from "@/lib/collection-spotlight";
+import { collectionThemes, defaultSpotlightItems, type CollectionTheme, type SpotlightFilterTarget, type SpotlightItem } from "@/lib/collection-spotlight";
 import type { ViewMode } from "./ViewToggle";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { getCollectionAdmin, lockCollectionAdmin, verifyCollectionAdmin } from "@/lib/collection-admin";
@@ -383,14 +383,29 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     setSpotlightTheme(null);
   };
 
-  const applySpotlight = (theme: CollectionTheme) => {
+  const applySpotlight = (target: SpotlightFilterTarget) => {
     resetFilters();
-    setSpotlightTheme(theme);
-    if (theme.id === "four") {
-      setPlayerCount(4);
-      setMaxPlayTime(9999);
-    } else {
-      setMaxPlayTime(30);
+    if (target.kind === "theme") {
+      setSpotlightTheme(target.theme);
+      if (target.theme.id === "four") {
+        setPlayerCount(4);
+        setMaxPlayTime(9999);
+      } else if (target.theme.id === "quick") {
+        setMaxPlayTime(30);
+      } else if (target.theme.id === "heavy") {
+        setMinWeight(3.5);
+        setSortBy("weight_desc");
+      } else if (target.theme.id === "light") {
+        setSortBy("weight_asc");
+      } else if (target.theme.id === "top_rated") {
+        setSortBy("rating_desc");
+      }
+    } else if (target.kind === "mechanic") {
+      setMechanic(target.value);
+    } else if (target.kind === "feel") {
+      setFeel(target.value);
+    } else if (target.kind === "designer") {
+      setDesigner(target.value);
     }
     resultsHeading.current?.focus({ preventScroll: true });
     resultsHeading.current?.scrollIntoView?.({ block: "start" });
@@ -549,6 +564,14 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
         )}
       </header>
 
+      <CollectionSpotlight
+        key={JSON.stringify(spotlightItems)}
+        games={initialGames}
+        items={spotlightItems}
+        collectionSearch={collectionSearch}
+        onApply={applySpotlight}
+      />
+
       {/* Sticky Control Bar: Search + View Toggle */}
       <div className="collection-controls sticky top-0 z-30 border-b border-grid-line bg-parchment-light/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-6 py-3">
@@ -592,7 +615,10 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
             setSpotlightTheme(current => current?.id === "quick" ? null : current);
             setMaxPlayTime(value);
           }}
-          onMinWeightChange={setMinWeight}
+          onMinWeightChange={value => {
+            setSpotlightTheme(current => current?.id === "heavy" || current?.id === "light" ? null : current);
+            setMinWeight(value);
+          }}
           onSortByChange={setSortBy}
           onShowExpansionsChange={setShowExpansions}
           onOwnershipFilterChange={setOwnershipFilter}
@@ -617,7 +643,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
           {spotlightTheme?.title ?? "桌遊清單"} <span className="text-sm font-normal text-ink-muted">・{filteredGames.length} 款</span>
         </h2>
         <div className="collection-shortcut-actions flex-wrap">
-          {spotlightTheme && filteredGames.length > 0 && <button type="button" onClick={resetFilters} className="collection-reset">重設所有條件</button>}
+          {(spotlightTheme || effective.mechanic || effective.feel || effective.designer) && filteredGames.length > 0 && <button type="button" onClick={resetFilters} className="collection-reset">重設所有條件</button>}
           <button type="button" onClick={pickOne} disabled={filteredGames.length === 0} className="collection-primary"><Shuffle size={18} aria-hidden="true" />幫我選一款</button>
         </div>
       </div>
@@ -659,8 +685,6 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
             </div></section>;
         })}</div>
       )}
-
-      <CollectionSpotlight key={JSON.stringify(spotlightItems)} games={initialGames} items={spotlightItems} onApply={applySpotlight} />
 
       {/* Scroll to top */}
       {showScrollTop ? (

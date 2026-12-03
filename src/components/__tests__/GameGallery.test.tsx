@@ -65,14 +65,20 @@ describe('GameGallery', () => {
 
   it('opens the quick spotlight with known durations at or below thirty minutes', () => {
     const [base, second, third] = mockGames;
-    render(<GameGallery initialGames={[
-      { ...base, playTime: 30 },
-      { ...second, playTime: 0 },
-      { ...third, playTime: 31 },
-    ]} />);
+    render(<GameGallery
+      initialGames={[
+        { ...base, playTime: 30 },
+        { ...second, playTime: 0 },
+        { ...third, playTime: 31 },
+      ]}
+      initialSpotlightItems={[
+        { themeId: 'four', gameId: null },
+        { themeId: 'quick', gameId: null },
+      ]}
+    />);
 
     fireEvent.change(screen.getByPlaceholderText('搜尋桌遊名稱（中文/英文）...'), { target: { value: '方舟' } });
-    fireEvent.click(screen.getByRole('button', { name: /^半小時開一局$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /半小時開一局/ }));
     fireEvent.click(screen.getByRole('button', { name: '看 30 分鐘內的遊戲' }));
     const results = screen.getByTestId('game-grid-section');
     expect(within(results).getAllByRole('heading')).toHaveLength(1);
@@ -81,6 +87,30 @@ describe('GameGallery', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '重設所有條件' }));
     expect(within(results).getAllByRole('heading')).toHaveLength(3);
+  });
+
+  it('shows multi-game Hero spotlight slides from strategy and dynamic collection facets', () => {
+    const [base, second, third] = mockGames;
+    render(<GameGallery initialGames={[
+      { ...base, complexity: 3.9, rating: 8.6, mechanics: ['手牌管理'] },
+      { ...second, complexity: 3.7, rating: 8.5, mechanics: ['手牌管理'] },
+      { ...third, complexity: 2.0, rating: 7.6, mechanics: ['引擎構築'] },
+    ]} />);
+
+    const spotlight = screen.getByRole('region', { name: '精選桌遊' });
+    const search = screen.getByPlaceholderText('搜尋桌遊名稱（中文/英文）...');
+    expect(Boolean(spotlight.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    // Default first slide (重策燒腦) renders multiple game links
+    expect(within(spotlight).getAllByRole('link').length).toBeGreaterThanOrEqual(2);
+
+    // Switch to dynamic mechanic facet slide and apply filter
+    fireEvent.click(within(spotlight).getByRole('button', { name: /手牌管理/ }));
+    fireEvent.click(within(spotlight).getByRole('button', { name: '看「手牌管理」遊戲' }));
+    const results = screen.getByTestId('game-grid-section');
+    expect(within(results).getAllByRole('heading')).toHaveLength(2);
+    expect(results).toHaveTextContent('伯明翰');
+    expect(results).toHaveTextContent('方舟動物園');
   });
 
   it('lets visitors pick a game without administrator login', () => {
@@ -107,11 +137,12 @@ describe('GameGallery', () => {
       const searchInput = screen.getByPlaceholderText(/搜尋桌遊名稱/i);
       fireEvent.change(searchInput, { target: { value: '伯明翰' } });
 
+      const results = within(screen.getByTestId('game-grid-section'));
       // Should show 伯明翰
-      expect(screen.getByText('伯明翰')).toBeDefined();
+      expect(results.getByText('伯明翰')).toBeDefined();
       // Should not show other games
-      expect(screen.queryByText('方舟動物園')).toBeNull();
-      expect(screen.queryByText('展翅翱翔')).toBeNull();
+      expect(results.queryByText('方舟動物園')).toBeNull();
+      expect(results.queryByText('展翅翱翔')).toBeNull();
     });
 
     it('輸入英文「Ark Nova」時應正確過濾出《方舟動物園》', () => {
@@ -120,9 +151,10 @@ describe('GameGallery', () => {
       const searchInput = screen.getByPlaceholderText(/搜尋桌遊名稱/i);
       fireEvent.change(searchInput, { target: { value: 'Ark Nova' } });
 
-      expect(screen.getByText('方舟動物園')).toBeDefined();
-      expect(screen.queryByText('伯明翰')).toBeNull();
-      expect(screen.queryByText('展翅翱翔')).toBeNull();
+      const results = within(screen.getByTestId('game-grid-section'));
+      expect(results.getByText('方舟動物園')).toBeDefined();
+      expect(results.queryByText('伯明翰')).toBeNull();
+      expect(results.queryByText('展翅翱翔')).toBeNull();
     });
 
     it('輸入大小寫不一致的英文「bRaSs」時應能忽略大小寫匹配', () => {
@@ -131,8 +163,9 @@ describe('GameGallery', () => {
       const searchInput = screen.getByPlaceholderText(/搜尋桌遊名稱/i);
       fireEvent.change(searchInput, { target: { value: 'bRaSs' } });
 
-      expect(screen.getByText('伯明翰')).toBeDefined();
-      expect(screen.queryByText('方舟動物園')).toBeNull();
+      const results = within(screen.getByTestId('game-grid-section'));
+      expect(results.getByText('伯明翰')).toBeDefined();
+      expect(results.queryByText('方舟動物園')).toBeNull();
     });
 
     it('當點擊清除按鈕時，搜尋框應變回空字串，且清單恢復完整數量', () => {
@@ -141,7 +174,7 @@ describe('GameGallery', () => {
       // First search
       const searchInput = screen.getByPlaceholderText(/搜尋桌遊名稱/i);
       fireEvent.change(searchInput, { target: { value: '伯明翰' } });
-      expect(screen.queryByText('方舟動物園')).toBeNull();
+      expect(within(screen.getByTestId('game-grid-section')).queryByText('方舟動物園')).toBeNull();
 
       // Click clear button
       const clearButton = screen.getByTitle('清除搜尋');
@@ -150,8 +183,9 @@ describe('GameGallery', () => {
       // Search input should be empty
       expect((searchInput as HTMLInputElement).value).toBe('');
       // All games should be visible again
-      expect(screen.getByText('方舟動物園')).toBeDefined();
-      expect(screen.getByText('展翅翱翔')).toBeDefined();
+      const results = within(screen.getByTestId('game-grid-section'));
+      expect(results.getByText('方舟動物園')).toBeDefined();
+      expect(results.getByText('展翅翱翔')).toBeDefined();
 
       // Check count shows all games
       expect(screen.getByText(/3 \/ 3 款/)).toBeDefined();

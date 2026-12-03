@@ -74,7 +74,7 @@ export default function CollectionSpotlightEditor({ games, onSave }: {
         onCancel={event => { if (busy) event.preventDefault(); }}>
         <form onSubmit={event => { event.preventDefault(); void save(); }}>
           <h2 id="spotlight-editor-title" className="text-xl font-semibold">編輯精選</h2>
-          <p className="mt-2 text-sm">勾選要展示的主題。全部取消會隱藏精選區。</p>
+          <p className="mt-2 text-sm">勾選要展示的固定主題（系統也會依館藏自動補充熱門機制、感受與作者專題）。全部取消會隱藏精選區。</p>
           {busy && <p className="mt-3 text-sm" role="status">{settings ? "處理中…" : "載入設定中…"}</p>}
           {error && <div className="mt-3">
             <p role="alert" className="text-sm text-wax-red">{error}</p>
