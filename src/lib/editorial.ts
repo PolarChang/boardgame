@@ -26,6 +26,20 @@ export const editorialFields = fields;
  */
 export function selectReaderDocument(document: EditorialDocument): EditorialDocument {
   const blocks = document.blocks || [];
+  const hasCondensed = blocks.some(b => b.kind === "規則" && b.id.startsWith("HANDBOOK-"));
+  if (hasCondensed) {
+    const keptBlocks = blocks.filter(b => b.kind !== "規則" || b.id.startsWith("HANDBOOK-"));
+    const keptIds = new Set(keptBlocks.map(b => b.id));
+    const filteredChapters = document.chapters?.map(ch => ({
+      ...ch,
+      rule_ids: ch.rule_ids.filter(id => keptIds.has(id)),
+    }));
+    return {
+      ...document,
+      blocks: keptBlocks,
+      ...(filteredChapters ? { chapters: filteredChapters } : {}),
+    };
+  }
   const translatedPages = new Set(
     blocks
       .filter(b => b.kind === "規則" && b.id.startsWith("LOCAL-"))
