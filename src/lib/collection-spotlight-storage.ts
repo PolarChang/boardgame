@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { defaultSpotlightItems, spotlightItemsSchema, type SpotlightItem, type SpotlightSettings } from "./collection-spotlight";
 
-const blobPath = "collection/spotlight-v1.json";
+const blobPath = "collection/spotlight-v2.json";
 const isHosted = () => process.env.VERCEL === "1";
 const localPath = () => process.env.COLLECTION_SPOTLIGHT_FILE || "tmp/collection-spotlight.json";
 // The local file is runtime data. Keep it out of Next's deployment asset tracing.

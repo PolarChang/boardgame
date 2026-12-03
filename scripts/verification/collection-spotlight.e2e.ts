@@ -24,8 +24,14 @@ test("Hero multi-game spotlight sits above search, switches dimensions, applies 
   await expect(spotlight.getByRole("heading", { level: 3, name: "BGG 高分精選" })).toBeVisible();
   await expect(shelf.getByRole("link")).toHaveCount(2);
 
+  // Move pointer away and verify auto-rotation advances even after manual control & reduced-motion
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.move(10, 880);
+  await expect(spotlight.getByRole("heading", { level: 3, name: "機制焦點：擲骰" })).toBeVisible({ timeout: 8000 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
   // Switch via tab to dynamic collection mechanic facet (擲骰) and apply filter
-  await spotlight.getByRole("button", { name: /擲骰/ }).click();
+  await spotlight.getByRole("group", { name: "切換精選" }).getByRole("button", { name: /擲骰/ }).click();
   await expect(spotlight.getByRole("heading", { level: 3, name: "機制焦點：擲骰" })).toBeVisible();
   await expect(shelf.getByRole("link")).toHaveCount(2);
 

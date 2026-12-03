@@ -34,6 +34,7 @@
 .collection-controls input { min-height: 46px; }
 .collection-spotlight-stage {
   --spotlight-surface: #203e35;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.55fr);
   align-items: center;
@@ -185,6 +186,30 @@
 .collection-spotlight-tab[aria-pressed="true"] { border-color: #285c49; background: #e9eee4; color: #203e35; box-shadow: inset 0 -2px #285c49; }
 .dark .collection-spotlight-control, .dark .collection-spotlight-tab { border-color: #6e7464; }
 .dark .collection-spotlight-tab[aria-pressed="true"] { border-color: #82b39c; background: #25372c; color: #e4ebdf; box-shadow: inset 0 -2px #82b39c; }
+.collection-spotlight-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 245, 223, .14);
+  overflow: hidden;
+}
+.collection-spotlight-progress-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #f2d797;
+  transform-origin: left center;
+  animation: collection-spotlight-progress 5s linear forwards;
+}
+.collection-spotlight-progress-bar[data-paused="true"] {
+  animation-play-state: paused;
+}
+@keyframes collection-spotlight-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
 @keyframes collection-spotlight-enter {
   from { opacity: 0; transform: translateX(10px); }
   to { opacity: 1; transform: translateX(0); }

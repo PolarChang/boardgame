@@ -84,6 +84,8 @@ function formatGameMeta(game: NotionGame, tone: SpotlightTone): string[] {
   return stats;
 }
 
+const ROTATION_INTERVAL_MS = 5000;
+
 export default function CollectionSpotlight({
   games,
   items,
@@ -97,35 +99,29 @@ export default function CollectionSpotlight({
 }) {
   const slides: SpotlightSlide[] = useMemo(() => buildSpotlightSlides(games, items, 4), [games, items]);
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState<boolean | null>(null);
+  const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(true);
   const [pageVisible, setPageVisible] = useState(true);
-  const isPaused = paused ?? prefersReducedMotion;
   const slideCount = slides.length;
+  const safeIndex = slideCount > 0 ? index % slideCount : 0;
+  const rotationHeld = paused || hovered || focused || !pageVisible;
 
   useEffect(() => {
-    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    const updateMotion = () => setPrefersReducedMotion(motion?.matches ?? true);
     const updateVisibility = () => setPageVisible(!document.hidden);
-    updateMotion();
     updateVisibility();
-    motion?.addEventListener("change", updateMotion);
     document.addEventListener("visibilitychange", updateVisibility);
     return () => {
-      motion?.removeEventListener("change", updateMotion);
       document.removeEventListener("visibilitychange", updateVisibility);
     };
   }, []);
 
   useEffect(() => {
-    if (isPaused || hovered || focused || !pageVisible || slideCount < 2) return;
-    const timer = window.setInterval(() => setIndex(current => (current + 1) % slideCount), 7000);
-    return () => window.clearInterval(timer);
-  }, [focused, hovered, isPaused, pageVisible, slideCount]);
+    if (rotationHeld || slideCount < 2) return;
+    const timer = window.setTimeout(() => setIndex(current => (current + 1) % slideCount), ROTATION_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [rotationHeld, safeIndex, slideCount]);
 
-  const safeIndex = slideCount > 0 ? index % slideCount : 0;
   const slide = slides[safeIndex];
   if (!slide) return null;
 
@@ -137,10 +133,23 @@ export default function CollectionSpotlight({
     <section
       aria-label="精選桌遊"
       className="collection-spotlight mx-auto max-w-7xl px-5 pb-4 pt-5 sm:px-6"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onPointerEnter={event => {
+        if (event.pointerType === "mouse") setHovered(true);
+      }}
+      onPointerLeave={event => {
+        if (event.pointerType === "mouse") setHovered(false);
+      }}
       onFocus={event => {
-        setFocused(!(event.target instanceof Element && event.target.closest("[data-rotation-control]")));
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target || target.closest("[data-rotation-control]")) {
+          setFocused(false);
+          return;
+        }
+        try {
+          setFocused(target.matches(":focus-visible"));
+        } catch {
+          setFocused(false);
+        }
       }}
       onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
@@ -180,12 +189,12 @@ export default function CollectionSpotlight({
               data-rotation-control
               className="collection-spotlight-control"
               onClick={() => {
-                if (isPaused) setFocused(false);
-                setPaused(!isPaused);
+                if (paused) setFocused(false);
+                setPaused(!paused);
               }}
             >
-              {isPaused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-              {isPaused ? "播放輪播" : "暫停輪播"}
+              {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+              {paused ? "播放輪播" : "暫停輪播"}
             </button>
           </div>
         )}
@@ -236,6 +245,16 @@ export default function CollectionSpotlight({
             );
           })}
         </div>
+
+        {slideCount > 1 && (
+          <div className="collection-spotlight-progress" aria-hidden="true">
+            <span
+              key={`${slide.id}-${safeIndex}`}
+              className="collection-spotlight-progress-bar"
+              data-paused={rotationHeld ? "true" : "false"}
+            />
+          </div>
+        )}
       </div>
 
       {slideCount > 1 && (
@@ -247,6 +266,7 @@ export default function CollectionSpotlight({
               <button
                 key={item.id}
                 type="button"
+                data-rotation-control
                 aria-pressed={item.id === slide.id}
                 className="collection-spotlight-tab"
                 onClick={() => setIndex(slideIndex)}
