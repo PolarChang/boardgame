@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import EditorialLogin from "@/components/EditorialLogin";
+import LocalModelStatusPanel from "@/components/LocalModelStatusPanel";
 import { BookOpen, Search, Plus, ArrowRight, Users, Clock, Library } from "lucide-react";
 import "../knowledge.css";
 import type { KnowledgeGameInput, KnowledgeGameStatus, KnowledgeGameSummary, KnowledgeNotionGame } from "@/lib/rules-knowledge";
@@ -34,6 +35,7 @@ export default function KnowledgePage() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const authenticated = useRef(false);
   const gameRequest = useRef(0);
 
@@ -61,6 +63,7 @@ export default function KnowledgePage() {
   const onLogin = useCallback((active: boolean) => {
     const changed = authenticated.current !== active;
     authenticated.current = active;
+    setIsAdmin(active);
     if (active) void loadGames();
     else if (changed) { setGames([]); void loadGames(); }
   }, [loadGames]);
@@ -159,6 +162,7 @@ export default function KnowledgePage() {
         </section>
 
         <div className="space-y-8">
+          <LocalModelStatusPanel authenticated={isAdmin} />
           <details id="add-game" className="knowledge-panel scroll-mt-24 rounded-xl p-5 sm:p-6">
             <summary className="min-h-11 cursor-pointer font-semibold"><Plus size={18} className="mr-2 inline" aria-hidden="true" />從 Notion 加入遊戲</summary>
             {notionError && <div role="alert" className="knowledge-error mt-4 rounded-lg p-3 text-sm">{notionError}<button className="btn-euro mt-2 rounded-lg" onClick={() => void loadNotionGames()}>重新載入收藏</button></div>}
