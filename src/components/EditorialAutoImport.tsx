@@ -49,7 +49,7 @@ export default function EditorialAutoImport({ gameId, password, sessionActive = 
         if (!response.ok) throw new Error(data.error || "無法更新匯入進度");
         if (active) { setJobs(data.jobs); setOwner(gameId + password); }
       }).catch(e => { if (active) setError(e.message); });
-    }, 8000);
+    }, 2500);
     return () => { active = false; clearInterval(timer); };
   }, [base, gameId, password, sessionActive, visible]);
   async function run(action: () => Promise<void>) { setBusy(true); setError(""); try { await action(); } catch (e) { setError(e instanceof Error ? e.message : "匯入失敗"); } finally { setBusy(false); } }
