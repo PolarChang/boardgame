@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clubHandler } from "./meet.js";
+import { clubHandler, recommendTableLineup } from "./meet.js";
 
 const token = "a".repeat(64);
 const oldAdmin = "b".repeat(64);
@@ -301,5 +301,100 @@ describe("meeting roles and existing registrations", () => {
     await run("cancel", { event: "existing-event", row: rowId }, true);
     await new Promise(r => setTimeout(r, 10));
     expect(eventsFired).toEqual([expect.objectContaining({ type: "cancel", eventId: "existing-event", rowId })]);
+  });
+
+  it("preserves table IDs and player preferredTable when organizer edits event without table IDs", async () => {
+    const created = await call("create", {
+      title: "桌次保留測試", area: "台北", start: "2099-06-01T14:00", end: "2099-06-01T18:00", deadline: "2099-05-31T20:00",
+      capacity: 8, minPlayers: 4, fee: 300,
+      tables: [{ name: "A桌", game: "工業革命", capacity: 4 }, { name: "B桌", game: "火星殖民", capacity: 4 }],
+    }, true);
+    const eventId = created.body.selected;
+    const [tableA, tableB] = created.body.events[0].tables;
+
+    const joined = await call("join", { event: eventId, pref: ["重"], teachingRole: "need_teaching", preferredTable: tableA.id });
+    expect(joined.statusCode).toBe(200);
+
+    // Organizer edits only the deadline; tables payload omits IDs (simulating textarea save).
+    const edited = await call("edit", {
+      event: eventId,
+      title: "桌次保留測試", area: "台北", start: "2099-06-01T14:00", end: "2099-06-01T18:00", deadline: "2099-05-31T22:00",
+      capacity: 8, minPlayers: 4, fee: 300,
+      tables: [{ name: "A桌", game: "工業革命", capacity: 4 }, { name: "B桌", game: "火星殖民", capacity: 4 }, { name: "C桌", game: "方舟動物園", capacity: 4 }],
+    }, true);
+    expect(edited.statusCode).toBe(200);
+    const updated = edited.body.events.find((e: { id: string }) => e.id === eventId);
+    expect(updated.tables[0].id).toBe(tableA.id);
+    expect(updated.tables[1].id).toBe(tableB.id);
+    expect(updated.tables[2].id).toBeTruthy();
+    expect(updated.tables[0].selectedCount).toBe(1);
+    expect(updated.rows[0].preferredTable).toBe(tableA.id);
+
+    // Player can still update registration without hitting "找不到指定的桌次".
+    const updatedReg = await call("registration", { event: eventId, pref: ["中", "重"], wish: "想玩工業革命" });
+    expect(updatedReg.statusCode).toBe(200);
+    expect(updatedReg.body.events.find((e: { id: string }) => e.id === eventId).me.preferredTable).toBe(tableA.id);
+  });
+
+  it("allows organizer to set lineup and sync table game while preserving table IDs", async () => {
+    const created = await call("create", {
+      title: "定桌測試場", area: "台北", start: "2099-06-02T14:00", end: "2099-06-02T16:00", deadline: "2099-06-01T20:00",
+      tables: [{ name: "A桌", game: "待定", capacity: 4 }],
+    }, true);
+    const eventId = created.body.selected;
+    const tableA = created.body.events[0].tables[0].id;
+    await call("join", { event: eventId, pref: ["中"], preferredTable: tableA });
+
+    expect((await call("setLineup", { event: eventId, featuredGame: "卡斯卡迪亞" })).statusCode).toBe(403);
+
+    const applied = await call("setLineup", {
+      event: eventId,
+      featuredGame: "卡斯卡迪亞",
+      backupGame: "璀璨寶石",
+      teachingMinutes: 70,
+      teachingMode: "有新手・安排現場教學",
+      syncTable: true,
+      tableId: tableA,
+    }, true);
+    expect(applied.statusCode).toBe(200);
+    const ev = applied.body.events.find((e: { id: string }) => e.id === eventId);
+    expect(ev).toMatchObject({
+      featuredGame: "卡斯卡迪亞",
+      backupGame: "璀璨寶石",
+      teachingMinutes: 70,
+      teachingMode: "有新手・安排現場教學",
+    });
+    expect(ev.tables[0]).toMatchObject({ id: tableA, name: "A桌", game: "卡斯卡迪亞", selectedCount: 1 });
+  });
+
+  it("recommends primary and backup games by wish votes, player count, time with teaching, and teacher availability", () => {
+    const games = [
+      { name: "Brass: Birmingham", chineseName: "工業革命：伯明罕", minPlayers: 2, maxPlayers: 4, bestPlayers: "4", playTime: 90, complexity: 3.87, rating: 8.6 },
+      { name: "7 Wonders Duel", chineseName: "七大奇蹟：對決", minPlayers: 2, maxPlayers: 2, bestPlayers: "2", playTime: 30, complexity: 2.2, rating: 8.1 },
+      { name: "Heat: Pedal to the Metal", chineseName: "極速賽車", minPlayers: 1, maxPlayers: 6, bestPlayers: "4,5,6", playTime: 60, complexity: 2.2, rating: 8.0 },
+      { name: "Wingspan", chineseName: "展翅翱翔", minPlayers: 1, maxPlayers: 5, bestPlayers: "3,4", playTime: 65, complexity: 2.5, rating: 8.1 },
+      { name: "Cascadia", chineseName: "卡斯卡迪亞", minPlayers: 1, maxPlayers: 4, bestPlayers: "2,3,4", playTime: 45, complexity: 1.85, rating: 7.9 },
+    ];
+    const wishes = [
+      { game: "工業革命：伯明罕", voteCount: 5 },
+      { game: "展翅翱翔", voteCount: 3 },
+      { game: "極速賽車", voteCount: 2 },
+      { game: "卡斯卡迪亞", voteCount: 1 },
+    ];
+
+    // Scenario A: 4 players, 90 min, 1 newbie, teacher available -> Brass (90+30=120) excluded by time, Duel excluded by players;
+    // Wingspan (65+20=85, 3 votes) is primary, Heat (60+20=80, 2 votes) is backup.
+    const withTeacher = recommendTableLineup({ games, wishes, playerCount: 4, availableMinutes: 90, hasNewbie: true, hasTeacher: true });
+    expect(withTeacher.primary?.name).toBe("展翅翱翔");
+    expect(withTeacher.primary?.totalMinutes).toBe(85);
+    expect(withTeacher.backup?.name).toBe("極速賽車");
+    expect(withTeacher.excluded).toEqual({ players: 1, time: 1, teaching: 0 });
+
+    // Scenario B: 4 players, 90 min, 1 newbie, NO teacher -> Wingspan (2.5) and Brass (3.87) excluded by teaching gate;
+    // Heat (2.2, 2 votes) becomes primary, Cascadia (1.85, 1 vote) becomes backup.
+    const withoutTeacher = recommendTableLineup({ games, wishes, playerCount: 4, availableMinutes: 90, hasNewbie: true, hasTeacher: false });
+    expect(withoutTeacher.primary?.name).toBe("極速賽車");
+    expect(withoutTeacher.backup?.name).toBe("卡斯卡迪亞");
+    expect(withoutTeacher.excluded.teaching).toBe(2);
   });
 });

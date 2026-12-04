@@ -125,19 +125,31 @@ function eventFeeInput(value){
  assert(Number.isInteger(amount)&&amount>=0&&amount<=100000,'費用須為 0 至 100000 元');
  return amount;
 }
-function parseEventTables(input){
+function parseEventTables(input,existingTables=[]){
  if(input===undefined)return undefined;
  assert(Array.isArray(input)&&input.length<=8,'最多設定 8 桌');
+ const existing=Array.isArray(existingTables)?existingTables:[];
+ const used=new Set();
+ const norm=value=>clean(value,40).normalize('NFKC').toLowerCase();
  return input.map(item=>{
   const name=clean(item?.name,40);
   const game=clean(item?.game,120);
   const seats=Number(item?.capacity??4);
   assert(name,'桌次名稱不可空白');
   assert(Number.isInteger(seats)&&seats>=1&&seats<=10,'每桌人數須為 1 至 10 位');
-  return {id:clean(item?.id,64)||randomUUID(),name,game,capacity:seats};
+  let id=clean(item?.id,64);
+  if(id&&used.has(id))id='';
+  if(!id){
+   const key=norm(name);
+   const matched=existing.find(prev=>prev?.id&&!used.has(prev.id)&&norm(prev.name)===key);
+   if(matched)id=matched.id;
+  }
+  if(!id)id=randomUUID();
+  used.add(id);
+  return {id,name,game,capacity:seats};
  });
 }
-function eventDetails(b){
+function eventDetails(b,existingTables=[]){
  const details={};
  for(const field of ['featuredGame','backupGame','teachingMode','nearby','venueType']){
  if(Object.hasOwn(b,field))details[field]=clean(b[field],120);
@@ -148,8 +160,93 @@ function eventDetails(b){
  details.teachingMinutes=minutes;
  }
  if(Object.hasOwn(b,'fee'))details.fee=eventFeeInput(b.fee);
- if(Object.hasOwn(b,'tables'))details.tables=parseEventTables(b.tables);
+ if(Object.hasOwn(b,'tables'))details.tables=parseEventTables(b.tables,existingTables);
  return details;
+}
+function parseBestPlayers(bestPlayers){
+ const nums=new Set();
+ for(const part of String(bestPlayers||'').split(/[,、/\s]+/)){
+  const range=part.match(/^(\d+)\s*[-–~]\s*(\d+)$/);
+  if(range){
+   const lo=Number(range[1]),hi=Number(range[2]);
+   for(let n=lo;n<=hi&&n<=20;n++)nums.add(n);
+  }else if(/^\d+$/.test(part)){
+   nums.add(Number(part));
+  }
+ }
+ return nums;
+}
+function estimateTeachingOverhead(complexity,hasNewbie){
+ if(!hasNewbie)return 0;
+ const weight=Number(complexity||0);
+ if(!Number.isFinite(weight)||weight<=0)return 15;
+ if(weight<2.2)return 10;
+ if(weight<3.2)return 20;
+ return 30;
+}
+export function recommendTableLineup({games=[],wishes=[],attendees=[],playerCount=4,availableMinutes=90,hasNewbie=false,hasTeacher=true}={}){
+ const players=Math.max(1,Number(playerCount)||4);
+ const budget=Math.max(15,Number(availableMinutes)||90);
+ const norm=s=>String(s||'').trim().normalize('NFKC').toLowerCase();
+ const wishMap=new Map();
+ for(const w of Array.isArray(wishes)?wishes:[]){
+  const key=norm(w?.game);
+  if(key)wishMap.set(key,(wishMap.get(key)||0)+Math.max(0,Number(w.voteCount??w.votes?.length??0)));
+ }
+ const textWishCounts=new Map();
+ for(const a of Array.isArray(attendees)?attendees:[]){
+  const text=norm(a?.wish);
+  if(!text)continue;
+  for(const token of text.split(/[,、/／\n]+/).map(norm).filter(Boolean)){
+   textWishCounts.set(token,(textWishCounts.get(token)||0)+1);
+  }
+ }
+ const excluded={players:0,time:0,teaching:0};
+ const scored=[];
+ for(const g of Array.isArray(games)?games:[]){
+  const displayName=clean(g?.chineseName||g?.name,120);
+  if(!displayName)continue;
+  const minP=Number(g?.minPlayers||0);
+  const maxP=Number(g?.maxPlayers||0);
+  if((minP>0&&players<minP)||(maxP>0&&players>maxP)){excluded.players++;continue}
+  const complexity=Number(g?.complexity||g?.weight||0);
+  if(hasNewbie&&!hasTeacher&&complexity>=2.5){excluded.teaching++;continue}
+  const playTime=Math.max(10,Number(g?.playTime||60));
+  const teachingOverhead=estimateTeachingOverhead(complexity,hasNewbie);
+  const totalMinutes=playTime+teachingOverhead;
+  if(totalMinutes>budget){excluded.time++;continue}
+  const keys=[norm(g?.chineseName),norm(g?.name)].filter(Boolean);
+  let wishVotes=0,textHits=0;
+  for(const k of new Set(keys)){
+   wishVotes=Math.max(wishVotes,wishMap.get(k)||0);
+   textHits+=textWishCounts.get(k)||0;
+  }
+  const bestSet=parseBestPlayers(g?.bestPlayers);
+  const isBest=bestSet.has(players);
+  const fillRatio=Math.min(1,totalMinutes/budget);
+  const rating=Number(g?.rating||0);
+  const score=wishVotes*100+textHits*35+(isBest?25:0)+Math.round(fillRatio*20)+Math.min(10,rating);
+  const reasons=[];
+  if(wishVotes>0)reasons.push('許願票 '+wishVotes+' 票');
+  if(textHits>0)reasons.push('報名備註點名 '+textHits+' 次');
+  if(isBest)reasons.push(players+' 人最佳');
+  else if(minP&&maxP)reasons.push(minP+'–'+maxP+' 人可玩');
+  reasons.push('含教學約 '+totalMinutes+' 分（遊戲 '+playTime+(teachingOverhead?'＋教學 '+teachingOverhead:'')+' 分）');
+  if(hasNewbie)reasons.push(hasTeacher?'有人可教學':'無教學者・規則較易上手');
+  scored.push({
+   name:displayName,
+   englishName:clean(g?.name,120),
+   playTime,teachingOverhead,totalMinutes,complexity,wishVotes,textHits,isBest,score,reasons,
+  });
+ }
+ scored.sort((a,b)=>b.score-a.score||b.wishVotes-a.wishVotes||a.totalMinutes-b.totalMinutes||a.name.localeCompare(b.name,'zh-Hant'));
+ const candidates=scored.slice(0,5);
+ return {
+  primary:candidates[0]||null,
+  backup:candidates[1]||null,
+  candidates,
+  excluded,
+ };
 }
 function importEvent(input){
  assert(input&&Array.isArray(input.rows)&&input.rows.length<=2000,'無效場次備份');
@@ -253,7 +350,31 @@ function mutate(db,action,b,uid,admin,notifications=[]){
  if(e.start!==fields.start||e.end!==fields.end||e.area!==fields.area||b.draft){
  delete e.confirmed;delete e.published;
  }
- Object.assign(e,fields,eventDetails(b),{draft:!!b.draft,capacity:seats,minPlayers:min});e.log.push('活動資料已更新');return
+ Object.assign(e,fields,eventDetails(b,e.tables||[]),{draft:!!b.draft,capacity:seats,minPlayers:min});e.log.push('活動資料已更新');return
+ }
+ if(action==='setLineup'){
+ assert(!(e.closed||e.done),'本場已關閉');
+ const featuredGame=clean(b.featuredGame,120);
+ assert(featuredGame,'請先選擇主選遊戲');
+ const backupGame=clean(b.backupGame,120);
+ e.featuredGame=featuredGame;
+ e.backupGame=backupGame;
+ if(Object.hasOwn(b,'teachingMinutes')){
+  const minutes=Number(b.teachingMinutes||0);
+  assert(Number.isInteger(minutes)&&minutes>=0&&minutes<=1440,'預估時間須為 0 至 1440 分鐘');
+  e.teachingMinutes=minutes;
+ }
+ if(Object.hasOwn(b,'teachingMode'))e.teachingMode=clean(b.teachingMode,120);
+ if(b.syncTable){
+  const tableId=clean(b.tableId,64);
+  const tableCap=Math.min(10,Math.max(1,Number(b.tableCapacity)||4));
+  e.tables??=[];
+  const target=tableId?e.tables.find(t=>t.id===tableId):e.tables[0];
+  if(target){target.game=featuredGame}
+  else{e.tables.push({id:randomUUID(),name:clean(b.tableName,40)||'A桌',game:featuredGame,capacity:tableCap})}
+ }
+ e.log.push('主辦人已定桌：主選 '+featuredGame+(backupGame?'／備案 '+backupGame:''));
+ return;
  }
  assert(!(e.closed||e.done)||action==='account','本場已關閉');
  const active=positive(e),wait=waiting(e),row=e.rows.find(r=>r.id===b.row);
