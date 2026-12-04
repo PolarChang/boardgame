@@ -1,6 +1,7 @@
 import { source } from "./overseas-radar";
 
 export type RadarPipelineConfig = {
+  googleEnabled?: boolean;
   googleApiKey?: string;
   googleBillingCheckUrl?: string;
   googleFreeParseUrl?: string;
@@ -239,29 +240,33 @@ export async function startRadarParse(
     };
   }
 
-  // Step 1: Real-time Google free-project billing verification (fail-closed).
+  // Step 1: Phase 1 hard-disables Google parse unless explicitly enabled.
   let googleReason = "";
   let googleCalls = 0;
 
-  const billing = await verifyGoogleFreeProject(config, fetchImpl);
-  if (billing.eligible) {
-    googleCalls = 1;
-    const googleRes = await runGoogleFreeParse(config, video, fetchImpl);
-    if (googleRes.ok) {
-      return {
-        status: "completed",
-        provider: "google_free",
-        video,
-        draftText: googleRes.draftText,
-        model: googleRes.model,
-        message: "已由免費 Google 專案產生繁中草稿（玩法項目仍待人工核對，未自動公開）。",
-        googleCalls,
-        localDispatches: 0,
-      };
+  if (config.googleEnabled === true) {
+    const billing = await verifyGoogleFreeProject(config, fetchImpl);
+    if (billing.eligible) {
+      googleCalls = 1;
+      const googleRes = await runGoogleFreeParse(config, video, fetchImpl);
+      if (googleRes.ok) {
+        return {
+          status: "completed",
+          provider: "google_free",
+          video,
+          draftText: googleRes.draftText,
+          model: googleRes.model,
+          message: "已由免費 Google 專案產生繁中草稿（玩法項目仍待人工核對，未自動公開）。",
+          googleCalls,
+          localDispatches: 0,
+        };
+      }
+      googleReason = googleRes.reason;
+    } else {
+      googleReason = billing.reason;
     }
-    googleReason = googleRes.reason;
   } else {
-    googleReason = billing.reason;
+    googleReason = "Google 解析已停用（直接走地端流程）";
   }
 
   // Step 2: Free relay -> Local Ollama worker (no paid fallback, no retries on Google).
@@ -416,6 +421,8 @@ export async function pollLocalRelayJob(
 
 export function readPipelineConfigFromEnv(): RadarPipelineConfig {
   return {
+    // Phase 1: Google parse is hard-disabled by default (not merely blank key).
+    googleEnabled: process.env.RADAR_GOOGLE_ENABLED === "true",
     googleApiKey: process.env.RADAR_GOOGLE_API_KEY?.trim() || undefined,
     googleBillingCheckUrl: process.env.RADAR_GOOGLE_BILLING_CHECK_URL?.trim() || undefined,
     googleFreeParseUrl: process.env.RADAR_GOOGLE_FREE_PARSE_URL?.trim() || undefined,

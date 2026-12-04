@@ -24,6 +24,37 @@ describe("overseas-radar zero-cost pipeline", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("Phase 1 default: hard-disables Google even when key and billing URL are present (0 Google calls)", async () => {
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url.includes("/jobs")) {
+        return new Response(
+          JSON.stringify({ jobId: "job_phase1_1", deduplicated: false, status: "queued", progress: "等待本機領取" }),
+          { status: 201 }
+        );
+      }
+      throw new Error(`Unexpected call to ${url}`);
+    });
+
+    const res = await startRadarParse(
+      TEST_URL,
+      {
+        googleEnabled: false,
+        googleApiKey: "should-never-be-used",
+        googleBillingCheckUrl: "http://127.0.0.1:4100/billing",
+        googleFreeParseUrl: "http://127.0.0.1:4100/google-parse",
+        relayBaseUrl: "http://127.0.0.1:4200",
+      },
+      fetchMock as unknown as typeof fetch
+    );
+
+    expect(res.status).toBe("local_queued");
+    expect(res.googleCalls).toBe(0);
+    expect(res.localDispatches).toBe(1);
+    expect(calls.filter((u) => u.includes("4100"))).toHaveLength(0);
+  });
+
   it("Path 1: uses verified free Google project once and does not call local relay", async () => {
     const calls: string[] = [];
     const fetchMock = vi.fn(async (url: string) => {
@@ -47,6 +78,7 @@ describe("overseas-radar zero-cost pipeline", () => {
     });
 
     const config: RadarPipelineConfig = {
+      googleEnabled: true,
       googleApiKey: "test-free-key",
       googleBillingCheckUrl: "http://127.0.0.1:4100/billing",
       googleFreeParseUrl: "http://127.0.0.1:4100/google-parse",
@@ -84,6 +116,7 @@ describe("overseas-radar zero-cost pipeline", () => {
     const res = await startRadarParse(
       TEST_URL,
       {
+        googleEnabled: true,
         googleApiKey: "test-key",
         googleBillingCheckUrl: "http://127.0.0.1:4100/billing",
         googleFreeParseUrl: "http://127.0.0.1:4100/google-parse",
@@ -120,6 +153,7 @@ describe("overseas-radar zero-cost pipeline", () => {
     const res = await startRadarParse(
       TEST_URL,
       {
+        googleEnabled: true,
         googleApiKey: "test-key",
         googleBillingCheckUrl: "http://127.0.0.1:4100/billing",
         googleFreeParseUrl: "http://127.0.0.1:4100/google-parse",

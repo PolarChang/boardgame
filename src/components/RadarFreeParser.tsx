@@ -19,6 +19,24 @@ const ACTIVE_JOB_KEY = "boardgame.overseas.activeJob.v1";
 const field = "block w-full rounded border border-grid-line bg-parchment-light p-3";
 const button = "min-h-11 rounded border border-grid-line px-3 py-2 font-medium";
 
+function tsToSeconds(ts: string): number {
+  const parts = ts.split(":").map(Number);
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return parts[0] * 60 + parts[1];
+}
+
+function buildJumpUrl(canonicalUrl: string, ts: string): string {
+  try {
+    const parsed = source(canonicalUrl);
+    if (!parsed.key.startsWith("yt:")) return canonicalUrl;
+    const videoId = parsed.key.slice(3);
+    const sec = tsToSeconds(ts);
+    return `https://www.youtube.com/watch?v=${videoId}&t=${sec}s`;
+  } catch {
+    return canonicalUrl;
+  }
+}
+
 export default function RadarFreeParser({ onImportDraft }: Props) {
   const [rawUrl, setRawUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -190,7 +208,7 @@ export default function RadarFreeParser({ onImportDraft }: Props) {
     >
       <h3 className="text-xl font-bold">貼上 YouTube 網址整理草稿</h3>
       <p className="text-sm">
-        路徑：免費 Google（須即時確認未綁帳單）→ 本機 Ollama → 停止。絕不切換付費 API，產出草稿只留本機、玩法標註待人工核對。
+        本階段 Google 解析已停用，直接由地端讀取公開字幕 → 本機 Ollama 整理繁中草稿 → 停止。不切付費 API，草稿只留本機、玩法標註待人工核對。
       </p>
       <label className="block">
         公開 YouTube 影片網址
@@ -227,9 +245,35 @@ export default function RadarFreeParser({ onImportDraft }: Props) {
       {draftText && (
         <div className="space-y-2 rounded border border-grid-line p-3">
           <p className="text-sm font-semibold">繁中草稿（未自動公開，玩法請人工核對）</p>
-          <pre data-testid="radar-free-draft" className="whitespace-pre-wrap break-words text-sm">
-            {draftText}
-          </pre>
+          <ul data-testid="radar-free-draft" className="space-y-2 text-sm">
+            {draftText
+              .split("\n")
+              .filter(Boolean)
+              .map((line, idx) => {
+                const match = line.match(/^((?:\d+:)?\d{1,3}:\d{2})\s+(.*)$/);
+                if (!match) {
+                  return (
+                    <li key={idx} className="whitespace-pre-wrap break-words">
+                      {line}
+                    </li>
+                  );
+                }
+                const [, ts, rest] = match;
+                return (
+                  <li key={idx} className="whitespace-pre-wrap break-words">
+                    <a
+                      className="mr-2 inline-block font-mono font-semibold underline"
+                      href={buildJumpUrl(resolvedUrl || rawUrl, ts)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {ts} ↗
+                    </a>
+                    <span>{rest}</span>
+                  </li>
+                );
+              })}
+          </ul>
           <button
             type="button"
             className={button}
