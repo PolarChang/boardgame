@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import RadarFreeParser from "@/components/RadarFreeParser";
 import { claims, clock, excerpts, games, source } from "@/lib/overseas-radar";
 
 type Item = { game: string; kind: string; body: string; url: string; id: string };
@@ -72,6 +73,23 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
     try { change(prev => prev.filter(i => id ? i.id !== id : false)); clearDraft(); setMessage("已刪除。"); }
     catch { setMessage("刪除失敗，請檢查本機儲存權限。"); }
   }
+  function importFreeDraft(draftText: string, canonicalUrl: string) {
+    try {
+      const note = excerpts(draftText);
+      if (!note) throw Error("草稿未包含有效時間戳。");
+      const normalized = source(canonicalUrl);
+      change(prev => {
+        const next = [...prev, { id: crypto.randomUUID(), game, kind: "字幕摘記", url: "", body: note }];
+        if (!publicUrls.includes(normalized.url) && !prev.some(i => i.game === game && i.url === normalized.url)) {
+          next.push({ id: crypto.randomUUID(), game, kind: kinds[0], url: normalized.url, body: "" });
+        }
+        return next;
+      });
+      setMessage("已將草稿存成本機字幕摘記（未自動公開，玩法仍待人工核對）。");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "無法儲存草稿。");
+    }
+  }
   return <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
     <Link href="/radar" className="underline">海外桌遊雷達</Link>
     <h1 className="font-heading text-3xl font-bold">特定遊戲深挖</h1>
@@ -84,6 +102,7 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
       {c.links.map(link => <a className="mr-3 inline-block py-1 underline" key={link} href={link}>{link.includes("boardgamegeek") ? "BGG 遊戲頁" : "影片 "+clock(source(link).at)}</a>)}</section>)}
     <section><h3 className="font-bold">待確認</h3><p>{game === "Timespan" ? "試玩時，並行行動會讓自己的團更投入嗎？" : "尚缺可核對的規則、評測與適團證據。"}</p></section>
     <details><summary>來源索引（{grouped.size} 個獨立來源）</summary>{Array.from(grouped, ([id, links]) => <p key={id} className="break-words">{id} {links.map(l => <a className="mr-2 underline" key={l} href={l}>開啟{source(l).at ? " "+clock(source(l).at) : "來源"}</a>)}</p>)}</details>
+    <RadarFreeParser onImportDraft={importFreeDraft} />
     <section className="space-y-3 rounded-lg border border-grid-line p-4">
       <h3 className="text-xl font-bold">我的資料</h3><p>只存在此瀏覽器，不跨裝置。公開輸出只含公開範例與來源書籤。</p>
       <label className="block">新增類別<select className={field} value={kind} onChange={e => { setKind(e.target.value); clearDraft(); setMessage(""); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></label>
