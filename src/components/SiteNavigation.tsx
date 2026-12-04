@@ -9,6 +9,8 @@ const items = [
   { href: "/knowledge", label: "規則庫", icon: BookOpen, staticDoc: false },
   { href: "/picks", label: "精選推薦", icon: Sparkles, staticDoc: false },
   { href: "/dashboard", label: "遊玩紀錄", icon: ChartNoAxesCombined, staticDoc: false },
+  { href: "/radar", label: "海外雷達", icon: BookOpen, staticDoc: false },
+  { href: "/deep-dive", label: "遊戲深挖", icon: Sparkles, staticDoc: false },
   { href: "/meet/index.html", label: "聚會", icon: Users, staticDoc: true },
 ];
 

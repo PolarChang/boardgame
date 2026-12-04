@@ -480,3 +480,15 @@ Dark mode 透過 `layout.tsx` 內嵌 script + Tailwind `dark:` class 支援。
 
 - [`docs/FRONTEND_WEB.md`](./docs/FRONTEND_WEB.md) — 前端元件規格
 - [`docs/SYNC_PIPELINE.md`](./docs/SYNC_PIPELINE.md) — BGG 同步管線規格
+
+### 海外桌遊雷達與特定遊戲深挖
+
+使用主導覽的「海外雷達」或「遊戲深挖」。雷達每張卡帶入同一支影片的遊戲節點。深挖可選擇範例，也能輸入其他遊戲名稱並儲存本機書籤或筆記。公開下載只輸出人工整理的公開論點與來源連結。
+
+網頁不連線到模型。編輯者若已安裝 Ollama 與本機模型，可用有權使用的帶時間戳公開文字執行以下指令，再人工確認時間點，將結果從「字幕摘記」匯入。輸入檔與結果請放在 Git 工作區外。
+
+```sh
+python scripts/radar-edit.py LOCAL_MODEL /path/to/authorized.txt > /path/to/edited.txt
+```
+
+指令只連到 127.0.0.1:11434，不下載模型。請勿將私人筆記或 LINE 文字交給此指令。模型離線時可照常手動編輯。
