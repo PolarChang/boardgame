@@ -5,11 +5,11 @@ import { z } from "zod";
 
 const STORAGE_KEY = "boardgame_playlogs";
 const playLogSchema = z.object({
-  id: z.string(), gameId: z.string(), gameName: z.string(), date: z.string(),
+  id: z.string(), clientRecordId: z.string().optional(), gameId: z.string(), gameName: z.string(), date: z.string(),
   durationMinutes: z.number().finite(), location: z.string().optional(), notes: z.string().optional(),
   nextSessionReminder: z.string().max(500).optional(),
   endgamePhotoUrl: z.string().optional(), victoryCondition: z.string().optional(),
-  players: z.array(z.object({ name: z.string(), score: z.number().finite(), isWinner: z.boolean(),
+  players: z.array(z.object({ playerId: z.string().optional(), scoreRecorded: z.boolean().optional(), name: z.string(), score: z.number().finite(), isWinner: z.boolean(),
     scores: z.array(z.object({ label: z.string(), value: z.number().finite() })).optional(),
     factionOrColor: z.string().optional(), victoryCondition: z.string().optional(),
   })),

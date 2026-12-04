@@ -1,26 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import PlayLogDetails, { WaxSeal } from "@/components/PlayLogDetails";
+import PlayerPlayHistory from "@/components/PlayerPlayHistory";
+import { buildPlayerHistory } from "@/lib/player-play-history";
 import type { PlayLog, PlayLogPlayer } from "@/lib/types";
 import { getCollectionAdmin } from "@/lib/collection-admin";
 import AddPlayLogModal, { type PlayLogPrefill } from "@/components/AddPlayLogModal";
 import AdminLoginDialog from "@/components/AdminLoginDialog";
 import { deletePlayLog, parsePlayLogs, readPlayLogs } from "@/lib/playlog-storage";
-
-// Helper to render a tiny wax seal icon for winners
-function WaxSeal({ size = "sm" }: { size?: "sm" | "xs" }) {
-  const dim = size === "sm" ? "w-5 h-5" : "w-4 h-4";
-  const fontSize = size === "sm" ? "text-[9px]" : "text-[7px]";
-  return (
-    <span
-      className={`${dim} ${fontSize} wax-seal inline-flex items-center justify-center flex-shrink-0`}
-      title="獲勝"
-    >
-      👑
-    </span>
-  );
-}
 
 // Helper to get winner name(s) from a play log
 function getWinners(log: PlayLog): PlayLogPlayer[] {
@@ -48,6 +36,8 @@ export default function DashboardClient() {
   const [remoteLogs, setRemoteLogs] = useState<PlayLog[]>([]);
   const [localLogs, setLocalLogs] = useState<PlayLog[]>([]);
   const [localError, setLocalError] = useState("");
+  const [historyMode, setHistoryMode] = useState<"plays" | "players">("plays");
+  const [selectedPlayer, setSelectedPlayer] = useState("");
   const [query, setQuery] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
@@ -56,9 +46,21 @@ export default function DashboardClient() {
   const [dataReady, setDataReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState("");
-  const remoteIds = new Set(remoteLogs.map(log => log.id));
-  const localIds = new Set(localLogs.filter(log => !remoteIds.has(log.id)).map(log => log.id));
-  const playLogs = useMemo(() => [...remoteLogs, ...localLogs.filter(log => !remoteLogs.some(remote => remote.id === log.id))].sort((a, b) => b.date.localeCompare(a.date)), [remoteLogs, localLogs]);
+  const { playLogs, localIds } = useMemo(() => {
+    const remoteIds = new Set(remoteLogs.flatMap(log => log.clientRecordId ? [log.id, log.clientRecordId] : [log.id]));
+    const unsynced = localLogs.filter(log => !remoteIds.has(log.id));
+    return {
+      playLogs: [...remoteLogs, ...unsynced].sort((a, b) => b.date.localeCompare(a.date)),
+      localIds: new Set(unsynced.map(log => log.id)),
+    };
+  }, [remoteLogs, localLogs]);
+  const playerHistory = useMemo(() => buildPlayerHistory(playLogs), [playLogs]);
+  function openPlayer(log: PlayLog, index: number) {
+    setSelectedPlayer(playerHistory.keysByLog.get(log.id)?.[index] ?? "");
+    setHistoryMode("players");
+    setExpandedLogId(null);
+  }
+
   const term = query.trim().toLocaleLowerCase();
   const visibleLogs = playLogs.filter(log => [log.gameName, log.location || "", ...log.players.map(player => player.name)].some(value => value.toLocaleLowerCase().includes(term)));
   const loadLocal = useCallback(() => {
@@ -467,11 +469,15 @@ export default function DashboardClient() {
       {error && <div className="my-4 rounded-lg border border-wax-red/30 p-4"><p role="alert">{error}</p><button className="btn-euro mt-3 min-h-11 rounded-lg px-4" onClick={() => setLoadAttempt(value => value + 1)}>重新載入 Notion 紀錄</button></div>}
       {localError && <p role="alert" className="my-4">{localError}</p>}
       {savedNotice && <p role="status" className="my-4">{savedNotice}</p>}
-      <section aria-label="查找遊玩紀錄" className="mb-6">
+      <div role="group" aria-label="紀錄檢視" className="mb-5 flex gap-2">
+        <button type="button" className="btn-euro min-h-11 rounded-lg px-4 aria-pressed:border-brass aria-pressed:bg-brass/20" aria-pressed={historyMode === "plays"} onClick={() => setHistoryMode("plays")}>依場次</button>
+        <button type="button" className="btn-euro min-h-11 rounded-lg px-4 aria-pressed:border-brass aria-pressed:bg-brass/20" aria-pressed={historyMode === "players"} onClick={() => setHistoryMode("players")}>依玩家</button>
+      </div>
+      {historyMode === "plays" && <section aria-label="查找遊玩紀錄" className="mb-6">
         <label htmlFor="play-search" className="block font-semibold">搜尋遊玩紀錄</label>
         <div className="mt-2 flex items-center gap-3"><input id="play-search" type="search" name="q" autoComplete="off" value={query} onChange={event => search(event.target.value)} placeholder="遊戲、玩家或地點…" className="input-euro min-h-11 min-w-0 flex-1 rounded-lg text-base" />{query && <button className="min-h-11 shrink-0 px-2 text-brass underline" onClick={() => search("")}>清除搜尋</button>}</div>
         <p role="status" className="mt-2 text-sm text-ink-light">{query ? `找到 ${visibleLogs.length} 筆紀錄` : `共 ${playLogs.length} 筆紀錄`}；統計總覽使用全部已載入紀錄</p>
-      </section>
+      </section>}
 
       {/* Summary Cards */}
       <details className="mb-3 rounded-lg border border-grid-line px-4">
@@ -671,7 +677,14 @@ export default function DashboardClient() {
       </details>
 
       {/* The Ledger Table — full history */}
-      <section className="card-euro rounded-lg overflow-hidden" aria-label="遊玩紀錄明細">
+      {historyMode === "players" ? (
+        <PlayerPlayHistory
+          history={playerHistory}
+          selectedKey={selectedPlayer}
+          onSelect={setSelectedPlayer}
+          ready={dataReady}
+        />
+      ) : <section className="card-euro rounded-lg overflow-hidden" aria-label="遊玩紀錄明細">
         <div className="border-b border-grid-line px-5 py-4">
           <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-ink">
             紀錄明細
@@ -842,106 +855,11 @@ export default function DashboardClient() {
               id={`play-detail-${encodeURIComponent(log.id)}`}
               className="border-t border-grid-line bg-parchment-dark/30 px-5 py-6"
             >
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {/* Photo display */}
-                <div>
-                  <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-ink-light mb-3">
-                    終局盤面
-                  </h3>
-                  {log.endgamePhotoUrl ? (
-                    <div className="vintage-frame w-full max-w-md">
-                      <div className="relative aspect-[4/3] w-full">
-                        <Image
-                          src={log.endgamePhotoUrl}
-                          alt={`${log.gameName} 終局盤面`}
-                          fill
-                          className="object-contain"
-                          sizes="500px"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-center h-32 border border-dashed border-grid-line rounded bg-parchment">
-                      <p className="text-xs text-ink-muted">尚無盤面照片</p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Score breakdown */}
-                <div>
-                  <h3 className="font-heading text-xs font-semibold uppercase tracking-wider text-ink-light mb-3">
-                    分數明細
-                  </h3>
-                  <div className="space-y-2">
-                    {log.players.map((p, i) => (
-                      <div
-                        key={i}
-                        className={`flex items-center justify-between gap-4 rounded-lg border px-4 py-2.5 ${
-                          p.isWinner
-                            ? "border-brass bg-brass/5"
-                            : "border-grid-line bg-parchment"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          {p.isWinner && <WaxSeal size="xs" />}
-                          <span
-                            className={`text-sm ${
-                              p.isWinner ? "font-bold text-ink" : "text-ink-light"
-                            }`}
-                          >
-                            {p.name}
-                          </span>
-                          {p.factionOrColor && (
-                            <span className="text-xs text-ink-muted">({p.factionOrColor})</span>
-                          )}
-                          {p.victoryCondition && (
-                            <span className="text-xs text-euro-blue ml-1">{p.victoryCondition}</span>
-                          )}
-                        </div>
-                        <div className="flex flex-col items-end">
-                          {p.scores && p.scores.length > 0 ? (
-                            p.scores.map((s, si) => (
-                              <span
-                                key={si}
-                                className={`font-heading text-sm ${
-                                  p.isWinner ? "font-bold text-wax-red" : "text-ink"
-                                }`}
-                              >
-                                {s.label}: {s.value}
-                              </span>
-                            ))
-                          ) : (
-                            <span
-                              className={`font-heading text-base ${
-                                p.isWinner ? "font-bold text-wax-red" : "text-ink"
-                              }`}
-                            >
-                              {p.score} 分
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Notes & metadata */}
-                  <div className="mt-4 space-y-1 text-xs text-ink-light">
-                    {log.durationMinutes > 0 && <p>⏱ 遊戲時長：{log.durationMinutes} 分鐘</p>}
-                    {log.location && <p>📍 地點：{log.location}</p>}
-                    {log.victoryCondition && <p>🏆 勝利方式：{log.victoryCondition}</p>}
-                    {log.notes && (
-                      <p className="italic text-ink-muted mt-2">&ldquo;{log.notes}&rdquo;</p>
-                    )}
-                    {log.nextSessionReminder && (
-                      <p className="mt-2 whitespace-pre-wrap break-words"><strong>下次開桌提醒</strong><br />{log.nextSessionReminder}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
+              <PlayLogDetails log={log} onPlayer={index => openPlayer(log, index)} />
             </div>
           );
         })}
-      </section>
+      </section>}
 
       {/* Add Play Log Modal */}
       {showAddModal && (

@@ -66,3 +66,57 @@ test("local play retains a photo and multiple scores after reload and can be del
   await page.reload();
   await expect(page.getByRole("heading", { name: /找不到符合的遊玩紀錄|還沒有遊玩紀錄/ })).toBeVisible();
 });
+
+test("player history groups sessions, keeps ambiguous identities separate, and opens a co-player", async ({ page }, testInfo) => {
+  const play = { gameId: "heat", gameName: "Heat", date: "2026-12-04", durationMinutes: 45 };
+  const alice = { playerId: "alice-a", name: "小林", score: 15, isWinner: true };
+  const bob = { playerId: "bob", name: "阿哲", score: 12, isWinner: false };
+  const remote = [
+    { ...play, id: "cloud-heat", clientRecordId: "play_local_duplicate", players: [alice, bob], notes: "測試場次備註" },
+    { ...play, id: "cloud-older", date: "2026-12-02", players: [{ ...alice, score: 4, isWinner: false }] },
+    { ...play, id: "cloud-same-name", gameId: "other", gameName: "別的遊戲", date: "2026-12-01", players: [{ ...alice, playerId: "alice-b" }] },
+    { ...play, id: "cloud-second-game", gameId: "spirit", gameName: "Spirit Island", date: "2026-12-03", players: [{ ...alice, score: 0, scoreRecorded: false, isWinner: false }] },
+  ];
+  await page.addInitScript(({ play, alice }) => {
+    localStorage.setItem("boardgame_playlogs", JSON.stringify([
+      { ...play, id: "play_local_duplicate", players: [{ name: alice.name, score: 15, isWinner: true }] },
+      { ...play, id: "play_legacy", date: "2026-11-30", players: [{ name: alice.name, score: 0, isWinner: false }] },
+    ]));
+  }, { play, alice });
+  await page.route("**/api/dashboard/plays", route => route.fulfill({ json: remote }));
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "依玩家", exact: true }).click();
+  const history = page.getByRole("region", { name: "依玩家瀏覽" });
+  const search = history.getByRole("searchbox", { name: "搜尋玩家" });
+  await search.fill("不存在");
+  await expect(history.getByText("找不到符合的玩家")).toBeVisible();
+  await search.fill("小林");
+  await expect(history.getByRole("button", { name: /小林/ })).toHaveCount(3);
+  await expect(history.getByText("（身分未確認）")).toBeVisible();
+  await history.getByRole("button", { name: /小林.*3 場/ }).click();
+  await expect(history.getByText(/3 場遊玩 · 2 款遊戲/)).toBeVisible();
+  await expect(history.getByText(/1 勝／1 場有勝負紀錄/)).toBeVisible();
+  await expect(history.getByText("未記錄分數 · 未標記勝負")).toBeVisible();
+  await history.getByLabel("篩選遊戲").selectOption({ label: "Heat" });
+  await expect(history.getByRole("heading", { name: "Spirit Island" })).toHaveCount(0);
+  await history.getByRole("button", { name: "依遊戲分組" }).click();
+  await history.getByText(/Heat · 2 場/).click();
+  await history.getByRole("button", { name: /看完整場次 Heat 2026-12-04/ }).click();
+  await expect(history.getByText(/測試場次備註/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("player-history.png"), fullPage: true });
+  await history.getByRole("button", { name: "阿哲", exact: true }).click();
+  await expect(history.getByRole("heading", { name: "阿哲", exact: true })).toBeFocused();
+  await expect(history.getByText(/1 場遊玩 · 1 款遊戲/)).toBeVisible();
+
+  if (testInfo.project.name === "mobile") {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  }
+  const back = history.getByRole("button", { name: "返回玩家列表" });
+  if (await back.isVisible()) {
+    await back.click();
+    await expect(search).toBeFocused();
+  }
+  await page.getByRole("button", { name: "依場次", exact: true }).click();
+  await expect(page.getByRole("searchbox", { name: "搜尋遊玩紀錄" })).toBeVisible();
+});

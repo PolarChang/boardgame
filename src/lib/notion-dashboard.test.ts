@@ -83,17 +83,32 @@ it("resolves game names from the play relation's catalogue when the game wall us
   const page = (id: string, properties: object) => ({ id, object: "page", properties });
   query.mockImplementation(async ({ database_id }) => ({
     results: database_id === "plays"
-      ? [page("play", { Game: { type: "relation", relation: [{ id: "linked-game" }] } })]
+      ? [
+          page("play", {
+            "Play ID": { type: "title", title: [{ plain_text: "play_local_123" }] },
+            Game: { type: "relation", relation: [{ id: "linked-game" }] },
+            Players: { type: "relation", relation: [{ id: "player-1" }] },
+          }),
+          page("pending-play", { "Play ID": { type: "title", title: [{ plain_text: "pending:play_local_456" }] } }),
+        ]
       : database_id === "play-catalogue"
         ? [page("linked-game", { "Game Title": { type: "title", title: [{ plain_text: "Hegemony" }] } })]
-        : [],
+        : database_id === "players"
+          ? [page("player-1", { Name: { type: "title", title: [{ plain_text: "小林" }] } })]
+          : [],
     has_more: false,
   }));
   retrieve.mockResolvedValue({
     properties: { Game: { type: "relation", relation: { database_id: "play-catalogue" } } },
   });
   await expect(getDetailedPlayLogs()).resolves.toEqual([
-    expect.objectContaining({ id: "play", gameId: "linked-game", gameName: "Hegemony" }),
+    expect.objectContaining({
+      id: "play",
+      clientRecordId: "play_local_123",
+      gameId: "linked-game",
+      gameName: "Hegemony",
+      players: [expect.objectContaining({ playerId: "player-1", name: "小林", scoreRecorded: false })],
+    }),
   ]);
 });
 

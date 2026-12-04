@@ -1295,6 +1295,8 @@ export async function getDetailedPlayLogs(): Promise<PlayLog[]> {
   for (const playPage of playPages) {
     const props = playPage.properties;
     const playId = playPage.id;
+    const playTitle = extractTitle(props[PLAYS_PLAY_ID_PROP]);
+    if (playTitle.startsWith("pending:")) continue;
     const date = extractDateStart(props[PLAYS_DATE_PROP]);
     const gameIds = extractRelationIds(props[PLAYS_GAME_PROP]);
     const gameId = gameIds[0] || "";
@@ -1316,6 +1318,7 @@ export async function getDetailedPlayLogs(): Promise<PlayLog[]> {
         const playerName = playerNameMap.get(playerId) || "Unknown";
 
         players.push({
+          playerId: playerId || undefined,
           name: playerName,
           score,
           isWinner,
@@ -1328,6 +1331,8 @@ export async function getDetailedPlayLogs(): Promise<PlayLog[]> {
       for (const playerId of playerIds) {
         const playerName = playerNameMap.get(playerId) || "Unknown";
         players.push({
+          playerId,
+          scoreRecorded: false,
           name: playerName,
           score: 0,
           isWinner: false,
@@ -1338,6 +1343,7 @@ export async function getDetailedPlayLogs(): Promise<PlayLog[]> {
 
     logs.push({
       id: playId,
+      clientRecordId: /^play_[A-Za-z0-9_-]+$/.test(playTitle) ? playTitle : undefined,
       gameId,
       gameName,
       date,

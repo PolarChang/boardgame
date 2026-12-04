@@ -66,6 +66,8 @@ export interface PlayerScoreEntry {
 }
 
 export interface PlayLogPlayer {
+  playerId?: string;
+  scoreRecorded?: boolean;
   name: string;
   /** Legacy single score – kept for backward compatibility */
   score: number;
@@ -79,6 +81,7 @@ export interface PlayLogPlayer {
 
 export interface PlayLog {
   id: string;
+  clientRecordId?: string;
   gameId: string;
   gameName: string;
   date: string;
