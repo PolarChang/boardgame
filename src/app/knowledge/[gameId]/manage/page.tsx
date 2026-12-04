@@ -34,7 +34,7 @@ type History = { id: string; created_at: string; published_at: string | null };
 export default function EditorialManager() {
   const { gameId } = useParams<{ gameId: string }>();
   const base = `/api/rules/knowledge/games/${encodeURIComponent(gameId)}/editorial`;
-  const [text, setText] = useState(""), [password, setPassword] = useState(""), [url, setUrl] = useState("");
+  const [text, setText] = useState(""), [password, setPassword] = useState(""), [url, setUrl] = useState(""), [ytUrl, setYtUrl] = useState("");
   const [release, setRelease] = useState<Release | null>(null), [preview, setPreview] = useState<ReturnType<typeof parseEditorial> | null>(null);
   const [releaseUnavailable, setReleaseUnavailable] = useState(false);
   const [draft, setDraft] = useState(""), [confirmed, setConfirmed] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
@@ -170,6 +170,7 @@ export default function EditorialManager() {
       <aside className="space-y-5">
         <section className="card-euro rounded-lg p-5"><h2 className="font-semibold">管理員存取</h2><label className="mt-3 block text-sm">管理密碼<input type="password" autoComplete="off" className="input-euro mt-2 min-h-11 w-full rounded-lg px-3" value={password} onChange={e => setPassword(e.target.value)} /></label></section>
         <section className="card-euro rounded-lg p-5"><h2 className="font-semibold">從 Google Docs 讀取</h2><details className="text-xs text-ink-light"><summary className="min-h-11 cursor-pointer py-3">Google Docs 分享方式</summary><p className="break-all">將文件以檢視者分享給：boardgame-rules-run@boardgame-rules-507516.iam.gserviceaccount.com</p></details><label className="mt-3 block text-sm">文件連結<input type="url" className="input-euro mt-2 min-h-11 w-full rounded-lg px-3" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://docs.google.com/document/d/…" /></label><button disabled={busy || !url || (!password && !sessionActive)} className="btn-euro mt-3 min-h-11 rounded-lg disabled:opacity-50" onClick={() => void run(async () => { const data = await request("/google-doc", { url }); setIncoming(data.text); setNotice("文件已讀取，請檢查替換差異後套用。"); })}>手動讀取文件</button></section>
+        <section className="card-euro rounded-lg p-5"><h2 className="font-semibold">從 YouTube 教學影片整理</h2><p className="mt-1 text-xs leading-5 text-ink-light">貼上有字幕（含自動字幕）的 YouTube 教學影片，由本機地端模型自動整理成完整手冊草稿。</p><label className="mt-3 block text-sm">YouTube 連結<input type="url" className="input-euro mt-2 min-h-11 w-full rounded-lg px-3" value={ytUrl} onChange={e => setYtUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" /></label><button disabled={busy || !ytUrl || (!password && !sessionActive)} className="btn-euro mt-3 min-h-11 rounded-lg disabled:opacity-50" onClick={() => void run(async () => { const data = await request("/youtube", { url: ytUrl }); setIncoming(data.text); setNotice(`已從 YouTube 字幕（${data.language || "自動"}）整理出 ${data.rules || 0} 條重點規則，請檢查替換差異後套用。`); })}>{busy ? "地端整理中…" : "地端模型整理影片規則"}</button></section>
         <p className="text-sm leading-6 text-ink-light">目前正式版：{release === null ? "尚未載入" : release.version ? release.version.slice(0, 10) : "尚未發布"}</p>
       </aside>
     </div>

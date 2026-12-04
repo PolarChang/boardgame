@@ -42,6 +42,7 @@ const POST_EDITORIAL_SUBPATHS = [
   /^review$/,
   /^publish$/,
   /^google-doc$/,
+  /^youtube$/,
   /^ask$/,
   /^visuals\/(?:crop|upload-url|export)$/,
   /^community\/(?:contributions|comments|reports|review)$/,
