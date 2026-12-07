@@ -31,34 +31,18 @@ test("collection login manages an event, invitation signs up, player management 
   await expect(page.getByText("更換主辦人金鑰", { exact: true })).toHaveCount(0);
   await expect(page.getByText("每行一款桌遊", { exact: true })).toHaveCount(0);
   await page.getByText("建立場次", { exact: true }).click();
-  const create = page.getByRole("group").filter({ has: page.getByText("建立場次", { exact: true }) }).locator('form[data-action="create"]');
-  await create.getByLabel("活動名稱", { exact: true }).fill(title);
-  await create.getByLabel("區域", { exact: true }).fill("測試用台北");
-  await create.getByLabel("開始（台灣時間）", { exact: true }).fill("2099-01-02T18:00");
-  await create.getByLabel("結束", { exact: true }).fill("2099-01-02T22:00");
+  const create = page.locator('[data-schedule="schedule-create"]');
+  await create.getByLabel("場次名稱", { exact: true }).fill(title);
+  await create.getByLabel("地點", { exact: true }).fill("測試用台北");
+  await create.getByLabel("開始時間（台灣時間）", { exact: true }).fill("2099-01-02T18:00");
+  await create.getByText("其他場次設定", { exact: true }).click();
   await create.getByLabel("報名截止", { exact: true }).fill("2099-01-01T18:00");
-  await create.getByText("本場主打與場地資訊", { exact: true }).click();
-  if (!production) {
-    await page.route("**/api/games", route => route.fulfill({ json: [
-      { name: "四人策略測試", ownership: "Owned", minPlayers: 2, maxPlayers: 4, playTime: 90, complexity: 3 },
-      { name: "時間未知測試", ownership: "Owned", minPlayers: 2, maxPlayers: 4, complexity: 3 },
-      { name: "重度策略測試", ownership: "Owned", minPlayers: 2, maxPlayers: 4, playTime: 90, complexity: 4 },
-      { name: "雙人策略測試", ownership: "Owned", minPlayers: 2, maxPlayers: 2, playTime: 90, complexity: 3 },
-    ] }));
-    await create.getByRole("button", { name: "從收藏挑選" }).first().click();
-    await expect(create.getByLabel("遊玩人數")).toHaveValue("4");
-    await create.getByLabel("遊玩時間上限（分鐘）").selectOption("90");
-    await create.getByLabel("策略程度上限").selectOption("3");
-    await expect(create.getByRole("button", { name: /策略測試|時間未知測試/ })).toHaveCount(1);
-    await create.getByRole("button", { name: /四人策略測試/ }).click();
-    await expect(create.getByLabel("本場主打", { exact: true })).toHaveValue("四人策略測試");
-    await page.unroute("**/api/games");
-  }
-  await create.getByLabel("本場主打", { exact: true }).fill("伯明翰");
-  await create.getByLabel("備選遊戲", { exact: true }).fill("璀璨寶石");
-  await create.getByLabel("含教學預估分鐘", { exact: true }).fill("120");
   await create.getByLabel("鄰近捷運站或地標", { exact: true }).fill("台北車站");
-  await create.getByRole("button", { name: "儲存活動" }).click();
+  await create.getByLabel("主選遊戲", { exact: true }).fill("伯明翰");
+  await create.getByLabel("預計分鐘（含教學）", { exact: true }).fill("120");
+  await create.getByRole("button", { name: "＋ 加備選", exact: true }).click();
+  await create.getByLabel("備選遊戲", { exact: true }).fill("璀璨寶石");
+  await create.getByRole("button", { name: "儲存場次", exact: true }).click();
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "更新名單", exact: true }).click();
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
@@ -133,7 +117,7 @@ test("collection login manages an event, invitation signs up, player management 
   }
   await playerPage.screenshot({ path: `tmp/meeting-verification/player-${info.project.name}.png`, fullPage: true });
   await page.getByRole("button", { name: "更新名單", exact: true }).click();
-  await expect(page.getByText("整合驗收玩家 · 正取 · 中", { exact: true })).toBeVisible();
+  await expect(page.getByText(/整合驗收玩家 · 正取 · (?:中|偏好桌次：[^\n]+?)$/)).toBeVisible();
   await expect(playerPage.getByRole("heading", { name: "報名成功・正取" })).toBeVisible();
   if (!production) {
     await playerPage.goto("/");
@@ -170,7 +154,7 @@ test("collection login manages an event, invitation signs up, player management 
   }
   await page.getByRole("button", { name: "更新名單", exact: true }).click();
   if (production) {
-    await page.getByText("整合驗收玩家 · 正取 · 中 · 取消申請待確認", { exact: true }).click();
+    await page.getByText(/整合驗收玩家 · 正取 · (?:中|偏好桌次：[^\n]+?) · 取消申請待確認$/).click();
   } else {
     const overview = page.getByRole("region", { name: "場次總覽" });
     await expect(overview).toContainText("正取 1 人");
@@ -178,7 +162,7 @@ test("collection login manages an event, invitation signs up, player management 
   }
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "確認取消申請", exact: true }).click();
-  await expect(page.getByText("整合驗收玩家 · 取消 · 中", { exact: true })).toBeVisible();
+  await expect(page.getByText(/整合驗收玩家 · 取消 · (?:中|偏好桌次：[^\n]+?)$/)).toBeVisible();
   await playerPage.reload();
   await expect(playerPage.getByRole("heading", { name: "報名已取消" })).toBeVisible();
   if (!production) {
@@ -204,7 +188,7 @@ test("collection login manages an event, invitation signs up, player management 
     await page.getByRole("button", { name: "更新名單", exact: true }).click();
     await page.getByRole("button", { name: "處理同行變更 · 驗收同行" }).click();
     await page.getByRole("button", { name: "核准變更", exact: true }).click();
-    await expect(page.getByText("驗收替補 · 正取 · 中 · 同行", { exact: true })).toBeVisible();
+    await expect(page.getByText(/驗收替補 · 正取 · (?:中|偏好桌次：[^\n]+?) · 同行$/)).toBeVisible();
     await playerPage.reload();
     await expect(playerPage.getByText("驗收替補", { exact: true })).toBeVisible();
     const current = (await (await player.request.get(`${origin}/api/meet`)).json()).events.find((event: { id: string }) => event.id === eventId);
@@ -212,19 +196,19 @@ test("collection login manages an event, invitation signs up, player management 
     expect((await player.request.post(`${origin}/api/meet`, {
       data: { action: "editCompanion", event: eventId, row: companionId, kind: "remove" },
     })).status()).toBe(403);
-    await page.getByText("驗收替補 · 正取 · 中 · 同行", { exact: true }).click();
+    await page.getByText(/驗收替補 · 正取 · (?:中|偏好桌次：[^\n]+?) · 同行$/).click();
     await page.getByText("直接調整同行", { exact: true }).click();
     await page.getByLabel("替補暱稱", { exact: true }).fill("管理者替補");
     await page.getByRole("button", { name: "儲存換人", exact: true }).click();
-    await expect(page.getByText("管理者替補 · 正取 · 中 · 同行", { exact: true })).toBeVisible();
+    await expect(page.getByText(/管理者替補 · 正取 · (?:中|偏好桌次：[^\n]+?) · 同行$/)).toBeVisible();
     await playerPage.reload();
     await expect(playerPage.getByText("管理者替補", { exact: true })).toBeVisible();
 
 
     await test.step("Persist a payment, export CSV and restore an independent draft", async () => {
-      await page.getByText("管理者替補 · 正取 · 中 · 同行", { exact: true }).click();
+      await page.getByText(/管理者替補 · 正取 · (?:中|偏好桌次：[^\n]+?) · 同行$/).click();
       const registration = page.locator("details").filter({
-        has: page.locator("summary").getByText("管理者替補 · 正取 · 中 · 同行", { exact: true }),
+        has: page.locator("summary").getByText(/管理者替補 · 正取 · (?:中|偏好桌次：[^\n]+?) · 同行$/),
       }).locator('form[data-action="account"]');
       await registration.getByLabel("實收金額", { exact: true }).fill("123");
       await registration.getByRole("combobox", { name: /^出席/ }).selectOption("到場");
@@ -335,21 +319,21 @@ test("collection login manages an event, invitation signs up, player management 
         const queued = await readGroup();
         const leader = queued.rows.find((row: { groupLeader?: boolean }) => row.groupLeader);
         const promote = page.getByRole("button", { name: "已聯絡主揪，整團轉正取", exact: true });
-        await page.getByText("整合驗收玩家 · 候補 · 中 · 主揪", { exact: true }).click();
+        await page.getByText(/整合驗收玩家 · 候補 · (?:中|偏好桌次：[^\n]+?) · 主揪$/).click();
         await expect(promote).toHaveCount(0);
         const early = await adminPost({ action: "promote", event: groupEvent, row: leader.id });
         expect(early.status()).toBe(400);
         expect((await early.json()).error).toContain("空位不足");
         expect((await readGroup()).rows).toEqual(queued.rows);
 
-        await page.getByText("占位玩家一 · 正取 · 中", { exact: true }).click();
+        await page.getByText(/占位玩家一 · 正取 · (?:中|偏好桌次：[^\n]+?)$/).click();
         page.once("dialog", dialog => dialog.accept());
         await page.getByRole("button", { name: "取消這筆報名", exact: true }).filter({ visible: true }).click();
-        await expect(page.getByText("占位玩家一 · 取消 · 中", { exact: true })).toBeVisible();
-        const groupFold = page.locator("details").filter({ has: page.locator("summary").getByText("整合驗收玩家 · 候補 · 中 · 主揪", { exact: true }) });
+        await expect(page.getByText(/占位玩家一 · 取消 · (?:中|偏好桌次：[^\n]+?)$/)).toBeVisible();
+        const groupFold = page.locator("details").filter({ has: page.locator("summary").getByText(/整合驗收玩家 · 候補 · (?:中|偏好桌次：[^\n]+?) · 主揪$/) });
         if (!(await promote.isVisible())) await groupFold.locator("summary").click();
         await promote.click();
-        await expect(page.getByText("候補同行 · 正取 · 中 · 同行", { exact: true })).toBeVisible();
+        await expect(page.getByText(/候補同行 · 正取 · (?:中|偏好桌次：[^\n]+?) · 同行$/)).toBeVisible();
         const updated = await readGroup();
         expect(updated.rows.filter((row: { groupId?: string }) => row.groupId === leader.groupId).map((row: { status: string }) => row.status))
           .toEqual(["正取", "正取"]);
@@ -357,11 +341,11 @@ test("collection login manages an event, invitation signs up, player management 
         await expect(playerPage.getByRole("heading", { name: "報名成功・正取", exact: true })).toBeVisible();
         await laterPage.reload();
         await expect(laterPage.getByRole("heading", { name: "候補第 1 位", exact: true })).toBeVisible();
-        await page.getByText("候補同行 · 正取 · 中 · 同行", { exact: true }).click();
+        await page.getByText(/候補同行 · 正取 · (?:中|偏好桌次：[^\n]+?) · 同行$/).click();
         await page.getByText("直接調整同行", { exact: true }).filter({ visible: true }).click();
         page.once("dialog", dialog => dialog.accept());
         await page.getByRole("button", { name: "移除此同行者", exact: true }).click();
-        await expect(page.getByText("候補同行 · 取消 · 中 · 同行", { exact: true })).toBeVisible();
+        await expect(page.getByText(/候補同行 · 取消 · (?:中|偏好桌次：[^\n]+?) · 同行$/)).toBeVisible();
         const reduced = await readGroup();
         expect(reduced.count).toBe(2);
         expect(reduced.rows.find((row: { id: string }) => row.id === leader.id).status).toBe("正取");

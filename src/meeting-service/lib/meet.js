@@ -54,7 +54,7 @@ function computeMemberStats(db){
 function projectTables(e){
  const active=positive(e);
  return (e.tables||[]).map(t=>({
-  id:t.id,name:t.name,game:t.game||'',capacity:t.capacity,
+  id:t.id,name:t.name,game:t.game||'',capacity:t.capacity,minutes:t.minutes||0,backups:t.backups||[],
   selectedCount:active.filter(r=>r.preferredTable===t.id).length,
  }));
 }
@@ -133,17 +133,23 @@ function eventFeeInput(value){
  assert(Number.isInteger(amount)&&amount>=0&&amount<=100000,'費用須為 0 至 100000 元');
  return amount;
 }
+function parsePlanMinutes(value){
+ const minutes=Number(value||0);
+ assert(Number.isInteger(minutes)&&minutes>=0&&minutes<=1440,'預計時長須為 0 至 1440 分鐘');
+ return minutes;
+}
 function parseEventTables(input,existingTables=[]){
  if(input===undefined)return undefined;
  assert(Array.isArray(input)&&input.length<=8,'最多設定 8 桌');
  const existing=Array.isArray(existingTables)?existingTables:[];
- const used=new Set();
+ const used=new Set(),names=new Set();
  const norm=value=>clean(value,40).normalize('NFKC').toLowerCase();
  return input.map(item=>{
   const name=clean(item?.name,40);
   const game=clean(item?.game,120);
   const seats=Number(item?.capacity??4);
-  assert(name,'桌次名稱不可空白');
+  assert(name&&!names.has(norm(name)),'桌次名稱不可空白或重複');
+  names.add(norm(name));
   assert(Number.isInteger(seats)&&seats>=1&&seats<=10,'每桌人數須為 1 至 10 位');
   let id=clean(item?.id,64);
   if(id&&used.has(id))id='';
@@ -154,7 +160,16 @@ function parseEventTables(input,existingTables=[]){
   }
   if(!id)id=randomUUID();
   used.add(id);
-  return {id,name,game,capacity:seats};
+  const previous=existing.find(table=>table.id===id);
+  const minutes=parsePlanMinutes(item.minutes??previous?.minutes);
+  const backupInput=item.backups??previous?.backups??[];
+  assert(Array.isArray(backupInput)&&backupInput.length<=8,'每桌最多設定 8 款備選遊戲');
+  const backups=backupInput.map(backup=>{
+   const game=clean(backup?.game,120);
+   assert(game,'請填寫備選遊戲名稱');
+   return {game,minutes:parsePlanMinutes(backup.minutes)};
+  });
+  return {id,name,game,capacity:seats,...(minutes?{minutes}:{}),...(backups.length?{backups}:{} )};
  });
 }
 function eventDetails(b,existingTables=[]){
@@ -351,14 +366,33 @@ function mutate(db,action,b,uid,admin,notifications=[]){
  const e=db.events.find(v=>v.id===b.event);assert(e,'找不到場次');
  if(action==='edit'){
  const fields=timetable(b);
+ const details=eventDetails(b,e.tables||[]);
+ const assignments=details.tables?positive(e).map(row=>[row,assignedTable(e,row)]):[];
+ if(details.tables){
+  for(const table of e.tables||[]){
+   const assigned=assignments.filter(([,current])=>current?.id===table.id).length;
+   const next=details.tables.find(candidate=>candidate.id===table.id);
+   assert(!assigned||(next&&next.capacity>=assigned),'請先移出多餘玩家，再縮減或移除「'+table.name+'」');
+  }
+ }
  const seats=eventCapacity(b.capacity??capacity(e));
  const min=eventMinPlayers(b.minPlayers??e.minPlayers,seats);
  assert(positive(e).length<=seats&&waiting(e).every(row=>party(e,row).length<=seats),'名額不可少於已正取人數或既有候補團體');
  if(e.deadline!==fields.deadline)delete e.cutoff;
- if(e.start!==fields.start||e.end!==fields.end||e.area!==fields.area||b.draft){
+ if(e.start!==fields.start||(!b.tableSchedule&&e.end!==fields.end)||e.area!==fields.area||b.draft){
  delete e.confirmed;delete e.published;
  }
- Object.assign(e,fields,eventDetails(b,e.tables||[]),{draft:!!b.draft,capacity:seats,minPlayers:min});e.log.push('活動資料已更新');return
+ for(const [row,previous] of assignments){
+  if(!previous)continue;
+  const next=details.tables.find(table=>table.id===previous.id);
+  if(next.name!==previous.name||next.game!==previous.game){
+   const previousLabel=previous.name+(previous.game?'｜'+previous.game:'');
+   const nextLabel=next.name+(next.game?'｜'+next.game:'');
+   row.table=row.table===previousLabel||row.table===previous.name
+    ?nextLabel:next.name+row.table.trim().slice(previous.name.length);
+  }
+ }
+ Object.assign(e,fields,details,{draft:!!b.draft,capacity:seats,minPlayers:min});e.log.push('活動資料已更新');return
  }
  if(action==='setLineup'){
  assert(!(e.closed||e.done),'本場已關閉');
