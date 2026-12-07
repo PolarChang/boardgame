@@ -18,7 +18,7 @@ body{background:#f4efe3;color:#2b2620}header{border-color:#d9c9ad}.brand{font:60
 .roster-chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:#f2ebdc;border:1px solid #dfd2bb;font-size:14px}.chip.wait{background:#f7f4ec;border-style:dashed;color:#5c5347}.badge{font-size:12px;padding:1px 6px;border-radius:6px;background:#dfe8dc;color:#1e4a38}
 .wish-list{list-style:none;padding:0;margin:8px 0}.wish-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #e6dfd0}.wish-item:first-child{border-top:0}.wish-actions{display:flex;align-items:center;gap:6px;flex:none}
 .table-card,.showcase-card{background:#f7f2e7;border:1px solid #dfd2bb;border-radius:10px;padding:12px}.table-card h3,.showcase-card h3{margin:0 0 4px;font-size:16px}
-.stats-tag{font-size:13px;color:#526157;margin-left:6px}.roster-player{display:flex;align-items:flex-start;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}.roster-player>details{order:-1;flex:1 1 24rem;min-width:0;overflow-wrap:anywhere}.roster-player>.plan-actions button{margin:0}.roster-player>.plan-actions form{margin:0}
+.stats-tag{font-size:13px;color:#526157;margin-left:6px}.roster-group{margin:.8rem 0}.roster-group h3{margin:0;padding:.35rem .5rem;font-size:.95rem;color:#655643}.roster-player{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:0 .65rem;align-items:start;border-top:1px solid #dfd2bb;padding:.55rem .5rem;overflow-wrap:anywhere}.roster-player>strong,.roster-player>.roster-state{padding-top:.3rem}.roster-player .roster-state{color:#655643}.roster-actions{margin:0}.roster-actions[open]{display:contents}.roster-controls:has(.roster-actions[open]){display:contents}.roster-controls:has(.roster-actions[open])>.roster-promote{justify-self:end}.roster-controls:has(.roster-promote)>.roster-actions[open]>summary{grid-column:3}.roster-action-panel{min-width:0}.roster-actions>summary{list-style:none;justify-self:end;text-align:center;min-width:2.75rem;border:1px solid #cdbd9f;border-radius:6px;padding:.25rem .5rem}.roster-actions>summary::-webkit-details-marker{display:none}.roster-actions>summary:focus-visible{outline:2px solid #385648;outline-offset:2px}.roster-action-panel{grid-column:1/-1;margin-top:.45rem;padding:.6rem .7rem;background:#f3eddf;border-radius:8px}.roster-action-panel form{margin:0}.roster-action-panel>.plan-actions>form{width:auto}.roster-action-panel>details{margin:.4rem 0 0}.roster-promote{margin:0}.roster-controls{display:flex;align-items:center;justify-content:flex-end;gap:.3rem;flex-wrap:wrap}.roster-notice{display:block;font-size:.85em;color:#873d30}@media(max-width:480px){.roster-player{grid-template-columns:minmax(0,1fr) auto}.roster-player>.roster-state{grid-column:1;grid-row:2;padding-top:0}.roster-player>.roster-controls{grid-column:2;grid-row:1/span 2}.roster-controls:has(.roster-actions[open])>.roster-promote,.roster-controls:has(.roster-actions[open]) .roster-actions>summary{grid-column:2}.roster-controls:has(.roster-promote)>.roster-actions[open]>summary{grid-column:2}}
 .plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.5rem 1rem}.plan-list{display:grid;gap:.75rem}.plan-heading,.plan-actions{display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap}.plan-actions{justify-content:flex-start}.plan-card{min-width:0}.plan-card :is(h3,h4){margin:.35rem 0}.backup-plan{display:grid;grid-template-columns:2fr 1fr auto;gap:.5rem;align-items:end}.table-roster{border-top:1px solid var(--line,#ddd);margin-top:.6rem;padding-top:.45rem}.schedule-workspace>form{margin-bottom:.5rem}.managed-event{display:grid;gap:1rem}.managed-event>section,.managed-event>.event-actions{border:0;border-top:1px solid #d9c9ad;border-radius:0;padding:1rem 0 0;margin:0;background:transparent}.managed-event h1{margin:.15rem 0}.managed-event .event-summary{margin:0}.managed-event .event-actions form{margin:0}.event-actions [role=status]:empty{display:none}@media(max-width:480px){.backup-plan{grid-template-columns:1fr 1fr}.backup-plan button{justify-self:start}}
 .schedule-game:has(.collection-picker:not([hidden])){grid-column:1/-1}.schedule-game .collection-picker{min-width:0}.table-roster fieldset{display:flex;gap:.25rem 1rem;flex-wrap:wrap;min-width:0}.table-roster fieldset label{overflow-wrap:anywhere}
 </style>
@@ -516,16 +516,40 @@ function companionEditor(row){
  if(e.closed||e.done||!leader||row===leader||row.status==='取消'||row.status!==leader.status||leader.cancellationRequestedAt||row.changeRequest||row.paid||row.attend)return '';
  return fold('替換同行者',form('editCompanion',hidden('row',row.id)+hidden('kind','replace')+field('name','替補暱稱'),'儲存換人'));
 }
-for(const r of e.rows){
- const roleLabel=ROLE_LABELS[r.teachingRole]?' · '+ROLE_LABELS[r.teachingRole]:'';
- const preferredTable=tableById.get(r.preferredTable)?.name;
- const assignedTable=r.status==='正取'?(r.table||'尚未安排'):'不適用';
- const promote=r===wait[0]&&!r.cancellationRequestedAt&&active.length+(r.groupId?wait.filter(member=>member.groupId===r.groupId).length:1)<=e.capacity&&!e.closed&&!e.done;
- const summary=esc(r.name)+' · '+esc(r.status)+' · 偏好桌次：'+esc(preferredTable||'未指定')
-  +' · 已安排桌次：'+esc(assignedTable)+' · '+esc(r.attend||'待點名')
-  +' · 實收 NT$'+esc(r.paid||0)+'／應收 NT$'+esc(dues(r));
- html+='<div class="roster-player">'+'<div class="plan-actions">'+cancellationControl(r)+(promote?button('promote',r.groupId?'整團轉正取':'轉正取',r.id):'')+'</div>'+fold(summary+(r.groupId?(r.groupLeader?' · 主揪':' · 同行'):'')+(r.cancellationRequestedAt?' · 取消申請待確認':''),(r.changeRequest?'<p>同行變更待核准：'+(r.changeRequest.kind==='remove'?'減少一位':'更換為 '+esc(r.changeRequest.name))+'</p>'+button('approveChange','核准變更',r.id)+button('rejectChange','駁回變更',r.id):'')+'<p>報名偏好：'+esc(r.pref||'未填')+esc(roleLabel)+'</p><p>許願遊戲：'+esc(r.wish||'未填')+memberStatsLabel(r.uid)+'</p><p>'+esc(r.at)+' '+esc(members[r.uid]?.contact)+'</p>'+companionEditor(r)+form('account',hidden('row',r.id)+'<label>出席<select name="attend">'+['待點名','到場','缺席'].map(x=>'<option '+(r.attend===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+field('due','應收金額',r.due??(r.status==='正取'?eventFee:0),'number')+field('paid','實收金額',r.paid,'number'),'儲存出席與收款'))+'</div>';
+function registrationRow(row,position){
+ const promote=row===wait[0]&&!row.cancellationRequestedAt&&active.length+(row.groupId?wait.filter(member=>member.groupId===row.groupId).length:1)<=e.capacity&&!e.closed&&!e.done;
+ const preferred=tableById.get(row.preferredTable)?.name;
+ const role=ROLE_LABELS[row.teachingRole];
+ const action=cancellationControl(row);
+ const change=row.changeRequest&&!e.closed&&!e.done
+  ?'<p>同行變更待核准：'+(row.changeRequest.kind==='remove'?'減少一位':'更換為 '+esc(row.changeRequest.name))+'</p>'
+   +button('approveChange','核准變更',row.id)+button('rejectChange','駁回變更',row.id):'';
+ const account=form('account',hidden('row',row.id)+'<label>出席<select name="attend">'
+  +['待點名','到場','缺席'].map(value=>'<option '+((row.attend||'待點名')===value?'selected':'')+'>'+value+'</option>').join('')+'</select></label>'
+  +field('due','應收金額',dues(row),'number')+field('paid','實收金額',row.paid??0,'number'),'儲存出席與收款');
+ const info='<p>報名偏好：'+esc(row.pref||'未填')+(role?' · '+esc(role):'')+'</p><p>偏好桌次：'+esc(preferred||'未指定')
+  +'</p><p>許願遊戲：'+esc(row.wish||'未填')+memberStatsLabel(row.uid)+'</p><p>'+esc(row.at)+' '+esc(members[row.uid]?.contact)+'</p>';
+ const table=tableById.get(row.assignedTableId)?.name||(row.table?'桌次待核對':'未分桌');
+ const stateLabel=row.status==='正取'?esc(table)+' · '+esc(row.attend||'待點名'):row.status==='候補'?'第 '+position+' 位':'已取消';
+ return '<div class="roster-player" data-registration-id="'+esc(row.id)+'"><strong>'+esc(row.name)
+  +(row.cancellationRequestedAt?'<small class="roster-notice">取消待確認</small>':row.changeRequest?'<small class="roster-notice">同行變更待確認</small>':'')
+  +'</strong><span class="roster-state">'+stateLabel+'</span><div class="roster-controls">'
+  +(promote?button('promote',row.groupId?'整團轉正取':'轉正取',row.id):'')
+  +'<details class="roster-actions" name="registration-actions"><summary aria-label="'+esc(row.name)+'的操作">⋯</summary><div class="roster-action-panel">'
+  +(action||change?'<div class="plan-actions">'+action+change+'</div>':'')
+  +(row.groupId?'<p>'+(row.groupLeader?'團體主揪':'同行者')+'</p>':'')
+  +fold('出席與收款',account)+fold('報名資料',info)+companionEditor(row)+'</div></details></div></div>';
 }
+function rosterGroup(label,rows){
+ return rows.length?'<div class="roster-group"><h3>'+esc(label)+'</h3>'+rows.map((row,index)=>registrationRow(row,index+1)).join('')+'</div>':'';
+}
+html+=rosterGroup('未分桌',active.filter(row=>!row.assignedTableId&&!row.table));
+for(const table of tableById.values())html+=rosterGroup(table.name,active.filter(row=>row.assignedTableId===table.id));
+html+=rosterGroup('桌次待核對',active.filter(row=>row.table&&!tableById.has(row.assignedTableId)));
+if(!active.length)html+='<p class="muted">目前沒有正取玩家。</p>';
+html+=rosterGroup('候補',wait);
+const cancelled=e.rows.filter(row=>row.status==='取消');
+if(cancelled.length)html+='<details class="roster-group"><summary>已取消（'+cancelled.length+'）</summary>'+cancelled.map(row=>registrationRow(row)).join('')+'</details>';
 html+=fold('匯出',button('csv','下載名單 CSV')+(active.length?' <a class="map-link" href="'+esc(playLogUrl(e))+'">轉為遊玩紀錄（Dashboard）</a>':''))+'</section>';
 html+='<div class="event-actions"><div class="plan-actions"><button type="submit" form="schedule-edit">儲存場次</button>';
 if(!e.closed&&!e.done&&!e.draft){
