@@ -76,6 +76,14 @@ function publicShowcase(db,now=Date.now()){
    })),
  };
 }
+function assignedTable(event,row){
+ const label=typeof row.table==='string'?row.table.trim():'';
+ if(!label)return undefined;
+ const tables=event.tables||[];
+ return tables.find(table=>table.name===label)
+  ||tables.filter(table=>label.startsWith(table.name)&&/^[｜|]/.test(label.slice(table.name.length).trimStart()))
+   .sort((a,b)=>b.name.length-a.name.length)[0];
+}
 function project(db,admin,uid){
  const voterKey=uid||(admin?'__admin__':'');
  return {admin,catalog:db.catalog||[],profile:db.members[uid],...(admin?{members:db.members,memberStats:computeMemberStats(db)}:{}),
@@ -93,7 +101,7 @@ function project(db,admin,uid){
  })).sort((a,b)=>b.voteCount-a.voteCount);
  return {...basic,capacity:capacity(e),minPlayers:minPlayers(e),fee:eventFee(e),count:positive(e).length,waiting:rows.filter(r=>r.status==='候補').length,
  attendees,wishes,tables:projectTables(e),
- ...(admin||qualified?{address,travel,gameNotes,arrivalContact,teachingStart}:{}),...(admin?{rows,gatheringPageId:db.notionGatherings?.[e.id]}:{}),
+ ...(admin||qualified?{address,travel,gameNotes,arrivalContact,teachingStart}:{}),...(admin?{rows:rows.map(row=>({...row,assignedTableId:assignedTable(e,row)?.id})),gatheringPageId:db.notionGatherings?.[e.id]}:{}),
  me:me?{status:me.status,pref:me.pref,wish:me.wish||'',teachingRole:me.teachingRole||'',preferredTable:me.preferredTable||'',table:qualified?me.table:'',
  cancellationRequested:!!me.cancellationRequestedAt,
  ...(companions.length?{companions}:{}),...(removedCompanions.length?{removedCompanions}:{}),
@@ -378,6 +386,42 @@ function mutate(db,action,b,uid,admin,notifications=[]){
  }
  assert(!(e.closed||e.done)||action==='account','本場已關閉');
  const active=positive(e),wait=waiting(e),row=e.rows.find(r=>r.id===b.row);
+ if(action==='editTableRoster'){
+  const table=(e.tables||[]).find(entry=>entry.id===b.tableId);
+  assert(table,'找不到本桌，請更新名單後再操作');
+  assert(['add','rename','replace','remove'].includes(b.kind),'無效的名單操作');
+  const occupants=active.filter(entry=>assignedTable(e,entry)?.id===table.id);
+  if(b.kind!=='add'){
+   assert(occupants.includes(row),'這位玩家已離開本桌，請更新名單');
+   assert(row.name===b.previousName,'玩家名稱已更新，請重新讀取名單');
+  }
+  if(b.kind==='remove'){row.table='';return}
+  const name=clean(b.name,40);
+  if(b.kind==='rename'){
+   assert(typeof b.name==='string'&&b.name.trim().length<=40&&name,'請輸入 1 至 40 字的暱稱');
+   assert(!row.groupId||!party(e,row).some(member=>member!==row&&member.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()),'同團暱稱不可重複');
+   row.name=name;
+   return;
+  }
+  if(b.kind==='add')assert(occupants.length<table.capacity,'本桌已滿');
+  let incoming;
+  if(b.playerId){
+   assert(!name,'請選擇已報名玩家或輸入新暱稱，擇一即可');
+   incoming=active.find(entry=>entry.id===b.playerId);
+   assert(incoming&&incoming!==row&&!clean(incoming.table),'這位玩家已分桌或不在正取名單');
+  }else{
+   assert(typeof b.name==='string'&&b.name.trim().length<=40&&name,'請選擇未分桌玩家，或輸入新玩家暱稱');
+   assert(active.length<capacity(e),'本場已滿，請選擇已報名的未分桌玩家');
+   assert(!wait.length,'有玩家正在候補，請先依順序遞補');
+   assert(!active.some(entry=>entry.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()),'已有同名正取玩家，請選擇名單中的玩家');
+   incoming={id:randomUUID(),uid:randomUUID(),name,status:'正取',pref:'',wish:'',at:new Date().toISOString(),paid:0};
+   e.rows.push(incoming);
+  }
+  incoming.table=table.name+(table.game?'｜'+table.game:'');
+  if(b.kind==='replace')row.table='';
+  if(positive(e).length>=minPlayers(e))e.reached=true;
+  return;
+ }
  if(action==='voteWish'){
  assert(!e.draft,'草稿場次不可許願');
  const voter=uid||(admin?'__admin__':'');

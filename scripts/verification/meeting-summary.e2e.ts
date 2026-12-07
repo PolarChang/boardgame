@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { clubHandler } from "../../src/meeting-service/lib/meet.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -111,4 +113,143 @@ test("dashboard prefills AddPlayLogModal from meeting post-game link", async ({ 
   await expect(dialog.getByRole("textbox", { name: "遊玩地點" })).toHaveValue("台北大安");
   await expect(dialog.getByRole("textbox", { name: "玩家 1 名稱" })).toHaveValue("小明");
   await expect(dialog.getByRole("textbox", { name: "玩家 2 名稱" })).toHaveValue("小美");
+});
+
+test("organizer edits a seated player's assignment from the roster", async ({ page }) => {
+  const rows = [
+    { id: "first", name: "阿明", status: "正取", preferredTable: "a", table: "B 桌", paid: 100 },
+    { id: "second", name: "小美", status: "正取", table: "A 桌" },
+    { id: "waiting", name: "候補玩家", status: "候補" },
+    { id: "cancelled", name: "取消玩家", status: "取消" },
+  ];
+  const event = {
+    id: "roster", title: "分桌驗收", area: "台北", start: "2099-04-05T14:00", end: "2099-04-05T20:00",
+    deadline: "2099-04-04T18:00", capacity: 4, minPlayers: 2, count: 2, waiting: 1, published: true,
+    address: "測試地址", log: [], wishes: [], attendees: [], tables: [{ id: "a", name: "A 桌" }, { id: "b", name: "B 桌" }], rows,
+  };
+  await page.route("**/meet/index.html?manage", route => route.fulfill({
+    contentType: "text/html; charset=utf-8",
+    body: meetHtml,
+  }));
+  await page.route("**/api/games", route => route.fulfill({ json: [] }));
+  let rejected = false;
+  const submissions: unknown[] = [];
+  await page.route("**/api/meet", async route => {
+    if (route.request().method() === "POST") {
+      const payload = route.request().postDataJSON();
+      submissions.push(payload);
+      if (!rejected) {
+        rejected = true;
+        await route.fulfill({ status: 500, json: { error: "公布失敗，請重試" } });
+        return;
+      }
+      rows[0].table = payload.tables.first;
+    }
+    await route.fulfill({ json: { admin: true, events: [event], members: {}, selected: event.id } });
+  });
+  await page.goto("/meet/index.html?manage");
+  await expect(page.locator("summary").filter({ hasText: "偏好桌次：A 桌 · 已安排桌次：B 桌" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /編輯 (候補玩家|取消玩家) 的分桌/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "編輯 阿明 的分桌" }).click();
+  const assignment = page.getByLabel("阿明 的桌次、遊戲與教學者");
+  await expect(assignment).toBeFocused();
+  const publish = page.getByRole("button", { name: "公布集合地址與全場分桌" });
+  await assignment.fill("");
+  await publish.click();
+  await expect(assignment).toBeFocused();
+  expect(submissions).toHaveLength(0);
+  await assignment.fill("A 桌｜改派");
+  const publishStatus = page.locator('form[data-action="publish"]').getByRole("status");
+  await publish.click();
+  await expect(publishStatus).toHaveText("公布失敗，請重試");
+  await expect(assignment).toHaveValue("A 桌｜改派");
+  await publish.click();
+  await expect(publishStatus).toBeVisible();
+  await expect(publishStatus).toHaveText("已公布集合地址與全場分桌");
+  expect(submissions[1]).toMatchObject({
+    action: "publish", event: "roster", address: "測試地址", tables: { first: "A 桌｜改派", second: "A 桌" },
+  });
+  await page.reload();
+  await expect(page.locator("summary").filter({ hasText: "已安排桌次：A 桌｜改派" })).toBeVisible();
+});
+test("organizer manages each table through the meeting service and reloads saved seats", async ({ page }) => {
+  const bridge = "isolated-roster-test";
+  process.env.MEETING_ADMIN_BRIDGE_SECRET = bridge;
+  const original = {
+    id: "original", uid: "original-uid", name: "阿明", status: "正取", table: "A 桌｜伯明翰",
+    paid: 100, attend: "到場",
+  };
+  const memberToken = "a".repeat(64);
+  const event = {
+    id: "roster", title: "各桌名單驗收", area: "台北", start: "2099-04-05T14:00", end: "2099-04-05T20:00",
+    deadline: "2099-04-04T18:00", capacity: 5, minPlayers: 2, published: true, address: "測試地址", log: [],
+    tables: [{ id: "a", name: "A 桌", game: "伯明翰", capacity: 2 }, { id: "b", name: "B 桌", capacity: 2 }],
+    rows: [original, { id: "other", uid: "other-uid", name: "小美", status: "正取", paid: 0 }],
+  };
+  let stored = JSON.stringify({ members: { [createHash("sha256").update(memberToken).digest("hex")]: { active: true } }, events: [event] });
+  const handler = clubHandler("fake-blob", {
+    get: async () => ({ stream: stored, blob: { etag: "test-version" } }),
+    put: async (_path: string, contents: string) => { stored = contents; },
+  });
+  async function call(method: string, body: unknown, admin: boolean) {
+    let status = 200;
+    let json: unknown;
+    const res = {
+      setHeader: () => undefined,
+      status: (code: number) => { status = code; return res; },
+      json: (value: unknown) => { json = value; },
+    };
+    await handler({
+      method, url: "/api/meet", body,
+      headers: admin ? { "x-meeting-admin": bridge } : { cookie: "club=" + memberToken },
+    }, res);
+    return { status, json };
+  }
+  expect((await call("POST", { action: "editTableRoster", event: "roster", kind: "add", tableId: "a", name: "未授權" }, false)).status).toBe(403);
+  await page.route("**/meet/index.html?manage", route => route.fulfill({
+    contentType: "text/html; charset=utf-8", body: meetHtml,
+  }));
+  await page.route("**/api/games", route => route.fulfill({ json: [] }));
+  await page.route("**/api/meet", async route => {
+    const request = route.request();
+    await route.fulfill(await call(request.method(), request.method() === "POST" ? request.postDataJSON() : undefined, true));
+  });
+  await page.goto("/meet/index.html?manage");
+  const table = page.locator('[data-table-roster="a"]');
+  await expect(table.getByText("1／2 席")).toBeVisible();
+  await table.getByText("管理 阿明", { exact: true }).click();
+  await table.getByLabel("暱稱", { exact: true }).fill("阿明改名");
+  await table.getByRole("button", { name: "儲存改名" }).click();
+  await expect(table.getByText("管理 阿明改名", { exact: true })).toBeVisible();
+
+  await table.getByText("加入玩家", { exact: true }).click();
+  await table.getByRole("textbox", { name: "新玩家暱稱（選填）" }).fill("新玩家");
+  await table.getByRole("button", { name: "加入本桌" }).click();
+  await expect(table.getByText("2／2 席")).toBeVisible();
+  await expect(table.getByText("加入玩家", { exact: true })).toHaveCount(0);
+  expect((await call("POST", { action: "editTableRoster", event: "roster", kind: "add", tableId: "a", playerId: "other" }, true)).status).toBe(400);
+
+  await table.getByText("管理 阿明改名", { exact: true }).click();
+  await table.locator("summary:visible").filter({ hasText: /^換人$/ }).click();
+  await table.getByRole("combobox", { name: "選擇已報名的未分桌玩家" }).selectOption("other");
+  page.once("dialog", dialog => dialog.accept());
+  await table.getByRole("button", { name: "確認換人" }).click();
+  await expect(table.getByText("管理 小美", { exact: true })).toBeVisible();
+  await expect(page.getByText("未分桌：阿明改名", { exact: true })).toBeVisible();
+
+  await table.getByText("管理 小美", { exact: true }).click();
+  const remove = table.getByRole("button", { name: "從本桌移除" });
+  page.once("dialog", dialog => dialog.dismiss());
+  await remove.click();
+  await expect(table.getByText("管理 小美", { exact: true })).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await remove.click();
+  await expect(table.getByRole("status")).toHaveText("已移到未分桌名單");
+
+  await page.reload();
+  await expect(table.getByText("1／2 席")).toBeVisible();
+  await expect(table.getByText("管理 新玩家", { exact: true })).toBeVisible();
+  expect(JSON.parse(stored).events[0].rows.find((row: { id: string }) => row.id === "original")).toMatchObject({
+    ...original, name: "阿明改名", table: "",
+  });
 });
