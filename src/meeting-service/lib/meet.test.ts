@@ -68,6 +68,19 @@ describe("meeting roles and existing registrations", () => {
     expect((await call()).statusCode).toBe(401);
     expect((await call(undefined, {}, false, restored.body.invite)).body.events[0].me.status).toBe("正取");
   });
+  it("publishes saved assignments with no address and leaves unassigned players pending", async () => {
+    const event = "existing-event";
+    expect((await call("join", { event, companions: ["同行"], pref: ["中"] })).statusCode).toBe(200);
+    db.events[0].rows[0].table = "A 桌｜遊戲";
+    const legacy = await call("publish", { event, tables: {} }, true);
+    expect(legacy.statusCode).toBe(400);
+    const published = await call("publish", {
+      event, useSavedTables: true, address: "", tables: { [db.events[0].rows[0].id]: "不可覆寫" },
+    }, true);
+    expect(published.statusCode).toBe(200);
+    expect((await call()).body.events[0]).toMatchObject({ published: true, address: "", me: { table: "A 桌｜遊戲" } });
+    expect(db.events[0].rows[1].table).toBeUndefined();
+  });
   it("keeps a requested cancellation seated until the organizer approves it", async () => {
     await call("join", { event: "existing-event", pref: ["中"] });
     const row = db.events[0].rows[0];

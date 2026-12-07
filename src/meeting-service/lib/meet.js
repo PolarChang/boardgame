@@ -603,7 +603,7 @@ function mutate(db,action,b,uid,admin,notifications=[]){
  for(const member of group){member.status='正取';delete member.due}
  notifications.push({type:'promote',eventId:e.id,title:e.title,rowId:row.id,at:new Date().toISOString()});
  }
- else if(action==='publish'){assert(active.every(r=>clean(b.tables?.[r.id])),'請完成各席分桌');Object.assign(e,{published:true,address:clean(b.address),travel:clean(b.travel),gameNotes:clean(b.gameNotes,2000)});for(const field of ['arrivalContact','teachingStart'])if(Object.hasOwn(b,field))e[field]=clean(b[field]);for(const r of active)r.table=clean(b.tables[r.id]);e.log.push('集合地址與分桌已公布');notifications.push({type:'publish',eventId:e.id,title:e.title,at:new Date().toISOString()})}
+ else if(action==='publish'){if(b.useSavedTables!==true)assert(active.every(r=>clean(b.tables?.[r.id])),'請完成各席分桌');Object.assign(e,{published:true,address:clean(b.address),travel:clean(b.travel),gameNotes:clean(b.gameNotes,2000)});for(const field of ['arrivalContact','teachingStart'])if(Object.hasOwn(b,field))e[field]=clean(b[field]);if(b.useSavedTables!==true)for(const r of active)r.table=clean(b.tables[r.id]);e.log.push('集合地址與分桌已公布');notifications.push({type:'publish',eventId:e.id,title:e.title,at:new Date().toISOString()})}
  else if(action==='account'){assert(row,'找不到玩家');const due=Number(b.due),paid=Number(b.paid);assert([due,paid].every(n=>Number.isInteger(n)&&n>=0&&n<=100000),'金額無效');Object.assign(row,{due,paid,attend:clean(b.attend)})}
  else if(action==='stop'){e.closed=true;e.log.push('活動已停辦')}
  else if(action==='finish')e.done=true;
