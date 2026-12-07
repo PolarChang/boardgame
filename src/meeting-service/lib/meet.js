@@ -114,7 +114,7 @@ function timetable(b){
  assert(result.title&&Number.isFinite(time(result.start))&&(!result.end||time(result.start)<time(result.end))&&(!result.deadline||time(result.deadline)<=time(result.start)),'請確認草稿名稱與時間');
  return result;
  }
- assert(result.title&&result.area&&time(result.deadline)<=time(result.start)&&time(result.start)<time(result.end),'請確認名稱、地區與時間');return result;
+ assert(result.title&&time(result.deadline)<=time(result.start)&&time(result.start)<time(result.end),'請確認名稱與時間');return result;
 }
 function eventCapacity(value){
  const count=Number(value??6);
@@ -368,7 +368,7 @@ function mutate(db,action,b,uid,admin,notifications=[]){
  const fields=timetable(b);
  const details=eventDetails(b,e.tables||[]);
  const assignments=details.tables?positive(e).map(row=>[row,assignedTable(e,row)]):[];
- if(details.tables){
+ if(details.tables&&b.tableRosters===undefined){
   for(const table of e.tables||[]){
    const assigned=assignments.filter(([,current])=>current?.id===table.id).length;
    const next=details.tables.find(candidate=>candidate.id===table.id);
@@ -383,7 +383,7 @@ function mutate(db,action,b,uid,admin,notifications=[]){
  delete e.confirmed;delete e.published;
  }
  for(const [row,previous] of assignments){
-  if(!previous)continue;
+  if(!previous||b.tableRosters!==undefined)continue;
   const next=details.tables.find(table=>table.id===previous.id);
   if(next.name!==previous.name||next.game!==previous.game){
    const previousLabel=previous.name+(previous.game?'｜'+previous.game:'');
@@ -392,7 +392,41 @@ function mutate(db,action,b,uid,admin,notifications=[]){
     ?nextLabel:next.name+row.table.trim().slice(previous.name.length);
   }
  }
- Object.assign(e,fields,details,{draft:!!b.draft,capacity:seats,minPlayers:min});e.log.push('活動資料已更新');return
+ if(b.tableRosters!==undefined&&b.rosterRenames!==undefined){
+  assert(Array.isArray(b.rosterRenames)&&b.rosterRenames.length<=20,'無效的玩家暱稱更新');
+  for(const rename of b.rosterRenames){
+   const [,table]=assignments.find(([row])=>row.id===rename?.row)||[];
+   assert(table,'玩家桌次已更新，請重新讀取場次');
+   mutate(db,'editTableRoster',{...rename,event:e.id,tableId:table.id,kind:'rename'},uid,admin,notifications);
+  }
+ }
+ Object.assign(e,fields,details,{draft:!!b.draft,capacity:seats,minPlayers:min});
+ if(b.tableRosters!==undefined){
+  assert(!(e.closed||e.done)&&Array.isArray(b.tableRosters)&&details.tables?.length===b.tableRosters.length,'無法更新本場分桌');
+  const active=positive(e), assigned=new Set();
+  const snapshot=b.rosterSnapshot;
+  if(!snapshot||Object.keys(snapshot).length!==active.length||active.some(row=>snapshot[row.id]!==String(row.table||''))){
+   fail('正取名單或分桌已更新，請重新讀取場次',409);
+  }
+  for(const [index,roster] of b.tableRosters.entries()){
+   const table=details.tables[index];
+   assert(Array.isArray(roster?.players)&&Array.isArray(roster.names)&&roster.players.length+roster.names.length<=table.capacity,'本桌已滿，請調整桌次名額');
+   for(const id of roster.players){
+    const row=active.find(entry=>entry.id===id);
+    assert(row&&!assigned.has(id),'玩家已重複分桌或不在正取名單');
+    assigned.add(id);
+    const previous=assignments.find(([entry])=>entry===row)?.[1];
+    const priorLabel=previous?.name+(previous?.game?'｜'+previous.game:'');
+    const suffix=previous?.id===table.id&&row.table!==priorLabel&&row.table!==previous.name?row.table.trim().slice(previous.name.length):'';
+    row.table=suffix?table.name+suffix:table.name+(table.game?'｜'+table.game:'');
+   }
+  }
+  for(const [row,previous] of assignments)if(previous&&!assigned.has(row.id))row.table='';
+  for(const [index,roster] of b.tableRosters.entries()){
+   for(const name of roster.names)mutate(db,'editTableRoster',{event:e.id,tableId:details.tables[index].id,kind:'add',name},uid,admin,notifications);
+  }
+ }
+ e.log.push('活動資料已更新');return
  }
  if(action==='setLineup'){
  assert(!(e.closed||e.done),'本場已關閉');
@@ -569,7 +603,7 @@ function mutate(db,action,b,uid,admin,notifications=[]){
  for(const member of group){member.status='正取';delete member.due}
  notifications.push({type:'promote',eventId:e.id,title:e.title,rowId:row.id,at:new Date().toISOString()});
  }
- else if(action==='publish'){assert(clean(b.address)&&active.every(r=>clean(b.tables?.[r.id])),'請填寫集合地址及各席分桌');Object.assign(e,{published:true,address:clean(b.address),travel:clean(b.travel),gameNotes:clean(b.gameNotes,2000)});for(const field of ['arrivalContact','teachingStart'])if(Object.hasOwn(b,field))e[field]=clean(b[field]);for(const r of active)r.table=clean(b.tables[r.id]);e.log.push('集合地址與分桌已公布');notifications.push({type:'publish',eventId:e.id,title:e.title,at:new Date().toISOString()})}
+ else if(action==='publish'){assert(active.every(r=>clean(b.tables?.[r.id])),'請完成各席分桌');Object.assign(e,{published:true,address:clean(b.address),travel:clean(b.travel),gameNotes:clean(b.gameNotes,2000)});for(const field of ['arrivalContact','teachingStart'])if(Object.hasOwn(b,field))e[field]=clean(b[field]);for(const r of active)r.table=clean(b.tables[r.id]);e.log.push('集合地址與分桌已公布');notifications.push({type:'publish',eventId:e.id,title:e.title,at:new Date().toISOString()})}
  else if(action==='account'){assert(row,'找不到玩家');const due=Number(b.due),paid=Number(b.paid);assert([due,paid].every(n=>Number.isInteger(n)&&n>=0&&n<=100000),'金額無效');Object.assign(row,{due,paid,attend:clean(b.attend)})}
  else if(action==='stop'){e.closed=true;e.log.push('活動已停辦')}
  else if(action==='finish')e.done=true;
