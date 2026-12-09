@@ -12,6 +12,12 @@
 | **Trickerion: Legends of Illusion（魔幻傳奇）** | `bgg-163068` | A 類官方文字層 PDF | gen 1 (`b2fe1793...`), 44 blocks (6 rules, 3 FAQ) | PASS（API + Chromium） |
 | **Barrage（強國爭壩）** | `bgg-251247` | B 類掃描 OCR 審校 | gen 1 (`712de8ff...`), 42 blocks (6 rules, 3 FAQ) | PASS（API + Chromium） |
 | **Barrage: The Leeghwater Project（強國爭壩：利格瓦特計畫）** | `bgg-263711` | B 類掃描 OCR 審校 | gen 1 (`afbca9a6...`), 26 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Yeti Snack!（雪怪吃點心）** | `bgg-423231` | A 類官方文字層 PDF | gen 1 (`ff656215...`), 22 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Majolica: Revised Edition（馬約利卡：修訂版）** | `bgg-402366` | A 類官方文字層 PDF | gen 1 (`fcb26aa1...`), 24 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Cat Between Us（與貓的距離）** | `bgg-433074` | A 類官方文字層 PDF | gen 1 (`a3ac6064...`), 28 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Power Grid（電力公司：充電重製版）** | `bgg-2651` | A 類官方文字層 PDF | gen 1 (`46031cac...`), 36 blocks (5 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Formosa Tea（台灣製茶錄二版）** | `bgg-287941` | A 類官方文字層 PDF | gen 1 (`fd7b7011...`), 31 blocks (3 rules, 3 FAQ) | PASS（API + Chromium） |
+| **The Castles of Burgundy（勃根地城堡）** | `bgg-271320` | A 類官方文字層 PDF | gen 1 (`98339d34...`), 37 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
 
 另已下載並排入 B 類本機背景佇列（`docs/knowledge-drafts/rulebook-import-queue.json`，0 雲端費用，僅回匯 `review` 待審）：
 - **Barrage（強國爭壩）**（`bgg-251247`，15 頁掃描 PDF，job `083f8c44ca1d4adbb8c984de8d0122ca`）

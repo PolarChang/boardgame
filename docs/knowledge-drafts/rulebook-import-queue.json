@@ -40,6 +40,36 @@
       "pages": "all",
       "skip_images": false,
       "max_calls": 30
+    },
+    {
+      "slug": "cat-town",
+      "game": "bgg-204141",
+      "job": "ced8ac2f34454d0e8a6ff51b7632b050",
+      "pdf": "tmp/bgg-pdfs/cat-town.pdf",
+      "source_sha256": "c6c33ed1d43bad80662a66861a74b71da52b08754b779a646d014ff06acab697",
+      "pages": "all",
+      "skip_images": false,
+      "max_calls": 12
+    },
+    {
+      "slug": "life-express",
+      "game": "bgg-446254",
+      "job": "b94ba14235d94d4f9b429d8d515e544c",
+      "pdf": "tmp/bgg-pdfs/life-express.pdf",
+      "source_sha256": "b45428083fba2ae6f5b32c30daa6ddb25145f28d39b890700a1d06cb9e189a7c",
+      "pages": "all",
+      "skip_images": false,
+      "max_calls": 16
+    },
+    {
+      "slug": "alchemists",
+      "game": "bgg-161970",
+      "job": "09ea63890b2949da8a6808bf1357a506",
+      "pdf": "tmp/bgg-pdfs/alchemists.pdf",
+      "source_sha256": "ea11051249a9fa2ee3c0a106ef87d9d99a916f72fbfcec8e44003e3a54bc0cc0",
+      "pages": "all",
+      "skip_images": false,
+      "max_calls": 80
     }
   ]
 }
