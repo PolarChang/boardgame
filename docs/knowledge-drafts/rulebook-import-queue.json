@@ -1,0 +1,45 @@
+{
+  "description": "B-class (scanned / low-text) rulebook draft import queue for scripts/rulebook-queue-runner.py. Fill in `job` (32-char hex import job ID from private API) before running live.",
+  "jobs": [
+    {
+      "slug": "smartphone-inc",
+      "game": "bgg-246684",
+      "job": "72d45125109a48b5b8c63974581c5faf",
+      "pdf": "tmp/smartphone-inc-official.pdf",
+      "source_sha256": "1ed5a5b439f508d69ee27f4ec995bac3ea448a22c0c4d7582cfcfd24742e9567",
+      "pages": "all",
+      "skip_images": false,
+      "max_calls": 96
+    },
+    {
+      "slug": "snow-planner",
+      "game": "bgg-377336",
+      "job": "c4a2ab718a2348e0aca0d809b13ac22e",
+      "pdf": "tmp/snow-planner.pdf",
+      "pages": "all",
+      "skip_images": false,
+      "max_calls": 64,
+      "source_sha256": "0416c7d67eecf1cf96d42cd6a8b2c40ce87ac384f15f1e947a1861744f67bf50"
+    },
+    {
+      "slug": "barrage",
+      "game": "bgg-251247",
+      "job": "083f8c44ca1d4adbb8c984de8d0122ca",
+      "pdf": "tmp/barrage.pdf",
+      "source_sha256": "05404a582e2de001828c5cbffb49c22679025719c747699c6b78a35f49471fd3",
+      "pages": "all",
+      "skip_images": false,
+      "max_calls": 60
+    },
+    {
+      "slug": "barrage-leeghwater",
+      "game": "bgg-263711",
+      "job": "16f798b5b15e4f4b8e10276174317646",
+      "pdf": "tmp/barrage-leeghwater.pdf",
+      "source_sha256": "820019a251874e81765c8a22392f61ef2904b3e35c4a540aef23d73f9f559905",
+      "pages": "all",
+      "skip_images": false,
+      "max_calls": 30
+    }
+  ]
+}

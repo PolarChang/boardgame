@@ -122,7 +122,8 @@ def main():
             with opener.open(Request(endpoint + path, headers=headers, data=body), timeout=30) as response:
                 return response.read() if binary else json.load(response)
         except HTTPError as error:
-            raise RuntimeError(f"Import API returned HTTP {error.code} for {path or '/'}") from None
+            detail = error.read(400).decode("utf-8", errors="replace")
+            raise RuntimeError(f"Import API returned HTTP {error.code} for {path or '/'}: {detail}") from None
 
     digest, pages = load_pages(args.pages, args.game, args.job)
     report = return_pages(api, args.game, args.job, pages, digest)

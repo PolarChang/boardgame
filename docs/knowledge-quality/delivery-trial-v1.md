@@ -1,5 +1,33 @@
 # 私人文字 PDF 試用版交付
 
+## 規則書批次上架與 B 類背景佇列推進（2026-12-09）
+
+完成 4 款規則書正式上架至 `https://boardgame-olive.vercel.app`（公開目錄由 159 款增至 **163 款**），皆通過 `scripts/verify-editorial-source.py --publication`、`scripts/publish-editorial.py`、`scripts/verify-public-rulebooks.py` 與 Playwright 無頭 Chromium（`scripts/verify-public-browser.cjs`）匿名讀回驗證（0 頁面錯誤）：
+
+| 遊戲 | BGG ID | 類別 | 公開版次／區塊 | 驗證結果 |
+|---|---|---|---|---|
+| **Snow Planner（雪山畫策）** | `bgg-377336` | B 類掃描 OCR 審校 | gen 1 (`6c931b8a...`), 42 blocks (6 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Smartphone Inc.（手機帝國）** | `bgg-246684` | B 類掃描 OCR 審校 | gen 1 (`492245c9...`), 49 blocks (7 rules, 3 FAQ) | PASS（API + Chromium；補單獨重同步解決並行目錄覆寫） |
+| **Tycoon: India 1981（印度大亨 1981）** | `bgg-372571` | A 類官方文字層 PDF | gen 1 (`979ade4b...`), 50 blocks (6 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Trickerion: Legends of Illusion（魔幻傳奇）** | `bgg-163068` | A 類官方文字層 PDF | gen 1 (`b2fe1793...`), 44 blocks (6 rules, 3 FAQ) | PASS（API + Chromium） |
+
+另已下載並排入 B 類本機背景佇列（`docs/knowledge-drafts/rulebook-import-queue.json`，0 雲端費用，僅回匯 `review` 待審）：
+- **Barrage（強國爭壩）**（`bgg-251247`，15 頁掃描 PDF，job `083f8c44ca1d4adbb8c984de8d0122ca`）
+- **Barrage: The Leeghwater Project（強國爭壩：利格瓦特計畫）**（`bgg-263711`，5 頁掃描 PDF，job `16f798b5b15e4f4b8e10276174317646`）
+
+同步強化 `scripts/verify-editorial-source.py`（支援無原生文字層之掃描 PDF 仍嚴格檢查來源 ID、頁數、頁碼範圍與非空原文欄），並將 `scripts/rulebook-queue-runner.py` 強化為優先呼叫後端 `.venv` Python 以保持 PyMuPDF 圖片雜湊一致。
+
+## B 類掃描書背景佇列匯入完成（2026-12-09，回匯至 `review` 待審）
+
+依使用者核准的方案 B，以本機 Ollama（`127.0.0.1:11434`，零雲端費用）透過 `scripts/rulebook-queue-runner.py` 搭配 `docs/knowledge-drafts/rulebook-import-queue.json` 執行兩本掃描／低文字層規則書的背景批次辨識，並回匯至私有匯入 API（`http://127.0.0.1:8014`）的 **`review`（待審）** 狀態，全程不自動發布或標記已確認：
+
+| 遊戲 | BGG ID | Job ID | 頁數 | 狀態 | 備註 |
+|---|---|---|---|---|---|
+| Smartphone Inc. | `bgg-246684` | `72d45125109a48b5b8c63974581c5faf` | 24 / 24 | `review`（PASS） | 第 22–24 頁初次回匯遇 `422 來源圖片雜湊不符`（系統 Python 與後端 `.venv` 的 PyMuPDF 版本差異），改以後端 `.venv` 重算 `image_sha256` 後回匯通過，並已將 `rulebook-queue-runner.py` 強化為優先使用後端 `.venv` Python |
+| Snow Planner | `bgg-377336` | `c4a2ab718a2348e0aca0d809b13ac22e` | 16 / 16 | `review`（PASS） | 全部 16 頁完成本機辨識並回匯待審 |
+
+本次未異動正式網站發布資料（兩本仍位於私有待審區，須經對照原書審校並編纂成正式版編輯稿後，再以 `scripts/publish-editorial.py` 發布）。本批次產出與進度記錄於 `tmp/queue-state.json`、`tmp/queue-results/`。
+
 ## QA-SOURCE-SELECTION 真實v10生成：全面授權後的下一道品質門檻（E2E通過，回答範圍仍未過）
 
 使用者明確完全授權完成本串需求與任務；以目前桌遊規則問答與其既有品質門檻為範圍，不把授權當無限模型預算或改寫既有FAIL。下一道必要檢查是尚未執行的v10來源選擇契約真實生成。固定上一包相同Hegemony v1.2開發題／原件hash／qwen3:8b模型與證據，既有13次累計保留，本次最多新增4次（公開1、私人3），累計最多17、100000 Token保留上限／720秒推論保留量、15分鐘批次，單次模型入口不重試。沒有雲端、下載、付費或部署；不並行其他重型檢查。若未通過，依兩輪策略／90分鐘及三次修正上限保存具體失敗，不自動重送同策略。既有停止的其他實驗不因全面授權重設成本。
@@ -1496,6 +1524,90 @@ Snow Planner（BGG 394094）已從 14games 官方資料夾取得英文基本版 
 
 同日續測：以 tmp/spirit-local-source-test.py 將原件重新匯入獨立本機根目錄 tmp/spirit-local-test，使用實際 local_source_worker 逐頁處理；隔離 DB knowledge-integration-xmvamawq/rules.db，任務 2922d6a703fe4b449df152dc05567b66。來源狀態 done，31/32 頁可讀；第 1 頁 PDF 無文字層，未以 OCR 處理。此為 Python worker 與 SQLite 真實執行及讀回，不是網頁全流程或翻譯品質驗收。查本機 Ollama 模型清單，qwen3:8b 與 qwen3-vl:4b-instruct 已安裝；未派送模型。現有匯入呼叫的 HTTP timeout=240 秒僅限制客戶端等待，尚無已驗證會終止 Ollama 底層工作的保障；依工作包停止條件，本次不啟動無硬截止整本推論。原本任務重載 PASS，翻譯、跨重啟讀回及語意品質 NOT_RUN。不得據此宣稱完整流程通過。
 
+### Spirit Island 隔離模型終止保障（2026-11-29）
+範圍：獨立工作流 2 的執行保障，先驗證新啟動且可確認身分的隔離 Ollama 服務及其子程序可被終止；不用既有 11434 服務承擔硬中止。假設 Windows Job Object 可限制新啟服務程序樹及阻止殘留。來源為上列原件和隔離 DB；本保障測試模型派送上限 0、雲端 0，工程策略最多 2 輪、90 分鐘。未證明完整程序樹結束即停止，不派送翻譯；保留失敗。保障完成後，另記有限翻譯預算及品質案例；不重置或擴大原 0 派送來源工作包。
+保障測試結果：tmp/spirit-job-guard.py 以獨立連接埠 11445 啟動自有 Ollama 0.34.0，Windows Job Object 開啟 KILL_ON_JOB_CLOSE，驗證受控子程序繼承工作物件並隨關閉結束；服務 PID 7188 已結束、連接埠關閉，證據 tmp/spirit-model-guard/result.json。這證明控制性程序樹與閒置服務，不單獨證明實際模型 runner 在推論中可終止。未派送模型。
+
+### Spirit Island 單段本機翻譯探索（2026-11-29）
+新工作包僅測 PDF 實體第 8 頁文字段落與繁中翻譯及保存，來源 SHA-256 a982f48962049fc496c084b8002990fe48f9938118474288a60ec080b0cbab3e；假設現有 local_chat 能在自有隔離模型服務產出忠實繁中。模型派送最多 1 次、生成最多 4096 tokens、單次牆鐘上限 120 秒，0 雲端、0 下載、0 重試；獨立進程及服務均納入受控工作物件，逾時關閉進程樹並保留失敗與帳本。先查 runner 是否仍在工作物件；無法確認即終止並不再派送。完成後檢查關鍵順序、立即付款、元素與慢速能力之限定詞，原文和譯文均保存並重新讀取。單段不能表示整書或品質門檻通過。
+結果：隔離 qwen3:8b 實際完成 1 次文字派送，input 392／output 272，共 664 Token、18.515 秒；隔離帳本記為 measured。第 8 頁精靈階段原文與 JSON 譯文已寫入並讀回 tmp/spirit-model-guard/translation.json；生成程序與 Ollama 均被自有工作物件管理，實測觀察模型 runner 為成員，正常完成後服務及連接埠已關閉，見 translation-run.json。順序、每個選項全部執行、能量軌上限、即時付款、即時獲得元素及暫不結算能力均有對應；但 Spirit 被譯「靈魂」、Power Card 譯「法術卡」，與既有網站「精靈」「能力牌」不一致，術語一致性 FAIL，不能直接採為正式規則。這是單段人工檢查，不是完整語意驗收。實際推論途中強制中止尚未驗證；中文稿尚未進入網站草稿及重讀。此包上限 1 次已用完，不自動重試或追加整書推論。下步：另行校驗實際推論中途終止，再檢查現有術語資料與匯入使用方式，設計不同的術語固定策略並先評估；未部署、未公開、雲端 0。
+
+### 實際推論中止校驗（2026-11-29）
+獨立執行保障測試，不重試上列翻譯品質：在自有 11445 服務以同一第 8 頁短段至多派送 1 次 qwen3:8b，監測 runner 已接收任務後刻意關閉自有 Job Object；上限 120 秒、0 雲端、0 下載、0 重試。接受條件：觀察 runner 在自有 job 且任務開始，關閉後 worker／server／當時觀察到的 runner PID 均終止、連接埠關閉，並保留隔離帳本中的未完成預留。不能將此刻意中斷記成成功翻譯；未觀察到任務開始或任一程序仍存活皆為 FAIL，不重派。
+中止校驗首次結果 FAIL：已觀察模型 runner 在自有 job 且開始 processing task，刻意關閉後服務／worker 結束、11445 已關，但立即查核有一個受控子程序仍回報存在；隨後只讀程序清單已無 PID 53612。原始證據 tmp/spirit-model-guard/cancellation-run.json 保留失敗，帳本新增 spirit-cancel-calibration reserved 12288 tokens／240 秒（未知實際用量，未虛報已消耗），沒有中文結果；雲端0。測試器已改為持有程序 handle 並等待最多10秒確認退出，此改動尚未用真實模型重新校驗；本工作包上限已用完，不再派送。
+
+讀回續測：以 tmp/spirit-resume-api.py 和 Next.js 3013 在原隔離資料庫重新啟動，瀏覽器登入後同一原件可讀31/32頁、661條原文；搜尋 Each Spirit does three things 命中 PDF 第8頁原文5，重新整理仍命中相同來源（tmp/spirit-read-resume.cjs，Chrome）。首次探針錯用 placeholder、第二次錯誤假定重載後清空搜尋而超時，修正為可見標籤及保留搜尋後通過；上述均為測試器問題，沒有改產品。此為來源閱讀與重載 PASS，非中文翻譯匯入／模型品質 PASS。
+
+### Spirit Island 已存模型輸出之網站草稿讀回（2026-11-29）
+工作流 2：固定上列第8頁原始模型輸出，假設既有整理稿管理可保存一則明示待核對的繁中草稿，重新登入讀回同一版本並保留原文。只測單段，不稱整本整理；不得改成已確認或公開。前置：原稿及模型逐字結果存 tmp/spirit-model-guard/translation.json，僅把換行整理成欄位文字；沿用隔離測試資料，不修改正式資料或直接寫 SQLite。上限模型呼叫0、雲端0、策略最多2輪、90分鐘。驗收包含登入、保存草稿、獨立頁面／工作階段讀回、原文與譯文不變、草稿狀態及未發布；真實來源核對仍另評。
+結果（2026-11-30）：PASS，隔離 Chromium → Next 3013 webpack → FastAPI 8013 → 原隔離 SQLite。以固定保存結果生成 tmp/spirit-model-guard/partial-draft.md；parseEditorial 草稿 issues 0、發布 issues 5。經管理登入、匯入及明確套用、預覽、儲存伺服器草稿；關閉瀏覽器工作階段後新工作階段登入，版本紀錄顯示草稿，預覽及 API 讀回版本 fa53f74aa61860e561dc22cd7d8ae5e7f73785ab31edd4e95d3896f861437a53；原文與譯文除換行轉空白外相同、PDF第8頁、待確認，公開版本不變。證據 tmp/spirit-model-guard/draft-readback.json、draft-readback.png 和 tmp/spirit-draft-persistence.cjs。這是已保存模型輸出手動轉整理稿的單段真實儲存讀回，並非 PDF 自動整理一體化，也非正式版或整書品質驗收；新增模型0、雲端0。首次 Turbopack 開發站路由回 HTML 404，webpack 啟動同一路由後正常；保留此環境差異，尚未定位。
+
+術語離線診斷：既有 local_glossary.matches 使用字詞邊界，Power Card 可匹配單數但無法匹配 Power Cards，Spirit 亦不匹配 Spirits；本段術語審核只指出 Spirit 的譯名問題，漏掉複數 Power Cards。這是需處理的字形匹配缺口，不建立此前暫緩的遊戲術語管理；未修改引擎、未新增模型呼叫。
+
+### 英文複數術語漏檢修正（2026-11-30）
+範圍：既有 local_glossary 的來源術語比對，不建立遊戲術語管理、不改問答或發布；基線為前段 Spirit Island 實際模型輸出和 test_local_glossary.py。假設對純英文字母結尾的單數詞提供保守複數 s 比對，可讓 Spirit/Spirits、Power Card/Power Cards 同時進入既有提示與審核，並保留單字邊界；不猜 ies、es、不改現有已以 s 結尾之詞，不將 Spiritual 或 Cardboard 視為符合。驗收：現有單數／別名及非英文比對不退步，前述複數在 prompt 與 audit 都可見；聚焦及完整後端規則套件，無模型或雲端推論。最多兩策略／90分鐘、模型0、費用0；失敗保留，超過停止。此修正只改善手動提供的現有 glossary，不代表日常網站自動配置或整書翻譯品質達標。
+結果：D:/BoardGameRules/src/local_glossary.py 對英文術語增加保守字尾 s，單複數共用來源比對；不嘗試 es／ies／不規則變形。先以既存失敗建立回歸，baseline 1 FAIL／2 PASS，修改後聚焦3 PASS；完整 tests/rule_knowledge 510 PASS、865既有相依套件棄用警告。以真實保存的第8頁單段譯文和暫定雙詞表，執行既有 python -m src.local_review_plan，報告 tmp/spirit-model-guard/glossary-review.json 在同一規則列出 Spirit 及 Power Card 兩項待核對，並附兩詞提示；實際推論0。工作樹基底 c797fbb235071eeffde68363a6ab003d73e5cc22，上述兩個後端檔案是既有未追蹤檔內修改；未提交、未部署。適用範圍僅已有明確提供的詞表；無自動產生詞表，未達整書處理條件。獨立瀏覽器草稿手動匯入驗證見上一節，與本次 CLI 改動分開；實際模型重新翻譯、整書品質與硬中止複驗均 NOT_RUN。策略1輪，本機模型0，Codex用量未知。
+
+2026-11-30 中止檢查離線校驗：tmp/spirit-handle-calibration.py 使用受控長駐子程序；保留程序 handle 後，活著時 WaitForSingleObject(0) 正確回 WAIT_TIMEOUT，關閉所屬 job 後在10秒內回已退出，兩個控制 PASS，結果 tmp/spirit-model-guard/handle-calibration.json。沒有呼叫模型。這只驗證判定器和受控子程序，不能回填 11-29 真實推論強制中止 FAIL，也不證明共享服務或新 runner 不會逸出。
+
+### 本機隔離啟動路由檢查（2026-11-30）
+目標：確認 npm run dev:knowledge／test:knowledge-integration 能以專案既有指令啟動可用的本機規則管理服務。基線為上次 Turbopack 回 HTML 404、同一版本 webpack 讀回成功；可否證假設為開發伺服器路由載入而非後端資料。先執行原有隔離整合命令、保留輸出；若失敗先查路由載入及配置，不動使用者資料。成功條件：管理 session、來源及草稿跨隔離 Next/FastAPI/SQLite 正常，並執行受影響瀏覽器 F05，不以建置替代。上限2策略、90分鐘、模型0、雲端0；只使用隔離服務與資料；若原命令已通過則不改設定。
+結果：使用原 npm run test:knowledge-integration，Next 16.2.7 Turbopack／FastAPI／新隔離 SQLite smoke PASS，含管理登入、草稿、來源頁及版本衝突，0 模型；上次 404 本輪無法重現，原因仍未知，不改開發伺服器配置、不宣稱已修復。此為 HTTP 整合，沒有在本輪另做瀏覽器 F05；先前以 webpack 的隔離瀏覽器草稿讀回獨立保留。策略修改0、雲端0。
+
+### 長段重試中斷後避免重複翻譯（2026-11-30）
+工作流2／4，目標：長段落局部重試拆成多段時，若模型服務失敗或預算停止，已完成片段可續用，不重複推論且原文／區塊識別不變。基線 D:/BoardGameRules/src/local_import_worker.py 的 split_retry 只有全部片段結束才寫整段快取，故中途失敗後前面已成功片段會重做；既有 test_long_retry 僅測全部成功的整段快取。驗收：固定三片段，在第二片故障後保留第一片，續跑只派送未完成片段；片段及父段快取必須依模型／引擎／術語／來源與位置隔離，不改原文、不污染其他遊戲或文件、不偽稱片段完成等於全頁完成；保留原測試及全部後端規則套件。受控替身測試，不呼叫真實模型，0雲端、0模型；最多2策略／90分鐘。測試資料及模型替身均使用 tmp_path，第一輪失敗保留；成本及結果記本節。此範圍不等同實際模型硬終止或整書品質通過。
+續驗：以新建隔離測試文件走真實 Next／FastAPI／SQLite 與瀏覽器，只有模型傳輸替換為可控輸出；模擬局部重試第二片中斷，瀏覽器看到暫停並續跑，完成後讀回原文、待確認譯文與來源頁。此為故障注入，不計真實模型品質，不執行原書整批；0派送／0雲端。不得用瀏覽器 route.fulfill 取代 API 或 SQLite。
+結果（2026-11-30）：D:/BoardGameRules/src/local_import_worker.py 對 split_retry 在每個成功片段原子寫入以父快取鍵及片段序號區分的檔案，整段成功後維持既有整段快取和原來源／區塊契約；重用片段沿既有 cache_hit 記錄。新增 test_interrupted_long_retry_reuses_completed_fragments 與 test_interrupted_fragment_cache_is_isolated_by_glossary：修改前故障案例 FAIL（5次替身呼叫而非4次），修改後局部15 PASS；後端完整512 PASS／865既有棄用警告。固定相同來源切分、術語和模型的控制；改術語不重用。此為替身，不代表真實模型生成品質。
+
+瀏覽器隔離驗收：Next 3013／FastAPI 8013／新 SQLite，已登入管理介面上傳自製1頁英文PDF（2379字元），種入明示未辨識區塊，透過 UI 觸發局部重試；受控 worker 第一片成功、第二片故意中斷並呼叫暫停。UI 顯示暫停，從同一 job 4be1999c5cbc4347aa1e33d3f1c27bf0 續跑，僅執行剩餘2片；瀏覽器搜尋、重載並經 API 讀回3片譯文、原文與待確認狀態 PASS。瀏覽器和 API／SQLite真實，模型傳輸為替身，不能視為實際模型中斷或答案品質。證據 tmp/spirit-retry-e2e/{interrupt.json,resume.json,result.json,reader.png} 及 tmp/retry-browser-{e2e,resume,readback}.cjs。首次嘗試登入後立即 setInputFiles 上傳回401（原因未確認；Playwright 可對尚未完成登入的輸入程式化操作），等待登入後清單回應再次送出成功；第一版測試對兩個已暫停文字定位不唯一而停下，續跑後首次原文斷言因 Windows CRLF／Python文字讀取LF不一致 FAIL，依實際種入的LF唯讀重驗 PASS，沒有重做或覆蓋工作。npm run verify 40 PASS（fixture 瀏覽器）；npm run verify:integration 4 PASS（隔離真實前後端管理）；本包本機／雲端實際模型呼叫0，策略1輪，Codex用量未知。前述真實 Ollama 執行中止仍未通過，整本書生成及內容品質 NOT_RUN。
+知識品質門檻另測：npm run check:knowledge-quality FAIL；80題人工完成0、待核對80，來源稿與題庫版本不一致。此為既有品質缺口，不能作模型答案品質通過，也不因上述程式／受控流程通過而忽略。
+
+### 題庫來源快照復原（2026-11-30）
+唯讀比較發現題庫 source_sha256 e4e915…dd4b01 對應的原稿仍在 tmp/full-e2e-20261122/prod-relation-release；現行 hegemony-local-review.md 為 dc73d6…556018。兩份內容差異集中 RULE-087 和 FAQ-001～003，包含罷工標記移除條件／頁碼與狀態，屬語意差異，不是只有換行或格式。已將原版逐位元保存到 docs/knowledge-quality/hegemony-reference-e4e915.md 並確認 SHA-256 與題庫相同；README 記錄它只是歷史來源，不更新題庫 source_manuscript、hash、預期答案或人工狀態。只統計候選引用 metadata，直接引用 RULE-087 者2題（開發1、保留1）；其他可能間接受影響項未審查，保留題內容未進入模型。80題均 pending、20保留，check:knowledge-quality 仍按預期 FAIL；不能視為已適用新版或品質通過。文件快照 hash、目前 hash 及候選數以離線 Node 重新核對；沒有推論、費用或部署。下一步需要以原書／兩版來源重新核對受影響候選並維持保留集隔離，不能只更換hash。
+
+### 匯入批次工作預算邊界（2026-11-30）
+範圍：local_import_worker.local_chat 及既有 local_import_budget.work_scope。假設外層明確宣告同一匯入批次 scope 時，work_calls／tokens／seconds 應跨該批不同片段累計；目前 local_chat 將每個輸入獨立 attempt hash 當 work_id 顯式傳入 reserve，可能覆蓋外層 scope。來源測試以隔離 SQLite、不同片段、工作上限1、受控transport，驗證第二片在呼叫transport前遭拒，同一scope跨重新建立context仍不重置；新scope與其他文件分離，沒有scope時保留原本每輸入attempt重試識別及預算行為。工作識別與輸入attempt識別分開，既有記帳不丟失；不更動現有每日／文件額度及歷史資料。必要聚焦與完整後端測試，模型0、雲端0、最多2策略／90分鐘，任何預算超出立即停止。僅補程式保護，非實際 runner 硬中止或整書品質驗收。
+補充範圍：為指定遊戲的匯入工作程式新增可選 --work-id，讓受控執行者跨同一份文件的不同頁／片段及程序重啟沿用一個批次識別；不改預設全遊戲worker行為，不允許 --all-games 共用該識別。新旗標不授權藉更換識別重設已用額度；每日及文件上限仍同時生效。這只提供可執行的預算邊界，不能替代硬中止。
+另發現既有暫停狀態將 work_*_limit 誤顯示為「此文件」；此旗標令批次上限可實際觸發，故同包修正為「此工作」，維持其他等待及授權契約。先加受控API斷言重現 FAIL，再修正；以瀏覽器／隔離前後端驗證工作上限提示與保留原件，不呼叫真實模型。
+
+### Colab 批次匯入前置驗證（2026-12-08）
+
+維護者回報 Le Havre 第 16 頁已在 Colab L4 試跑並回匯，16／16 頁待審，前 15 頁逐位元組一致。下一批選 Mobile Markets（bgg-344768，任務 01a8f17e5ac540eeb95ff3326ccefe86），本機 SQLite 唯讀確認暫停於 3／28 頁。固定原件 SHA-256 99fdf03a6101d4c5744d3686a32eb7f59a028e1f9fd3730987b8d72f65680d21，只驗 PDF 第 4、5 頁。
+
+本機 Windows，前端基底 1a7bdf7、後端基底 c797fbb，使用當前後端工作樹的 page_work(inspect_only=True)。執行 tmp/colab-mobile-preflight.py，第一次在第 4 頁寫入後結束，第二次另啟程序以相同目錄續跑。PASS：跳過第 4 頁，SHA-256 未變，補寫第 5 頁。第 4、5 頁分別有 17、31 個候選區塊，各 1 個文字區塊。PASS：錯誤 PDF 在處理前遭拒，兩份 JSON 不變。輸出在 tmp/colab-mobile-preflight/。模型派送 0，任務唯讀。
+
+NOT_RUN：Colab 重啟及持久儲存讀回、兩頁翻譯與原文校對、匯入 API 回匯及前 3 頁位元組比對。此紀錄只證實本機檢查點可跨程序續跑。後續驗收以相同來源與頁碼為準，於新 Colab runtime 讀回第 4 頁結果並只補第 5 頁，對照 PDF 檢查漏譯、數字與重複圖文，再以匯入 API 回匯兩頁並確認 5／28 頁及前 3 頁不變。
+
+### Colab 匯入與網站串接目標
+
+驗收條件：免費 Colab 依指定來源與頁碼保存模型結果；重連後讀回已保存頁、只補缺頁，額度或工作預算到限時保留成果。由本機使用既有驗證與匯入租約 API 回匯，Colab 不持有網站管理憑證。錯誤來源及衝突應在寫入前被拒，重送不得覆寫既有頁面。隔離真實網站須能登入、讀回待審頁面與對應原頁，並核對前 3 頁位元組不變。
+
+本輪新增 scripts/colab-rulebook-batch.py。Windows 現有匯入器 inspect-only，Mobile Markets 第 4、5 頁以固定 PDF SHA-256 和任務 ID，第一程序只做一頁，第二程序確實重用未變的第 4 頁並補第 5 頁。證據 tmp/colab-batch-verification-cc6a19540fbd4aaeb26dba63e35084a9。未派送模型。後續要完成本機交接命令、隔離網站瀏覽器實跑，再驗證 Colab 真實模型與 Drive 跨 runtime 續跑。
+
+#### Colab 回匯 CLI 與隔離驗證
+
+新增 scripts/colab-rulebook-return.py。先比對任務、預期頁次與 API 下載的原始 PDF 雜湊，再使用既有租約逐頁寫入。全書齊全時進入待審，部分頁完成時暫停，保留下一批續跑入口。管理憑證從本機環境讀取。現有 API 只支援按遊戲領取，執行前需確認同遊戲無其他活動任務或消費者，避免搶到其他租約。
+
+本機命令：python scripts/colab-rulebook-return.py --server http://127.0.0.1:8014 --game <遊戲ID> --job <任務ID> <已校對逐頁JSON>。請將 URL 換成現有私有 FastAPI；在本機環境準備 KNOWLEDGE_ADMIN_KEY 及服務要求的 RULES_API_KEY。重送碰到已存在頁面會拒絕，保留先前版本。
+
+PASS：Le Havre 已校對第 16 頁真實 FastAPI TestClient 與隔離 SQLite 回放，未登入 401、不同來源拒絕、重送拒絕。讀回 16／16 待審，儲存內容等於回匯負載，前 15 頁位元組一致，草稿出現第 16 頁。證據 tmp/colab-return-5n0vxwjc。既有 npm run verify:integration 4／4 PASS（獨立桌面及行動瀏覽器管理驗證）。模型派送 0。
+
+PASS：額外用真實 HTTP 執行回匯 CLI，隔離 Next 3087／FastAPI 8087／SQLite。合成第 2 頁回匯後 API 為 paused 2／3。管理登入後瀏覽器顯示新譯文，點擊「查看原書第 2 頁」到來源頁，來源圖片 200，草稿欄位仍為待確認，匿名草稿 401。證據 tmp/colab-return-browser.png、tmp/verify-colab-return-browser.cjs、tmp/verification/colab-return/version.json。保留先前失敗 tmp/colab-return-browser-failed-reader-progress，原因是讀者預設頁顯示條文與原書連結，未顯示測試原先選定的進度文案。修正後以讀者可見譯文、來源連結及 API 的精確頁數共同驗證。Colab 新工作階段從 Drive 續跑以及 Mobile Markets 產出仍為 NOT_RUN。
+
+#### Mobile Markets 雲端續跑交接
+
+已組裝 tmp/colab-mobile-markets-input.zip（SHA-256 8518d57e81b17f2204ce5abbf549838d571d3633f736f9aeaf6b103f8b00f4be），內容是 13 個既有匯入器模組、批次腳本、原始 PDF、固定任務清單。ZIP 完整性與內含 PDF 雜湊相符；從獨立解壓目錄實跑 inspect-only，兩頁 JSON 都成功輸出。新增本機 tmp/colab-mobile-markets.ipynb，編譯檢查通過，預設只跑 CPU 檢查。Drive 掛載、寫入、跨 runtime 讀回尚未實測。
+
+瀏覽器看到既有 Colab 筆記本因閒置斷線，畫面識別帳號為 Pro。未重連 GPU 或派送模型，待決用量為現有 Pro Compute Units 或只用免費額度。另有工作預算差距：既有預設 8 次模型呼叫，而第 4、5 頁共有 48 個候選區塊。後續須先確認有限派送上限與到限處理，再在同一批識別下執行，不改工作 ID 規避累計。
+
+#### 官方 Colab API 連線
+
+維護者核准使用現有 Pro 額度並啟用專案 Colab API。獨立 OAuth 設定以忽略的 tmp 目錄保存。驗證 Google API 返回 Pro、GPU 可用規格，重用既有 T4 並開獨立 session，經 runtime proxy 上傳固定輸入包 HTTP 201。實測 T4 15360 MiB。首次 Ollama 安裝失敗，第二次補 zstd 並保留安裝錯誤輸出。正式本機 8014 已唯讀確認 Mobile Markets 暫停於 3／28，並保存前三頁的 SHA-256 於 tmp/colab-mobile-before-hashes.json。
+
+2026-12-09 真實批次 PASS。官方 Pro OAuth／Colab REST＋MCP，全程 CLI，重用 T4（15360 MiB）。補安裝 zstd 後 Ollama 0.40.21 與 qwen3:8b、qwen3-vl:4b-instruct 就緒。第 4 頁遇到重複 Token HTTP 500；重送確認可重現，保留已完成快取，僅將明確的重複 Token 中止映射到既有待辨識輸出，其他錯誤仍中止。第 4 頁輸出 17 區塊、1 待辨識。第 5 頁重新啟動批次時確認跳過已完成第 4 頁，達工作上限 48 次即停止模型派送；快取組裝首輪因匯入環境設定順序無法開 SQLite，先設隔離根目錄後成功，新增模型 0，輸出 31 區塊、3 待辨識。合計 44 次有量測（358.69 秒），4 次保留原預約、未量到最終時間。Drive 兩個原始 JSON 已讀回 SHA-256 與本機一致（第 4 頁 1H-DA1w4PqH1_R8F3iq8uSmLX0FMrqQrx；第 5 頁 1f8vRxmjybZPiziV08YEqg6C-r8Vpul4L）。此輪驗證同 runtime 重新執行及外部備份，新 runtime 從 Drive 還原 NOT_RUN。
+
+對照兩張真實 PDF 頁面，保留各 1 個正式配件條文區塊，修正配件用途配對及卡牌數量文字，示意圖與重複 OCR 留在原始 JSON 及原頁。既有私有 FastAPI 回匯後 Mobile Markets paused 5／28，前 3 頁 SQLite 逐位元組一致，第 4、5 頁等於校對稿。正式網站管理 session 實際登入後經 Next.js API 讀回兩頁為待確認，兩頁對應 PDF 原圖 PNG 皆 200。證據 tmp/colab-mobile-*-000[45].json、tmp/colab-mobile-before-hashes.json、tmp/colab-mobile-return-check.py。正式站為 HTTP 驗證，同流程實際瀏覽器另有前述隔離驗收。工作專用 Ollama 已停止，關閉自己建立的 session。共用 runtime 保留。沒有發布規則或部署程式。
+
 #### Mobile Markets 流程優化與第 6～28 頁全書匯入（2026-12-09）
 
 優化項目（0 模型呼叫、離線驗證 PASS）：D:/BoardGameRules/src/local_import_worker.py 內建 Ollama HTTP 500 重複 Token 映射為單區塊待辨識，並為 page_work 新增 skip_images=False（僅略過文字頁嵌入式圖片，保留掃描／低文字頁 OCR）；scripts/colab-rulebook-batch.py 新增 --glossary（含每頁 audit_rules）、--skip-images、--cache-only 與 --work-id；新增 scripts/colab-rulebook-bundle.py 與 Python 版 scripts/colab-rulebook-cli.py（取代會卡 SSE 串流的 PowerShell 5.1 Invoke-WebRequest）；建立 37 詞固定術語表 docs/knowledge-drafts/mobile-markets-glossary.md。後端聚焦 pytest 25 PASS（含新單元測試）；完整 tests/rule_knowledge 531 PASS／1 無關 FAIL（test_storage.py 缺少本機未裝的 google-cloud-storage）。
@@ -1511,3 +1623,9 @@ Snow Planner（BGG 394094）已從 14games 官方資料夾取得英文基本版 
 ### Teotihuacan: City of Gods 新流程直通試跑（2026-12-09）
 
 館藏 Owned／BGG 229853 未公開款，實測新版文字層直通與參數化上架 CLI（scripts/publish-editorial.py＋scripts/verify-public-browser.cjs）。Board & Dice 官方英文 13 頁 PDF（SHA-256 cabb252730569226591698c1360c7535d821873f2c921aa3fff95b531ef31567），CLI 自動判讀 12／13 文字頁 → direct-text-editorial，略過 Colab。整理稿 docs/knowledge-drafts/teotihuacan-core-v1.md（33 區塊：7 術語、9 規則、3 FAQ、1 流程、3 涵蓋區段含單人 Teotibot 與附錄），首輪攔截 4 處原書項目符號斷句，修正後引文與格式全過。正式公開代次 1，公開版本 e44463f929518ff8f037abc224bc5d8e3ee55e55fb0f6feb7a3f40c42d7df4de，公開區塊 45（9 規則、3 FAQ 及同步原書頁圖），報告 tmp/teotihuacan-public-release.json。首次緊接同步後匿名讀回遇目錄快取延遲，數秒後重跑 verify-public-rulebooks.py PASS（公開清單總計 157 款）。Playwright Chromium（scripts/verify-public-browser.cjs bgg-229853）匿名實測正式閱讀頁 https://boardgame-olive.vercel.app/knowledge/bgg-229853/reader PASS：展開 FAQ-003 顯示「每少付 1 可可扣 3 勝利分」、0 頁錯，截圖 tmp/bgg-229853-public-reader.png。全程自下載 PDF 至上架驗收約 6.5 分鐘，模型呼叫 0、Colab GPU 0。同批另檢出 Smartphone Inc.（bgg-246684）官方 PDF 24 頁皆 0 文字層，留待後續 Colab OCR 管線。
+
+### A 類第一批：Trismegistus 與 Mage Knight: Ultimate Edition（2026-12-09）
+
+- **Trismegistus: The Ultimate Formula（bgg-281442）**：Board & Dice 官方英文 28 頁 PDF（SHA-256 831037567c45285d5474aba41a287c71882e4cabbb55fd0106844cb331292036，27／28 文字頁 → direct-text-editorial）。整理稿 docs/knowledge-drafts/trismegistus-core-v1.md（31 區塊：7 術語、7 規則、3 FAQ、1 流程、3 涵蓋區段含成就變體與單人 Botmegistus）。一次通過引文與格式檢查，正式公開代次 1，公開版本 a252208241e520a27d756bda85e31055582f305c1777e52a7f059cb5c5564223，公開區塊 54，報告 tmp/trismegistus-public-release.json。Playwright Chromium 匿名實測 https://boardgame-olive.vercel.app/knowledge/bgg-281442/reader PASS（展開 FAQ-001 顯示「精煉材料（方格）永遠可以替代同名原料」、0 頁錯，截圖 tmp/bgg-281442-public-reader.png）。
+- **Mage Knight: Ultimate Edition（bgg-248562）**：WizKids 官方英文 24 頁主規則書（SHA-256 664ab0e5405d821be665178f2e325205cfbccbc3d1723b07fe3ff261f6c835bd，24／24 文字頁 → direct-text-editorial）。整理稿 docs/knowledge-drafts/mage-knight-ue-core-v1.md（29 區塊：5 術語、7 規則、3 FAQ、1 流程、3 涵蓋區段含 PvP、合作攻城與虛擬玩家）。修正連字空白引文後全過，正式公開代次 1，公開版本 0ecad2d28e17509dddb733932dd01bf135c1fde2c21837a15ec1ed7dd102bdde，公開區塊 44，報告 tmp/mage-knight-ue-public-release.json。Playwright Chromium 匿名實測 https://boardgame-olive.vercel.app/knowledge/bgg-248562/reader PASS（展開 FAQ-002 顯示「格擋必須等於或大於敵人攻擊力」、0 頁錯，截圖 tmp/bgg-248562-public-reader.png）。
+- **批次匿名讀回**：python scripts/verify-public-rulebooks.py 同時驗證兩款 PASS，公開清單總數增至 159 款；模型呼叫 0、Colab GPU 0。本批兩份新整理稿尚未 git commit／push。

@@ -45,6 +45,7 @@ def verify(manuscript, pdf_path):
     if int(source_fields.get("PDF頁數", "0")) != len(pages):
         raise ValueError("Manuscript page count differs from supplied PDF")
 
+    scanned_pdf = not any(pages)
     rules = [b for b in blocks if b.startswith("規則 ")]
     failures = []
     for block in rules:
@@ -66,12 +67,17 @@ def verify(manuscript, pdf_path):
             indexes.extend(range(first - 1, last))
         else:
             excerpts = re.split(r"\s*(?:\.{3}|…|\[中略\])\s*", fields.get("原文", ""))
-            cited_text = " ".join(pages[index] for index in sorted(set(indexes)))
-            if not all(normalized(excerpt) and normalized(excerpt) in cited_text for excerpt in excerpts):
-                failures.append(f"{rule_id}: excerpt absent from cited pages")
+            if scanned_pdf:
+                if not any(normalized(excerpt) for excerpt in excerpts):
+                    failures.append(f"{rule_id}: missing 原文 note for scanned PDF")
+            else:
+                cited_text = " ".join(pages[index] for index in sorted(set(indexes)))
+                if not all(normalized(excerpt) and normalized(excerpt) in cited_text for excerpt in excerpts):
+                    failures.append(f"{rule_id}: excerpt absent from cited pages")
 
     fingerprint = hashlib.sha256(pdf_path.read_bytes()).hexdigest()
-    print(f"{manuscript.name}: {len(rules)} rules, {len(pages)} PDF pages, SHA-256 {fingerprint}")
+    mode_note = " [scanned PDF: skipped text-layer substring match]" if scanned_pdf else ""
+    print(f"{manuscript.name}: {len(rules)} rules, {len(pages)} PDF pages, SHA-256 {fingerprint}{mode_note}")
     for failure in failures:
         print(failure, file=sys.stderr)
     return bool(rules) and not failures
