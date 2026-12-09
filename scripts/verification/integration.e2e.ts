@@ -45,6 +45,9 @@ test("F05 real sessions protect private source images and revoke access on logou
     const saved = (await context.cookies()).find(cookie => cookie.name === "boardgame-collection-session")!;
     expect(saved).toMatchObject({ httpOnly: true, sameSite: "Lax" });
     expect(saved.value).toMatch(/^csession\.[a-f0-9]{64}$/);
+    const remaining = saved.expires - Date.now() / 1000;
+    expect(remaining).toBeGreaterThan(30 * 24 * 60 * 60 - 60);
+    expect(remaining).toBeLessThanOrEqual(30 * 24 * 60 * 60);
     expect(await page.evaluate(() => ({
       legacy: localStorage.getItem("boardgame_auth_token"),
       readableCookie: document.cookie.includes("boardgame-collection-session"),
@@ -55,6 +58,10 @@ test("F05 real sessions protect private source images and revoke access on logou
     expect((await context.request.post("/api/players", { headers: { Origin: front }, data: {} })).status()).toBe(400);
     expect((await context.request.post("/api/players", { headers: { Origin: "https://example.invalid" }, data: {} })).status()).toBe(401);
     expect((await context.request.delete(session, { headers: { Origin: "https://example.invalid" } })).status()).toBe(403);
+    await page.goto(`/knowledge/${game}/manage`);
+    await expect(page.getByText("管理員已登入", { exact: true })).toBeVisible();
+    expect((await context.request.get(imported + "/locations")).status()).toBe(200);
+    await page.goto("/");
     await lock.click();
     await expect(page.getByRole("button", { name: "管理員登入", exact: true })).toBeVisible();
     const old = await playwright.request.newContext({
@@ -64,6 +71,7 @@ test("F05 real sessions protect private source images and revoke access on logou
       expect(await (await old.get(session)).json()).toEqual({ authenticated: false });
       expect((await old.post("/api/players", { data: {} })).status()).toBe(401);
       expect((await old.delete("/api/plays?id=example")).status()).toBe(401);
+      expect((await old.get(imported + "/locations")).status()).toBe(401);
     } finally { await old.dispose(); }
   });
   await page.goto(`/knowledge/${game}/manage`);

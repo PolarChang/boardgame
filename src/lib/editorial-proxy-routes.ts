@@ -3,6 +3,7 @@
  * Replaces the single 460-character compressed regex with readable, testable predicates.
  */
 import { createHmac } from "node:crypto";
+import { collectionToken } from "./collection-session";
 
 const GET_IMPORT_SUBPATHS = [
   /^imports$/,
@@ -114,7 +115,7 @@ export function verifyKnowledgeAdminMutation(
   resolvedSessionKey: string
 ): { ok: true; adminKey: string; fromSessionCookie: boolean } | { ok: false; status: 401 | 403; error: string } {
   const origin = request.headers.get("origin");
-  if (resolvedSessionKey) {
+  if (resolvedSessionKey || collectionToken(request)) {
     if (!origin || !isSameSiteOrigin(request)) {
       return { ok: false, status: 403, error: "請從本站操作" };
     }

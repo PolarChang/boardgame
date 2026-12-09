@@ -101,7 +101,7 @@ try {
   },null,2));
   start(process.execPath,[join(root,"node_modules/next/dist/bin/next"),"dev",snapshot,"--hostname","127.0.0.1","--port",String(frontPort)],snapshot,{
     ...env,NEXT_TELEMETRY_DISABLED:"1",BOARDGAME_RULES_API_URL:upstream,KNOWLEDGE_PRIVATE_API_URL:upstream,
-    KNOWLEDGE_PRIVATE_API_KEY:"integration-only",RULES_API_KEY:"",ADMIN_PASSWORD:"integration-only",KNOWLEDGE_LOCAL_ONLY:"true",
+    KNOWLEDGE_PRIVATE_API_KEY:"integration-only",RULES_API_KEY:"",ADMIN_PASSWORD:"integration-only",KNOWLEDGE_SITE_ADMIN_KEY:"integration-only",KNOWLEDGE_LOCAL_ONLY:"true",
     VERCEL:"0",COMMUNITY_PROXY_SECRET:"integration-only",COLLECTION_SESSION_KEY:"integration-collection-only",NEXT_PUBLIC_COMMUNITY_GOOGLE_CLIENT_ID:"",NEXT_PUBLIC_TURNSTILE_SITE_KEY:"",NOTION_TOKEN:"",NOTION_DATABASE_ID:"",
   });
 } catch (error) { console.error(error); process.exitCode = 1; stop(); }

@@ -489,6 +489,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
                 }
               }}>
                 <h2 id="collection-login-title" className="text-xl font-semibold">管理員登入</h2>
+                <p className="mt-2 text-sm text-ink-muted">登入後可管理桌遊、戰績、團務與規則庫。此瀏覽器會保留登入 30 天。</p>
                 <label className="mt-4 block text-sm">
                   管理員密碼
                   <input
@@ -514,6 +515,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
         {isAdmin && (
           <div className="mx-auto mt-3 flex max-w-7xl items-center gap-2">
             <CollectionSpotlightEditor games={initialGames} onSave={setSpotlightItems} />
+            <a className="btn-euro min-h-11 rounded-lg px-3" href="/knowledge/admin">規則庫管理</a>
           </div>
         )}
         {isAdmin && (

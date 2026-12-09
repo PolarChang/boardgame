@@ -492,3 +492,9 @@ python scripts/radar-edit.py LOCAL_MODEL /path/to/authorized.txt > /path/to/edit
 ```
 
 指令只連到 127.0.0.1:11434，不下載模型。請勿將私人筆記或 LINE 文字交給此指令。模型離線時可照常手動編輯。
+
+### 管理員登入
+
+首頁使用網站的 `ADMIN_PASSWORD`。登入後可管理桌遊、戰績、團務與規則庫。同一瀏覽器保留登入 30 天，登出會撤銷工作階段。
+
+部署時先更新收藏工作階段後端，再更新網站。網站伺服器端的 `KNOWLEDGE_SITE_ADMIN_KEY` 應與所用規則庫後端的 `KNOWLEDGE_ADMIN_KEY` 相同。

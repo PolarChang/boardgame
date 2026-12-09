@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { verifyKnowledgeAdminMutation, verifyKnowledgeAdminUpstream } from "@/lib/editorial-proxy-routes";
-import { sessionKey } from "@/lib/editorial-session";
+import { knowledgeAdminKey } from "@/lib/editorial-session";
 
 export async function POST(request: Request, context: { params: Promise<{ gameId: string }> }) {
   if (process.env.KNOWLEDGE_LOCAL_ONLY === "true") return NextResponse.json({ error: "已切換地端處理，請使用規則整理頁的本機匯入與問答。", code: "local_only" }, { status: 410 });
-  const auth = verifyKnowledgeAdminMutation(request, sessionKey(request));
+  const auth = verifyKnowledgeAdminMutation(request, await knowledgeAdminKey(request));
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status, headers: { "Cache-Control": "private, no-store" } });
   }

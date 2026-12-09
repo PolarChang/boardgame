@@ -89,6 +89,8 @@ snapshot = import_jobs.build_draft(game, imported['id'])
 
 app = FastAPI()
 app.include_router(editorial.router)
+from src.collection_session_api import router as collection_sessions
+app.include_router(collection_sessions)
 from src.game_catalog_api import router as catalog
 app.include_router(catalog, prefix='/api/knowledge')
 

@@ -32,7 +32,7 @@ it("requires all clean cases across both viewports", () => {
 it("refuses unknown or ambiguous mutation targets", () => {
   expect(() => injectIntegrationFault("","unknown")).toThrow();
   expect(() => injectIntegrationFault("","anonymous-source")).toThrow();
-  const target = "const savedKey = sessionKey(request);";
+  const target = 'const savedKey = path === "session" ? sessionKey(request) : await knowledgeAdminKey(request);';
   expect(() => injectIntegrationFault(target + target,"anonymous-source")).toThrow();
   expect(injectIntegrationFault(target,"none")).toBe(target);
   expect(injectIntegrationFault(target,"anonymous-source")).toContain('"integration-only"');

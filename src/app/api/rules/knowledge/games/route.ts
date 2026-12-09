@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyKnowledgeAdminMutation } from "@/lib/editorial-proxy-routes";
 import { getGamesFromNotion } from "@/lib/notion";
-import { sessionKey } from "@/lib/editorial-session";
+import { knowledgeAdminKey } from "@/lib/editorial-session";
 import type { KnowledgeGameInput, KnowledgeGameListResponse } from "@/lib/rules-knowledge";
 
 const localNames: Record<string, string> = { "bgg-342942": "方舟動物園" };
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   try {
     const upstream = publicList ? process.env.BOARDGAME_RULES_API_URL || "http://localhost:8000" : RULES_API_URL;
     const response = await fetch(`${upstream}/api/knowledge/games`, {
-      headers: publicList ? { Accept: "application/json", "X-Rules-API-Key": process.env.RULES_API_KEY || "" } : rulesHeaders({ Accept: "application/json", "X-Knowledge-Admin": request ? sessionKey(request) : "" }),
+      headers: publicList ? { Accept: "application/json", "X-Rules-API-Key": process.env.RULES_API_KEY || "" } : rulesHeaders({ Accept: "application/json", "X-Knowledge-Admin": request ? await knowledgeAdminKey(request) : "" }),
       cache: "no-store",
     });
 
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = verifyKnowledgeAdminMutation(request, sessionKey(request));
+  const auth = verifyKnowledgeAdminMutation(request, await knowledgeAdminKey(request));
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status, headers: { "Cache-Control": "private, no-store" } });
   }

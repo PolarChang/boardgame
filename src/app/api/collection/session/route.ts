@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sessionCookie } from "@/lib/editorial-session";
 import { collectionCookie, collectionSessionRequest, collectionToken, matchesCollectionPassword, sameCollectionOrigin, validCollectionToken } from "@/lib/collection-session";
 
 function reply(data: object, status = 200) {
@@ -8,7 +9,11 @@ function reply(data: object, status = 200) {
 function cookie(response: NextResponse, value: string) {
   response.cookies.set(collectionCookie, value, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/",
-    maxAge: value ? 7200 : 0,
+    maxAge: value ? 30 * 24 * 60 * 60 : 0,
+  });
+  response.cookies.set(sessionCookie, "", {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict",
+    path: "/api/rules", maxAge: 0,
   });
   return response;
 }
@@ -18,6 +23,7 @@ async function session(request: Request) {
   const token = collectionToken(request);
   try {
     if (request.method === "POST") {
+      if (!process.env.ADMIN_PASSWORD) return reply({ error: "管理登入尚未設定" }, 503);
       const body = await request.json().catch(() => null);
       if (!matchesCollectionPassword(body?.password)) return reply({ error: "管理密碼不正確" }, 401);
       if (token) await collectionSessionRequest("DELETE", token);

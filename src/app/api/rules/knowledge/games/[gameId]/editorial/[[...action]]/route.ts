@@ -1,5 +1,6 @@
 import { syncEditorialRelease } from "@/lib/editorial-release-proxy";
-import { sessionKey, createSession, sessionCookie, revokeSession } from "@/lib/editorial-session";
+import { knowledgeAdminKey, sessionKey, createSession, sessionCookie, revokeSession } from "@/lib/editorial-session";
+import { collectionToken } from "@/lib/collection-session";
 import {
   isAllowedEditorialAction,
   isPdfSourceAction,
@@ -216,7 +217,10 @@ async function handleGoogleDocReader(
 async function proxy(request: Request, context: Context) {
   const { gameId, action = [] } = await context.params;
   const path = action.join("/");
-  const savedKey = sessionKey(request);
+  if (request.method !== "GET" && collectionToken(request) && !isSameSiteOrigin(request)) {
+    return NextResponse.json({ error: "請從本站操作" }, { status: 403, headers: NO_STORE_HEADERS });
+  }
+  const savedKey = path === "session" ? sessionKey(request) : await knowledgeAdminKey(request);
 
   if (path === "public-release") {
     return syncEditorialRelease(request, gameId, savedKey || "");

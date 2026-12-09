@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { getCollectionAdmin, lockCollectionAdmin, verifyCollectionAdmin } from "@/lib/collection-admin";
 
 type LoginProps = { gameId?: string; onLogin: (active: boolean) => void; embedded?: boolean };
 
@@ -7,38 +8,44 @@ export default function EditorialLogin(props: LoginProps) {
   return <GameLogin key={props.gameId || "catalogue"} {...props} />;
 }
 
-function GameLogin({ gameId, onLogin, embedded = false }: LoginProps) {
+function GameLogin({ onLogin, embedded = false }: LoginProps) {
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [password, setPassword] = useState(""), [active, setActive] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const endpoint = gameId ? `/api/rules/knowledge/games/${encodeURIComponent(gameId)}/editorial/session` : "/api/rules/knowledge/session";
+  const requestVersion = useRef(0);
   useEffect(() => {
     let current = true;
+    const version = requestVersion.current;
     onLogin(false);
-    fetch(endpoint, { cache: "no-store" }).then(r => {
-      if (!r.ok) throw new Error("無法確認登入狀態，請重新登入。");
-      return r.json();
-    }).then(data => {
-      if (current) { setActive(data.authenticated === true); onLogin(data.authenticated === true); }
+    getCollectionAdmin().then(authenticated => {
+      if (current && version === requestVersion.current) {
+        setActive(authenticated);
+        onLogin(authenticated);
+      }
     }).catch(() => {
-      if (current) { setActive(false); onLogin(false); setError("無法確認登入狀態，請重新登入。"); }
+      if (current && version === requestVersion.current) {
+        setActive(false);
+        onLogin(false);
+        setError("無法確認登入狀態，請重新登入。");
+      }
     });
     return () => { current = false; };
-  }, [endpoint, onLogin]);
+  }, [onLogin]);
   async function login() {
+    ++requestVersion.current;
     setBusy(true); setError("");
     try {
-      const response = await fetch(endpoint, { method: "POST", headers: { "X-Knowledge-Admin": password } });
-      const data = await response.json(); if (!response.ok) throw new Error(data.error);
+      const valid = await verifyCollectionAdmin(password);
       if (!mounted.current) return;
+      if (!valid) { setError("管理密碼不正確，請重新輸入。"); return; }
       setPassword(""); setActive(true); onLogin(true);
-    } catch (e) { if (mounted.current) setError(e instanceof Error ? e.message : "登入失敗"); } finally { if (mounted.current) setBusy(false); }
+    } catch { if (mounted.current) setError("無法完成管理登入，請稍後重試。"); } finally { if (mounted.current) setBusy(false); }
   }
   async function logout() {
+    ++requestVersion.current;
     setBusy(true); setError("");
     try {
-      const response = await fetch(endpoint, { method: "DELETE" });
-      if (!response.ok) throw new Error("登出失敗");
+      await lockCollectionAdmin();
       if (!mounted.current) return;
       setActive(false); onLogin(false);
     } catch { if (mounted.current) setError("登出失敗，請重試"); }

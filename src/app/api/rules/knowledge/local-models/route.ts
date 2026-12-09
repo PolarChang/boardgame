@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyKnowledgeAdminMutation } from "@/lib/editorial-proxy-routes";
-import { sessionKey } from "@/lib/editorial-session";
+import { knowledgeAdminKey } from "@/lib/editorial-session";
 
 const RULES_API_URL =
   process.env.KNOWLEDGE_PRIVATE_API_URL ||
@@ -20,7 +20,7 @@ function rulesHeaders(headers: HeadersInit = {}) {
 }
 
 export async function GET(request: Request) {
-  const adminKey = sessionKey(request);
+  const adminKey = await knowledgeAdminKey(request);
   if (!adminKey) {
     return NextResponse.json(
       { error: "請先登入管理員，檢視本機模型狀態。" },
@@ -55,7 +55,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = verifyKnowledgeAdminMutation(request, sessionKey(request));
+  const auth = verifyKnowledgeAdminMutation(request, await knowledgeAdminKey(request));
   if (!auth.ok) {
     return NextResponse.json(
       { error: auth.error },
