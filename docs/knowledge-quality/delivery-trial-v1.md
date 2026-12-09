@@ -10,6 +10,8 @@
 | **Smartphone Inc.（手機帝國）** | `bgg-246684` | B 類掃描 OCR 審校 | gen 1 (`492245c9...`), 49 blocks (7 rules, 3 FAQ) | PASS（API + Chromium；補單獨重同步解決並行目錄覆寫） |
 | **Tycoon: India 1981（印度大亨 1981）** | `bgg-372571` | A 類官方文字層 PDF | gen 1 (`979ade4b...`), 50 blocks (6 rules, 3 FAQ) | PASS（API + Chromium） |
 | **Trickerion: Legends of Illusion（魔幻傳奇）** | `bgg-163068` | A 類官方文字層 PDF | gen 1 (`b2fe1793...`), 44 blocks (6 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Barrage（強國爭壩）** | `bgg-251247` | B 類掃描 OCR 審校 | gen 1 (`712de8ff...`), 42 blocks (6 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Barrage: The Leeghwater Project（強國爭壩：利格瓦特計畫）** | `bgg-263711` | B 類掃描 OCR 審校 | gen 1 (`afbca9a6...`), 26 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
 
 另已下載並排入 B 類本機背景佇列（`docs/knowledge-drafts/rulebook-import-queue.json`，0 雲端費用，僅回匯 `review` 待審）：
 - **Barrage（強國爭壩）**（`bgg-251247`，15 頁掃描 PDF，job `083f8c44ca1d4adbb8c984de8d0122ca`）

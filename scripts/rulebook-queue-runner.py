@@ -179,9 +179,14 @@ def main():
             returned = False
             if args.return_server and len(produced) == len(pages):
                 import urllib.request
+                from dotenv import dotenv_values
+                env_file = args.backend / ".env"
+                file_env = dotenv_values(env_file) if env_file.is_file() else {}
+                admin_key = os.environ.get("KNOWLEDGE_ADMIN_KEY") or file_env.get("KNOWLEDGE_ADMIN_KEY") or ""
+                rules_key = os.environ.get("RULES_API_KEY") or file_env.get("RULES_API_KEY") or ""
                 headers = {
-                    "X-Knowledge-Admin": os.environ.get("KNOWLEDGE_ADMIN_KEY", ""),
-                    "X-Rules-API-Key": os.environ.get("RULES_API_KEY", ""),
+                    "X-Knowledge-Admin": admin_key,
+                    "X-Rules-API-Key": rules_key,
                 }
                 url = f"{args.return_server.rstrip('/')}/api/knowledge/games/{entry['game']}/editorial/imports"
                 with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as resp:
@@ -206,6 +211,7 @@ def main():
                             *[str(p) for p in missing_files],
                         ],
                         check=True,
+                        env={**os.environ, "KNOWLEDGE_ADMIN_KEY": admin_key, "RULES_API_KEY": rules_key},
                     )
                 returned = True
 
