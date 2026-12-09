@@ -2,7 +2,7 @@
 
 ## 規則書批次上架與 B 類背景佇列推進（2026-12-09）
 
-完成共 **24 款**規則書正式上架至 `https://boardgame-olive.vercel.app`（公開目錄由 159 款增至 **183 款**），皆通過 `scripts/verify-editorial-source.py --publication`、`scripts/publish-editorial.py`、`scripts/verify-public-rulebooks.py` 與 Playwright 無頭 Chromium（`scripts/verify-public-browser.cjs`）匿名讀回驗證（0 頁面錯誤）：
+完成共 **29 款**規則書正式上架／更新至 `https://boardgame-olive.vercel.app`（公開目錄由 159 款增至 **187 款**，其中 `Darwin's Journey` 升級至 gen 3），皆通過 `scripts/verify-editorial-source.py --publication`、`scripts/publish-editorial.py`、`scripts/verify-public-rulebooks.py` 與 Playwright 無頭 Chromium（`scripts/verify-public-browser.cjs`）匿名讀回驗證（0 頁面錯誤）：
 
 | 遊戲 | BGG ID | 類別 | 公開版次／區塊 | 驗證結果 |
 |---|---|---|---|---|
@@ -30,6 +30,11 @@
 | **Men-Nefer** | `bgg-404431` | A 類官方文字層 PDF | gen 1 (`91677986...`), 38 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
 | **Salton Sea** | `bgg-402663` | A 類官方文字層 PDF | gen 1 (`7ef6fc84...`), 44 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
 | **Cat Town（貓街）** | `bgg-204141` | B 類掃描長圖直接檢視審校 | gen 1 (`8a0cf386...`), 18 blocks (3 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Darwin's Journey（達爾文的旅程）** | `bgg-322289` | A 類出版社官方 PDF（ThunderGryph） | gen 3 (`97d3584f...`), 54 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Barrage: 5th Player Expansion（強國爭壩：五人擴充）** | `bgg-304453` | A 類出版社官方 PDF（Cranio Creations） | gen 1 (`44b09a40...`), 16 blocks (2 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Smartphone Inc.: Update 1.1（手機帝國：1.1 更新）** | `bgg-285513` | B 類出版社官方 PDF 逐頁檢視審校（Arcane Wonders） | gen 1 (`565367d3...`), 26 blocks (3 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Pax Renaissance: 2nd Edition（和平：文藝復興二版）** | `bgg-308119` | A 類官方 Book I PDF（Ion Game Design） | gen 1 (`1c6cd549...`), 51 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **The Elder Scrolls: Betrayal of the Second Era（上古卷軸：第二紀元的背叛）** | `bgg-356080` | A 類出版社官方 PDF（Chip Theory Games，無損壓縮 42.52 MB） | gen 1 (`7915ebb8...`), 37 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
 
 另已下載並排入 B 類本機背景佇列（`docs/knowledge-drafts/rulebook-import-queue.json`，0 雲端費用，僅回匯 `review` 待審）：
 - **Barrage（強國爭壩）**（`bgg-251247`，15 頁掃描 PDF，job `083f8c44ca1d4adbb8c984de8d0122ca`）
