@@ -2,7 +2,7 @@
 
 ## 規則書批次上架與 B 類背景佇列推進（2026-12-09）
 
-完成 4 款規則書正式上架至 `https://boardgame-olive.vercel.app`（公開目錄由 159 款增至 **163 款**），皆通過 `scripts/verify-editorial-source.py --publication`、`scripts/publish-editorial.py`、`scripts/verify-public-rulebooks.py` 與 Playwright 無頭 Chromium（`scripts/verify-public-browser.cjs`）匿名讀回驗證（0 頁面錯誤）：
+完成共 **24 款**規則書正式上架至 `https://boardgame-olive.vercel.app`（公開目錄由 159 款增至 **183 款**），皆通過 `scripts/verify-editorial-source.py --publication`、`scripts/publish-editorial.py`、`scripts/verify-public-rulebooks.py` 與 Playwright 無頭 Chromium（`scripts/verify-public-browser.cjs`）匿名讀回驗證（0 頁面錯誤）：
 
 | 遊戲 | BGG ID | 類別 | 公開版次／區塊 | 驗證結果 |
 |---|---|---|---|---|
@@ -18,6 +18,18 @@
 | **Power Grid（電力公司：充電重製版）** | `bgg-2651` | A 類官方文字層 PDF | gen 1 (`46031cac...`), 36 blocks (5 rules, 3 FAQ) | PASS（API + Chromium） |
 | **Formosa Tea（台灣製茶錄二版）** | `bgg-287941` | A 類官方文字層 PDF | gen 1 (`fd7b7011...`), 31 blocks (3 rules, 3 FAQ) | PASS（API + Chromium） |
 | **The Castles of Burgundy（勃根地城堡）** | `bgg-271320` | A 類官方文字層 PDF | gen 1 (`98339d34...`), 37 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Alchemists（煉金術士）** | `bgg-161970` | B 類掃描 OCR 審校 | gen 1 (`12a1d447...`), 39 blocks (5 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Alchemists: The King's Golem（煉金術士：國王的傀儡）** | `bgg-204650` | A 類官方文字層 PDF | gen 1 (`a7384e52...`), 33 blocks (3 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Reef Project（珊瑚計畫）** | `bgg-419199` | A 類官方文字層 PDF（無損壓縮 47.18 MB） | gen 1 (`4d2ac7d7...`), 33 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Life Express（人生特快車）** | `bgg-446254` | B 類掃描圖檔審校 | gen 1 (`6226d0e1...`), 21 blocks (3 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Sweet Lands** | `bgg-425445` | A 類官方文字層 PDF | gen 1 (`0e9a6593...`), 34 blocks (5 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Recall** | `bgg-446493` | A 類官方文字層 PDF | gen 1 (`1355ecdc...`), 36 blocks (5 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Orloj: The Prague Astronomical Clock** | `bgg-429405` | A 類官方文字層 PDF | gen 1 (`3693ee16...`), 32 blocks (5 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Oranienburger Kanal** | `bgg-352695` | A 類官方文字層 PDF | gen 1 (`25f7d4ce...`), 34 blocks (5 rules, 3 FAQ) | PASS（API + Chromium） |
+| **T.I.M.E Stories** | `bgg-146508` | A 類官方文字層 PDF | gen 1 (`542e7c9b...`), 36 blocks (5 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Men-Nefer** | `bgg-404431` | A 類官方文字層 PDF | gen 1 (`91677986...`), 38 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Salton Sea** | `bgg-402663` | A 類官方文字層 PDF | gen 1 (`7ef6fc84...`), 44 blocks (4 rules, 3 FAQ) | PASS（API + Chromium） |
+| **Cat Town（貓街）** | `bgg-204141` | B 類掃描長圖直接檢視審校 | gen 1 (`8a0cf386...`), 18 blocks (3 rules, 3 FAQ) | PASS（API + Chromium） |
 
 另已下載並排入 B 類本機背景佇列（`docs/knowledge-drafts/rulebook-import-queue.json`，0 雲端費用，僅回匯 `review` 待審）：
 - **Barrage（強國爭壩）**（`bgg-251247`，15 頁掃描 PDF，job `083f8c44ca1d4adbb8c984de8d0122ca`）
