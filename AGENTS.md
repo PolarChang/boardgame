@@ -89,3 +89,12 @@ For two-stage mutual supervision (Stage 1 pre-implementation spec & test-scope r
 - Maintained canonical source: `docs/agent-handoff-supervision/SKILL.md`; workspace copies: `.agents/skills/agent-handoff-supervision/SKILL.md` and `.codex/skills/agent-handoff-supervision/SKILL.md` (keep synced via `node scripts/handoff/handoff.mjs sync-skills` and verify with `npm run handoff:check-skills`).
 - Runtime handoff and supervision commands: `npm run handoff`, `npm run handoff:status`, `npm run handoff:brief`, `npm run handoff:verify`. Ephemeral snapshots live in `tmp/handoff/` (`state.json`, `history.jsonl`, `LATEST.md`); keep durable acceptance criteria and verification results in the existing task record rather than creating a parallel tracker.
 - Switching agents never resets cumulative strategy-round, fix-round, active-time, or model-dispatch budgets, and self-review cannot satisfy Stage 1 or Stage 2 peer supervision.
+
+## Autonomous Delivery Flow (Discuss → Autonomous Build & Verify → Release Review)
+
+For standard feature development, UI changes, and bug fixes, follow `.agents/skills/autonomous-delivery/SKILL.md`:
+
+- **Stage 1 (Single Upfront Gate)**: Align requirements, observable Acceptance Criteria (AC), cost impact (`$0` or explicit approval), and verification scope once upfront. Wait for one user confirmation (`確認` / `開始`) before executing.
+- **Stage 2 (Autonomous Execution)**: Implement code + tests, run `npm run ci:gate` (smart tiered CI: `lint`, `test:unit`, `build`, `sit`, plus auto-selected `verify:integration` / `verify:pdf` / `verify:properties` / `verify:differential` / `verify:meeting`; use `npm run ci:gate:full` for full mode), then run an **independent Black-Box QA** pass (browser subagent testing only against ACs on desktop & mobile without reading implementation code). Auto-fix failures up to 3 rounds without interrupting the user.
+- **Stage 3 (Release Review)**: Present a single Release Review package with changed files, `tmp/ci-gate/latest.md` results, and Black-Box QA evidence, then wait for explicit user approval.
+- **Stage 4 (Release)**: After approval, commit the delivery cleanly and push to `origin main` (triggering Vercel / GitHub Actions auto-deployment), reporting the pushed commit SHA and branch.

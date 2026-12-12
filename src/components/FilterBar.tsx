@@ -69,7 +69,7 @@ export default function FilterBar({
                 onClick={() => onPlayerCountChange(null)}
                 className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
                   playerCount === null
-                    ? "bg-ink text-parchment"
+                    ? "bg-ink text-parchment dark:bg-[#5e6ad2]/20 dark:text-[#d6dbfb] dark:border dark:border-[#5e6ad2]/50"
                     : "border border-grid-line bg-transparent text-ink-light hover:border-brass hover:bg-brass/5 hover:text-ink"
                 }`}
               >
@@ -86,7 +86,7 @@ export default function FilterBar({
                   }
                   className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
                     playerCount === option.value
-                      ? "bg-ink text-parchment"
+                      ? "bg-ink text-parchment dark:bg-[#5e6ad2]/20 dark:text-[#d6dbfb] dark:border dark:border-[#5e6ad2]/50"
                       : "border border-grid-line bg-transparent text-ink-light hover:border-brass hover:bg-brass/5 hover:text-ink"
                   }`}
                 >
@@ -134,7 +134,7 @@ export default function FilterBar({
               onClick={() => onMaxPlayTimeChange(9999)}
               className={`mt-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 maxPlayTime >= 9999
-                  ? "bg-ink text-parchment"
+                  ? "bg-ink text-parchment dark:bg-[#5e6ad2]/20 dark:text-[#d6dbfb] dark:border dark:border-[#5e6ad2]/50"
                   : "border border-grid-line bg-transparent text-ink-light hover:border-brass hover:bg-brass/5 hover:text-ink"
               }`}
             >

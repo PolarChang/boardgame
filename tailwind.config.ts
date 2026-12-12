@@ -11,18 +11,18 @@ const config: Config = {
     extend: {
       colors: {
         parchment: {
-          DEFAULT: "#f7f4eb",
-          dark: "#f0e8d8",
-          light: "#fcf9f2",
+          DEFAULT: "rgb(var(--parchment) / <alpha-value>)",
+          dark: "rgb(var(--parchment-dark) / <alpha-value>)",
+          light: "rgb(var(--parchment-light) / <alpha-value>)",
         },
         grid: {
-          line: "#eaddca",
+          line: "rgb(var(--grid-line) / <alpha-value>)",
         },
         ink: {
-          DEFAULT: "#2d241e",
-          dark: "#1a1512",
-          light: "#5c4f43",
-          muted: "#8a7a6a",
+          DEFAULT: "rgb(var(--ink) / <alpha-value>)",
+          dark: "rgb(var(--ink-dark) / <alpha-value>)",
+          light: "rgb(var(--ink-light) / <alpha-value>)",
+          muted: "rgb(var(--ink-muted) / <alpha-value>)",
         },
         "euro-blue": {
           DEFAULT: "#2c5d63",
@@ -35,33 +35,33 @@ const config: Config = {
           light: "#c45a5a",
         },
         brass: {
-          DEFAULT: "#c5a059",
-          dark: "#b0883a",
-          light: "#d4b87a",
+          DEFAULT: "rgb(var(--brass) / <alpha-value>)",
+          dark: "rgb(var(--brass-dark) / <alpha-value>)",
+          light: "rgb(var(--brass-light) / <alpha-value>)",
         },
         sepia: {
           DEFAULT: "#6b4423",
           light: "#8b6914",
         },
-        /* Dark mode parchment variants */
+        /* Dark mode variants (Linear obsidian-slate palette with crisp hairline borders) */
         "dark-parchment": {
-          DEFAULT: "#1a1614",
-          dark: "#14110f",
-          light: "#231e1a",
+          DEFAULT: "#0f1014",
+          dark: "#14151a",
+          light: "#18191f",
         },
         "dark-grid": {
-          line: "#2a2420",
+          line: "#262833",
         },
         "dark-ink": {
-          DEFAULT: "#ebe0d5",
-          dark: "#f5ede5",
-          light: "#b5a89a",
-          muted: "#7d7266",
+          DEFAULT: "#d0d6e0",
+          dark: "#f7f8f8",
+          light: "#8a8f98",
+          muted: "#767b85",
         },
         "dark-brass": {
-          DEFAULT: "#c5a059",
-          dark: "#b0883a",
-          light: "#d4b87a",
+          DEFAULT: "#7b85e8",
+          dark: "#5e6ad2",
+          light: "#a5b0f5",
         },
       },
       fontFamily: {

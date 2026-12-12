@@ -67,14 +67,14 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
             )}
             <div className="absolute left-2 top-2 flex flex-col gap-1">
               {game.type === 'Expansion' && (
-                  <span className="rounded-full bg-euro-blue px-2 py-0.5 text-[10px] font-bold text-parchment">🧩 擴充</span>
+                  <span className="rounded-full bg-euro-blue px-2 py-0.5 text-[10px] font-bold text-[#f4efe6]">🧩 擴充</span>
               )}
               {game.ownership === 'Played Elsewhere' && (
-                  <span className="rounded-full bg-sepia px-2 py-0.5 text-[10px] font-bold text-parchment">☕ 外出</span>
+                  <span className="rounded-full bg-sepia px-2 py-0.5 text-[10px] font-bold text-[#f4efe6]">☕ 外出</span>
               )}
             </div>
-            <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-ink/60 px-2 py-1">
-              <span className="text-[10px] font-bold text-brass">{game.complexity > 0 ? game.complexity.toFixed(1) : '-'}</span>
+            <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-[#1a1512]/85 px-2 py-1">
+              <span className="text-[10px] font-bold text-[#f2d797]">{game.complexity > 0 ? game.complexity.toFixed(1) : '-'}</span>
             </div>
           </Link>
 
@@ -130,16 +130,16 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
             )}
             {game.type === 'Expansion' && (
               <div className="absolute left-1.5 top-1.5">
-                <span className="rounded-full bg-euro-blue px-1.5 py-0.5 text-[9px] font-bold text-parchment">🧩 擴充</span>
+                <span className="rounded-full bg-euro-blue px-1.5 py-0.5 text-[9px] font-bold text-[#f4efe6]">🧩 擴充</span>
               </div>
             )}
             {game.ownership === 'Played Elsewhere' && (
               <div className="absolute left-1.5 top-1.5">
-                <span className="rounded-full bg-sepia px-1.5 py-0.5 text-[9px] font-bold text-parchment">☕ 外出</span>
+                <span className="rounded-full bg-sepia px-1.5 py-0.5 text-[9px] font-bold text-[#f4efe6]">☕ 外出</span>
               </div>
             )}
-            <div className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-ink/60 px-1.5 py-0.5">
-              <span className="text-[9px] font-bold text-brass">{game.complexity > 0 ? game.complexity.toFixed(1) : '-'}</span>
+            <div className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-[#1a1512]/85 px-1.5 py-0.5">
+              <span className="text-[9px] font-bold text-[#f2d797]">{game.complexity > 0 ? game.complexity.toFixed(1) : '-'}</span>
             </div>
           </Link>
 
@@ -197,10 +197,10 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
           <div className="flex items-center gap-1.5">
             <h2 className="truncate text-sm font-bold text-ink">{primaryName}</h2>
             {game.type === 'Expansion' && (
-              <span className="flex-shrink-0 rounded-full bg-euro-blue px-1.5 py-0.5 text-[8px] font-bold text-parchment">擴</span>
+              <span className="flex-shrink-0 rounded-full bg-euro-blue px-1.5 py-0.5 text-[8px] font-bold text-[#f4efe6]">擴</span>
             )}
             {game.ownership === 'Played Elsewhere' && (
-              <span className="flex-shrink-0 rounded-full bg-sepia px-1.5 py-0.5 text-[8px] font-bold text-parchment">外出</span>
+              <span className="flex-shrink-0 rounded-full bg-sepia px-1.5 py-0.5 text-[8px] font-bold text-[#f4efe6]">外出</span>
             )}
           </div>
           {hasChineseName && (

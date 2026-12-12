@@ -632,7 +632,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
             { label: "遊玩感受", key: "playFeel", value: feel, set: setFeel, emptyLabel: "尚無已整理標籤", options: Array.from(new Set(initialGames.flatMap(game => game.playFeel || []))).sort() },
             { label: "作者", key: "designer", value: designer, set: setDesigner, emptyLabel: "尚無已整理作者", options: Array.from(new Set(initialGames.flatMap(game => parseDesigners(game.designer)))).sort((a, b) => a.localeCompare(b, "zh-TW")) },
           ] as const).map(({ label, key, value, set, emptyLabel, options }) => (
-            <label key={key}>{label} <select aria-label={label} className="rounded border border-grid-line p-2" value={value} disabled={!locationReady || !options.length} onChange={event => set(event.target.value)}>
+            <label key={key}>{label} <select aria-label={label} className="input-euro rounded-lg p-2" value={value} disabled={!locationReady || !options.length} onChange={event => set(event.target.value)}>
               <option value="">{options.length ? "不限" : emptyLabel}</option>{options.map(option => <option key={option}>{option}</option>)}
             </select></label>
           ))}
@@ -703,7 +703,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
       {/* Picker Modal */}
       {pickerOpen && pickedGame && (
         <div
-          className={`fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 transition-opacity duration-200 ${
+          className={`fixed inset-0 z-50 flex items-center justify-center bg-[#090c10]/75 backdrop-blur-[2px] p-4 transition-opacity duration-200 ${
             pickerVisible ? "opacity-100" : "opacity-0"
           }`}
           onClick={closePicker}

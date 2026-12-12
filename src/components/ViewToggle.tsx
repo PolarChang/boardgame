@@ -25,7 +25,7 @@ export default function ViewToggle({ viewMode, onChange }: ViewToggleProps) {
           onClick={() => onChange(mode)}
           className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
             viewMode === mode
-              ? "bg-euro-blue text-parchment shadow-sm"
+              ? "bg-euro-blue text-[#f4efe6] shadow-sm dark:bg-[#5e6ad2]/25 dark:text-[#f7f8f8] dark:border dark:border-[#5e6ad2]/45"
               : "text-ink-muted hover:text-ink hover:bg-parchment-dark"
           }`}
           title={label}

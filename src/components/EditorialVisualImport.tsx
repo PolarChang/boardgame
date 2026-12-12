@@ -2,6 +2,7 @@
 import { stageEditorialUpload } from "@/lib/editorial-upload";
 import { useEffect, useRef, useState } from "react";
 import { parseEditorial, type EditorialBlock } from "@/lib/editorial";
+import { NumericInput } from "@/components/NumericInput";
 
 export default function EditorialVisualImport({ gameId, password, sessionActive = false, text, onAppend }: { gameId: string; password: string; sessionActive?: boolean; text: string; onAppend: (block: EditorialBlock) => boolean }) {
   const [source, setSource] = useState(""), [page, setPage] = useState(1), [bounds, setBounds] = useState("0,0,1,1");
@@ -18,6 +19,7 @@ export default function EditorialVisualImport({ gameId, password, sessionActive 
     setBusy(true); setNotice("");
     try {
       if (file.size > 50_000_000) throw new Error("來源檔案不可超過 50 MB");
+      if (!Number.isInteger(page) || page < 1 || page > 100) throw new Error("PDF 實際頁次需介於 1 到 100 之間");
       const form = new FormData();
       if (file.size > 4_000_000) {
         const contentType = /\.pdf$/i.test(file.name) ? "application/pdf" : /\.png$/i.test(file.name) ? "image/png" : "image/jpeg";
@@ -56,7 +58,7 @@ export default function EditorialVisualImport({ gameId, password, sessionActive 
     <label className="block text-sm font-medium">來源檔案（PDF）<input className="mt-1 block w-full" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e => setFile(e.target.files?.[0] || null)} /></label>
     <label className="block text-xs text-ink-light">或上傳圖片（PNG / JPEG）<input className="mt-1 block w-full text-sm text-ink" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={busy} onChange={e => setFile(e.target.files?.[0] || null)} /></label>
     <label className="block">稿件來源編號<input className="input-euro ml-2 min-h-11" value={source} onChange={e => setSource(e.target.value)} placeholder="SRC-001" /></label>
-    <label className="block">PDF 實際頁次<input type="number" min={1} max={100} value={page} className="input-euro ml-2 min-h-11" onChange={e => setPage(Number(e.target.value))} /></label>
+    <label className="block">PDF 實際頁次<NumericInput allowNegative={false} fallback={0} value={page} className="input-euro ml-2 min-h-11" onChange={setPage} /></label>
     <label className="block">裁切範圍（左、上、右、下，0 到 1）<input className="input-euro mt-1 min-h-11 w-full" value={bounds} onChange={e => setBounds(e.target.value)} /></label>
     <label className="block text-sm"><input type="checkbox" checked={publicAllowed} onChange={e => setPublicAllowed(e.target.checked)} /> 我已核對來源的公開權限，允許這張裁切圖於確認發布後公開顯示</label>
     <button disabled={busy || !file || (!password && !sessionActive) || !source} className="btn-euro min-h-11 rounded-lg px-3 disabled:opacity-50" onClick={() => void upload()}>{busy ? "處理圖片中…" : "上傳並加入待校對稿"}</button>

@@ -8,6 +8,7 @@ import type { PlayLogPlayer, PlayerScoreEntry } from "@/lib/types";
 import { savePlayLog, getPlayLogs } from "@/lib/playlog-storage";
 import { getScoreFieldsFromGamesList, getVictoryConditionsFromGamesList } from "@/lib/game-score-config";
 import { ensurePlayersExist } from "@/lib/player-storage";
+import { NumericInput } from "@/components/NumericInput";
 
 interface GameApiItem {
   pageId: string;
@@ -386,7 +387,7 @@ export default function AddPlayLogModal({
   };
 
   return (
-    <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="add-play-title" className="fixed inset-0 z-[110] flex items-center justify-center bg-ink/50 p-4" onKeyDown={event => {
+    <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="add-play-title" className="fixed inset-0 z-[110] flex items-center justify-center bg-[#090c10]/75 backdrop-blur-[2px] p-4" onKeyDown={event => {
       if (event.key === "Escape") { event.preventDefault(); closeModal(); }
       if (event.key === "Tab") {
         const controls = [...(modalRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]') || [])].filter(element => element.getClientRects().length > 0);
@@ -492,33 +493,31 @@ export default function AddPlayLogModal({
 
             {/* Duration */}
             <div>
-              <label className="mb-1.5 block font-heading text-xs font-semibold uppercase tracking-wider text-ink-light">
+              <label className="mb-1.5 block font-heading text-xs font-semibold uppercase tracking-wider text-ink-light dark:text-dark-ink-light">
                 遊戲時長（分鐘）
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={1}
+                fallback={60}
                 value={durationMinutes}
                 aria-label="遊戲時長（分鐘）"
-                onChange={(e) =>
-                  setDurationMinutes(Math.max(1, parseInt(e.target.value) || 60))
-                }
+                onChange={setDurationMinutes}
                 className="input-euro w-full rounded-lg"
               />
             </div>
 
             {/* Players Section */}
             <div className="space-y-3">
-              <label className="mb-1.5 block font-heading text-xs font-semibold uppercase tracking-wider text-ink-light">
+              <label className="mb-1.5 block font-heading text-xs font-semibold uppercase tracking-wider text-ink-light dark:text-dark-ink-light">
                 參與玩家 <span className="text-wax-red">*</span>
               </label>
-              <p className="text-xs text-ink-muted -mt-2">
+              <p className="text-xs text-ink-muted dark:text-dark-ink-muted -mt-2">
                 輸入名稱時會自動從玩家庫建議，新名稱會自動加入玩家庫
               </p>
               {players.map((player, idx) => (
                 <div
                   key={idx}
-                  className="flex flex-wrap items-start gap-2 bg-parchment border border-grid-line rounded-lg p-3 relative"
+                  className="flex flex-wrap items-start gap-2 bg-parchment dark:bg-dark-parchment border border-grid-line dark:border-dark-grid-line rounded-lg p-3 relative"
                 >
                   {/* Player name with autocomplete */}
                   <div className="relative flex-1 min-w-[120px]">
@@ -561,31 +560,25 @@ export default function AddPlayLogModal({
                     <div className="flex flex-wrap gap-2 items-center">
                       {player.scores.map((s, si) => (
                         <div key={si} className="flex flex-col items-start">
-                          <span className="text-[10px] text-ink-muted leading-tight mb-0.5">
+                          <span className="text-[10px] text-ink-muted dark:text-dark-ink-muted leading-tight mb-0.5">
                             {s.label}
                           </span>
-                          <input
-                            type="number"
+                          <NumericInput
+                            fallback={0}
                             value={s.value}
                             aria-label={`玩家 ${idx + 1} ${s.label}`}
-                            onChange={(e) =>
-                              updatePlayerScore(idx, si, parseInt(e.target.value) || 0)
-                            }
+                            onChange={(val) => updatePlayerScore(idx, si, val)}
                             className="input-euro rounded w-16 text-sm"
                           />
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <input
-                      type="number"
+                    <NumericInput
+                      fallback={0}
                       value={player.score}
                       aria-label={`玩家 ${idx + 1} 分數`}
-                      onChange={(e) =>
-                        updatePlayer(idx, {
-                          score: parseInt(e.target.value) || 0,
-                        })
-                      }
+                      onChange={(val) => updatePlayer(idx, { score: val })}
                       placeholder="分數"
                       className="input-euro rounded w-20 text-sm"
                     />

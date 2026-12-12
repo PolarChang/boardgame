@@ -95,18 +95,18 @@ function PlayerCountSection({
                 )}
 
                 <div className='absolute left-2 top-2 flex items-center gap-1'>
-                  <span className='rounded-full bg-ink/60 px-2 py-1 text-[10px] font-bold text-brass'>
+                  <span className='rounded-full bg-[#1a1512]/85 px-2 py-1 text-[10px] font-bold text-[#f2d797]'>
                     #{game.bgg_rank}
                   </span>
                   {owned && (
-                    <span className='rounded-full bg-emerald-800/90 px-2 py-1 text-[10px] font-bold text-parchment'>
+                    <span className='rounded-full bg-emerald-800/90 px-2 py-1 text-[10px] font-bold text-[#f4efe6]'>
                       已收藏
                     </span>
                   )}
                 </div>
 
-                <div className='absolute right-2 top-2 rounded-full bg-ink/60 px-2 py-1'>
-                  <span className='text-[10px] font-bold text-brass'>
+                <div className='absolute right-2 top-2 rounded-full bg-[#1a1512]/85 px-2 py-1'>
+                  <span className='text-[10px] font-bold text-[#f2d797]'>
                     ★{game.weight.toFixed(1)}
                   </span>
                 </div>
@@ -249,7 +249,7 @@ export default async function PicksPage({
               id='count'
               name='count'
               defaultValue={selectedCount ?? ''}
-              className='rounded-sm border border-euro-border bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brass/30'
+              className='rounded-sm border border-euro-border bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brass/30 dark:border-dark-grid-line dark:bg-dark-parchment-light dark:text-dark-ink'
             >
               <option value=''>全部 2–6 人</option>
               {[2, 3, 4, 5, 6].map((count) => (

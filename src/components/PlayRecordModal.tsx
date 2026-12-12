@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import type { Player, PlayRecord } from "@/lib/types";
+import { NumericInput } from "@/components/NumericInput";
 
 interface PlayRecordModalProps {
   open: boolean;
@@ -315,17 +316,17 @@ export default function PlayRecordModal({
       <div className="absolute inset-0" onClick={onClose} />
 
       {/* 2. Modal Container */}
-      <div className="relative max-w-4xl w-[90vw] max-h-[85vh] flex flex-col bg-white rounded-xl shadow-2xl overflow-hidden">
+      <div className="relative max-w-4xl w-[90vw] max-h-[85vh] flex flex-col bg-white dark:bg-dark-parchment-light dark:text-dark-ink rounded-xl shadow-2xl overflow-hidden border border-transparent dark:border-dark-grid-line">
         {/* 3. Modal Header (Fixed at top) */}
-        <div className="flex items-center justify-between px-6 py-4 border-b shrink-0 bg-white">
+        <div className="flex items-center justify-between px-6 py-4 border-b dark:border-dark-grid-line shrink-0 bg-white dark:bg-dark-parchment-light">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">遊玩紀錄 — {gameName}</h2>
-            <a className="inline-flex min-h-11 items-center text-sm underline" href={`/knowledge?${new URLSearchParams({ q: gameName })}`}>查這款遊戲的規則</a>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-dark-ink-dark">遊玩紀錄 — {gameName}</h2>
+            <a className="inline-flex min-h-11 items-center text-sm underline text-euro-blue dark:text-dark-brass" href={`/knowledge?${new URLSearchParams({ q: gameName })}`}>查這款遊戲的規則</a>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+            className="rounded-full p-1.5 text-gray-400 dark:text-dark-ink-light hover:bg-gray-100 dark:hover:bg-dark-parchment hover:text-gray-600 dark:hover:text-dark-ink transition-colors"
             aria-label="關閉"
           >
             <svg
@@ -344,19 +345,19 @@ export default function PlayRecordModal({
         </div>
 
         {/* 4. Tab Navigation */}
-        <div className="flex border-b shrink-0 bg-gray-50">
+        <div className="flex border-b dark:border-dark-grid-line shrink-0 bg-gray-50 dark:bg-dark-parchment">
           <button
             type="button"
             onClick={() => setActiveTab("history")}
             className={`px-6 py-3 text-sm font-semibold transition-colors relative ${
               activeTab === "history"
-                ? "text-gray-900 bg-white"
-                : "text-gray-500 hover:text-gray-700"
+                ? "text-gray-900 bg-white dark:text-dark-ink-dark dark:bg-dark-parchment-light"
+                : "text-gray-500 hover:text-gray-700 dark:text-dark-ink-light dark:hover:text-dark-ink"
             }`}
           >
             遊玩歷史
             {activeTab === "history" && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gray-900" />
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gray-900 dark:bg-dark-brass" />
             )}
           </button>
           {isAdmin && (
@@ -365,13 +366,13 @@ export default function PlayRecordModal({
               onClick={() => setActiveTab("add")}
               className={`px-6 py-3 text-sm font-semibold transition-colors relative ${
                 activeTab === "add"
-                  ? "text-gray-900 bg-white"
-                  : "text-gray-500 hover:text-gray-700"
+                  ? "text-gray-900 bg-white dark:text-dark-ink-dark dark:bg-dark-parchment-light"
+                  : "text-gray-500 hover:text-gray-700 dark:text-dark-ink-light dark:hover:text-dark-ink"
               }`}
             >
               新增紀錄
               {activeTab === "add" && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gray-900" />
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gray-900 dark:bg-dark-brass" />
               )}
             </button>
           )}
@@ -380,9 +381,9 @@ export default function PlayRecordModal({
         {/* Body: image + content in a horizontal split */}
         <div className="flex flex-1 overflow-hidden">
           {/* Left: Image & Comment */}
-          <div className="hidden md:flex md:w-1/3 flex-col p-6 bg-gray-50 overflow-y-auto">
+          <div className="hidden md:flex md:w-1/3 flex-col p-6 bg-gray-50 dark:bg-dark-parchment overflow-y-auto border-r border-transparent dark:border-dark-grid-line">
             <div className="relative w-3/4 mx-auto mb-6 shrink-0">
-              <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-gray-100">
+              <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-gray-100 dark:bg-dark-parchment-light">
                 {gameImage && (
                   <Image
                     src={gameImage}
@@ -394,7 +395,7 @@ export default function PlayRecordModal({
                 )}
               </div>
             </div>
-            {comment?.trim() && <p className="text-sm text-gray-600 leading-relaxed text-center">{comment}</p>}
+            {comment?.trim() && <p className="text-sm text-gray-600 dark:text-dark-ink-light leading-relaxed text-center">{comment}</p>}
           </div>
 
           {/* Right: Content Area */}
@@ -403,8 +404,8 @@ export default function PlayRecordModal({
             {activeTab === "history" && (
               <>
                 {/* Summary Bar */}
-                <div className="flex items-center gap-4 px-6 py-3 border-b bg-gray-50 shrink-0 flex-wrap">
-                  <span className="text-sm font-semibold text-gray-700">
+                <div className="flex items-center gap-4 px-6 py-3 border-b dark:border-dark-grid-line bg-gray-50 dark:bg-dark-parchment shrink-0 flex-wrap">
+                  <span className="text-sm font-semibold text-gray-700 dark:text-dark-ink">
                     👑 歷史最高分: {hallOfFame?.max ?? "無"}
                   </span>
                 </div>
@@ -413,19 +414,19 @@ export default function PlayRecordModal({
                 <div className="overflow-auto flex-grow p-5 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-400 [&::-webkit-scrollbar-thumb]:rounded-full">
                   <div className="min-w-max">
                     {playsLoading ? (
-                      <div className="text-center text-gray-500 py-10">
+                      <div className="text-center text-gray-500 dark:text-dark-ink-light py-10">
                         載入中...
                       </div>
                     ) : playsError ? (
                       <div role="alert" className="py-10 text-center">無法載入遊玩紀錄。<button type="button" className="ml-2 min-h-11 underline" onClick={() => void refreshPlays()}>重新載入</button></div>
                     ) : filteredPlays.length === 0 ? (
-                      <div className="py-16 text-center text-gray-500">
+                      <div className="py-16 text-center text-gray-500 dark:text-dark-ink-light">
                         目前還沒有這款遊戲的遊玩紀錄。
                       </div>
                     ) : (
                       <table className="w-full border-collapse">
                         <thead>
-                          <tr className="border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                          <tr className="border-b border-gray-200 dark:border-dark-grid-line text-left text-xs font-semibold text-gray-500 dark:text-dark-ink-light uppercase tracking-wider">
                             <th className="px-3 py-2">日期</th>
                             <th className="px-3 py-2">玩家</th>
                             <th className="px-3 py-2">分數</th>
@@ -439,12 +440,12 @@ export default function PlayRecordModal({
                             return (
                               <tr
                                 key={play.id}
-                                className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
+                                className="border-b border-gray-100 dark:border-dark-grid-line hover:bg-gray-50 dark:hover:bg-dark-parchment/70 transition-colors"
                               >
-                                <td className="px-3 py-3 text-sm font-mono text-gray-600 whitespace-nowrap">
+                                <td className="px-3 py-3 text-sm font-mono text-gray-600 dark:text-dark-ink-light whitespace-nowrap">
                                   {play.date}
                                 </td>
-                                <td className="px-3 py-3 text-sm text-gray-800">
+                                <td className="px-3 py-3 text-sm text-gray-800 dark:text-dark-ink">
                                   {play.players.map((p) => p.name).join(", ") ||
                                     "—"}
                                 </td>
@@ -458,8 +459,8 @@ export default function PlayRecordModal({
                                         key={i}
                                         className={
                                           isWinner
-                                            ? "text-yellow-600 font-bold"
-                                            : "text-gray-700"
+                                            ? "text-yellow-600 dark:text-[#e8c982] font-bold"
+                                            : "text-gray-700 dark:text-dark-ink"
                                         }
                                       >
                                         {seg.raw}
@@ -469,7 +470,7 @@ export default function PlayRecordModal({
                                     );
                                   })}
                                 </td>
-                                <td className="px-3 py-3 text-sm text-gray-400">
+                                <td className="px-3 py-3 text-sm text-gray-400 dark:text-dark-ink-muted">
                                   —
                                 </td>
                               </tr>
@@ -489,12 +490,12 @@ export default function PlayRecordModal({
                 <div className="space-y-6 max-w-xl">
                   {/* Basic Info Section */}
                   <div className="space-y-4">
-                    <h3 className="text-base font-semibold text-gray-800">
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-dark-ink-dark">
                       基本資訊
                     </h3>
 
                     {/* Co-op Mode Toggle */}
-                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                    <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-dark-ink cursor-pointer">
                       <input
                         type="checkbox"
                         checked={recordForm.isCoop}
@@ -511,7 +512,7 @@ export default function PlayRecordModal({
 
                     {/* Date */}
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-medium text-gray-500">
+                      <label className="text-xs font-medium text-gray-500 dark:text-dark-ink-light">
                         日期
                       </label>
                       <input
@@ -523,13 +524,13 @@ export default function PlayRecordModal({
                             date: e.target.value,
                           }))
                         }
-                        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
+                        className="border border-gray-300 dark:border-dark-grid-line dark:bg-dark-parchment dark:text-dark-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
                       />
                     </div>
 
                     {/* Location */}
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-medium text-gray-500">
+                      <label className="text-xs font-medium text-gray-500 dark:text-dark-ink-light">
                         地點
                       </label>
                       <input
@@ -542,12 +543,12 @@ export default function PlayRecordModal({
                           }))
                         }
                         placeholder="例如: 桌遊店、家裡..."
-                        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
+                        className="border border-gray-300 dark:border-dark-grid-line dark:bg-dark-parchment dark:text-dark-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
                       />
                     </div>
 
                     {gatherings.length > 0 && (
-                      <label className="flex flex-col gap-1.5 text-xs font-medium text-gray-500">
+                      <label className="flex flex-col gap-1.5 text-xs font-medium text-gray-500 dark:text-dark-ink-light">
                         聚會（選填）
                         <select className="rounded-lg border p-2 text-sm"
                           value={recordForm.gatheringPageId}
@@ -566,7 +567,7 @@ export default function PlayRecordModal({
                     )}
                     {/* Notes */}
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-medium text-gray-500">
+                      <label className="text-xs font-medium text-gray-500 dark:text-dark-ink-light">
                         備註
                       </label>
                       <textarea
@@ -579,21 +580,21 @@ export default function PlayRecordModal({
                         }
                         placeholder="遊玩心得、特殊規則..."
                         rows={3}
-                        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent resize-none"
+                        className="border border-gray-300 dark:border-dark-grid-line dark:bg-dark-parchment dark:text-dark-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent resize-none"
                       />
                     </div>
                   </div>
 
                   {/* Co-op Specific Fields (shown only when isCoop is true) */}
                   {recordForm.isCoop && (
-                    <div className="space-y-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                      <h3 className="text-base font-semibold text-gray-800">
+                    <div className="space-y-4 p-4 bg-blue-50 dark:bg-dark-parchment rounded-lg border border-blue-200 dark:border-dark-grid-line">
+                      <h3 className="text-base font-semibold text-gray-800 dark:text-dark-ink-dark">
                         合作模式設定
                       </h3>
 
                       {/* Scenario / Level */}
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-gray-500">
+                        <label className="text-xs font-medium text-gray-500 dark:text-dark-ink-light">
                           關卡 / 劇本
                         </label>
                         <input
@@ -606,13 +607,13 @@ export default function PlayRecordModal({
                             }))
                           }
                           placeholder="例如: 第3關、瘟疫危機-普通難度..."
-                          className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
+                          className="border border-gray-300 dark:border-dark-grid-line dark:bg-dark-parchment dark:text-dark-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
                         />
                       </div>
 
                       {/* Difficulty */}
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-gray-500">
+                        <label className="text-xs font-medium text-gray-500 dark:text-dark-ink-light">
                           難度設定
                         </label>
                         <input
@@ -625,17 +626,17 @@ export default function PlayRecordModal({
                             }))
                           }
                           placeholder="例如: 簡單、普通、困難、傳奇..."
-                          className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
+                          className="border border-gray-300 dark:border-dark-grid-line dark:bg-dark-parchment dark:text-dark-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
                         />
                       </div>
 
                       {/* Team Result */}
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-gray-500">
+                        <label className="text-xs font-medium text-gray-500 dark:text-dark-ink-light">
                           團隊結果
                         </label>
                         <div className="flex gap-4">
-                          <label className="flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer">
+                          <label className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-dark-ink cursor-pointer">
                             <input
                               type="radio"
                               name="coopResult"
@@ -650,7 +651,7 @@ export default function PlayRecordModal({
                             />
                             勝利 🎉
                           </label>
-                          <label className="flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer">
+                          <label className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-dark-ink cursor-pointer">
                             <input
                               type="radio"
                               name="coopResult"
@@ -670,7 +671,7 @@ export default function PlayRecordModal({
 
                       {/* Failure Reason */}
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-gray-500">
+                        <label className="text-xs font-medium text-gray-500 dark:text-dark-ink-light">
                           敗北原因 / 備註
                         </label>
                         <input
@@ -683,7 +684,7 @@ export default function PlayRecordModal({
                             }))
                           }
                           placeholder="例如: 牌庫耗盡、時間到..."
-                          className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
+                          className="border border-gray-300 dark:border-dark-grid-line dark:bg-dark-parchment dark:text-dark-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
                         />
                       </div>
                     </div>
@@ -691,14 +692,14 @@ export default function PlayRecordModal({
 
                   {/* Player Scores Section */}
                   <div className="space-y-3">
-                    <h3 className="text-base font-semibold text-gray-800">
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-dark-ink-dark">
                       參與玩家
                     </h3>
 
                     {recordForm.playerScores.map((entry, index) => (
                       <div
                         key={index}
-                        className="flex items-center gap-2 bg-gray-50 p-3 rounded-lg border border-gray-200"
+                        className="flex items-center gap-2 bg-gray-50 dark:bg-dark-parchment p-3 rounded-lg border border-gray-200 dark:border-dark-grid-line"
                       >
                         {/* Player Select */}
                         <select
@@ -708,7 +709,7 @@ export default function PlayRecordModal({
                               playerId: e.target.value,
                             })
                           }
-                          className="border border-gray-300 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent min-w-[120px]"
+                          className="border border-gray-300 dark:border-dark-grid-line dark:bg-dark-parchment dark:text-dark-ink rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent min-w-[120px]"
                         >
                           <option value="">選擇玩家</option>
                           {players.map((player) => (
@@ -722,20 +723,21 @@ export default function PlayRecordModal({
                         {!recordForm.isCoop && (
                           <>
                             {/* Score Input */}
-                            <input
-                              type="number"
+                            <NumericInput
+                              fallback={0}
                               value={entry.score}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 updatePlayerScore(index, {
-                                  score: parseInt(e.target.value) || 0,
+                                  score: val,
                                 })
                               }
                               placeholder="分數"
-                              className="border border-gray-300 rounded-lg px-2 py-2 text-sm w-20 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-transparent"
+                              aria-label={`玩家 ${index + 1} 分數`}
+                              className="border border-gray-300 dark:border-dark-grid-line dark:bg-dark-parchment dark:text-dark-ink rounded-lg px-2 py-2 text-sm w-20 focus:outline-none focus:ring-2 focus:ring-gray-400 dark:focus:ring-dark-brass/50 focus:border-transparent"
                             />
 
                             {/* isWinner Checkbox */}
-                            <label className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer shrink-0">
+                            <label className="flex items-center gap-1 text-xs text-gray-600 dark:text-dark-ink-light cursor-pointer shrink-0">
                               <input
                                 type="checkbox"
                                 checked={entry.isWinner}
@@ -752,7 +754,7 @@ export default function PlayRecordModal({
                         )}
 
                         {/* firstPlay Checkbox (shown in both modes) */}
-                        <label className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer shrink-0">
+                        <label className="flex items-center gap-1 text-xs text-gray-600 dark:text-dark-ink-light cursor-pointer shrink-0">
                           <input
                             type="checkbox"
                             checked={entry.firstPlay}
@@ -795,7 +797,7 @@ export default function PlayRecordModal({
                     <button
                       type="button"
                       onClick={addPlayer}
-                      className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900 transition-colors px-3 py-2 rounded-lg border border-dashed border-gray-300 hover:border-gray-500 w-full justify-center"
+                      className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-dark-ink-light hover:text-gray-900 dark:hover:text-dark-ink transition-colors px-3 py-2 rounded-lg border border-dashed border-gray-300 dark:border-dark-grid-line hover:border-gray-500 dark:hover:border-dark-brass w-full justify-center"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -814,7 +816,7 @@ export default function PlayRecordModal({
                   </div>
 
                   {submitError && (
-                    <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+                    <p role="alert" className="rounded-lg border border-red-300 dark:border-wax-red/50 bg-red-50 dark:bg-wax-red/20 px-3 py-2 text-sm text-red-700 dark:text-[#f2b8b5]">
                       {submitError}
                     </p>
                   )}
@@ -824,7 +826,7 @@ export default function PlayRecordModal({
                     type="button"
                     onClick={submitPlay}
                     disabled={submitting}
-                    className="w-full bg-gray-900 text-white px-4 py-3 rounded-lg text-sm font-semibold hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="w-full bg-gray-900 dark:bg-euro-blue text-white px-4 py-3 rounded-lg text-sm font-semibold hover:bg-gray-800 dark:hover:bg-euro-blue-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     {submitting ? (
                       <>
