@@ -117,60 +117,92 @@ test("dashboard prefills AddPlayLogModal from meeting post-game link", async ({ 
 
 test("organizer edits a seated player's assignment from the roster", async ({ page }) => {
   const rows = [
-    { id: "first", name: "阿明", status: "正取", preferredTable: "a", table: "B 桌", paid: 100 },
-    { id: "second", name: "小美", status: "正取", table: "A 桌" },
+    { id: "first", name: "阿明", status: "正取", preferredTable: "a", assignedTableId: "b", table: "B 桌", paid: 100 },
+    { id: "second", name: "小美", status: "正取", assignedTableId: "a", table: "A 桌" },
     { id: "waiting", name: "候補玩家", status: "候補" },
     { id: "cancelled", name: "取消玩家", status: "取消" },
   ];
   const event = {
     id: "roster", title: "分桌驗收", area: "台北", start: "2099-04-05T14:00", end: "2099-04-05T20:00",
     deadline: "2099-04-04T18:00", capacity: 4, minPlayers: 2, count: 2, waiting: 1, published: true,
-    address: "測試地址", log: [], wishes: [], attendees: [], tables: [{ id: "a", name: "A 桌" }, { id: "b", name: "B 桌" }], rows,
+    address: "測試地址", log: [], wishes: [], attendees: [], tables: [{ id: "a", name: "A 桌", capacity: 2, minutes: 180 }, { id: "b", name: "B 桌", capacity: 2 }], rows,
   };
   await page.route("**/meet/index.html?manage", route => route.fulfill({
     contentType: "text/html; charset=utf-8",
     body: meetHtml,
   }));
   await page.route("**/api/games", route => route.fulfill({ json: [] }));
-  let rejected = false;
   const submissions: unknown[] = [];
+  let reads = 0;
+  let rejected = false;
   await page.route("**/api/meet", async route => {
-    if (route.request().method() === "POST") {
-      const payload = route.request().postDataJSON();
+    const request = route.request();
+    expect(request.headers()["x-boardgame-admin-session"]).toBe("1");
+    if (request.method() === "GET") {
+      reads++;
+      if (reads === 1) {
+        await route.fulfill({ status: 500, json: { error: "讀取失敗" } });
+        return;
+      }
+    } else {
+      const payload = request.postDataJSON();
       submissions.push(payload);
-      if (!rejected) {
+      if (payload.action === "edit") {
+        for (const [index, roster] of payload.tableRosters.entries()) {
+          for (const id of roster.players) {
+            const row = rows.find(player => player.id === id)!;
+            row.assignedTableId = event.tables[index].id;
+            row.table = event.tables[index].name;
+          }
+        }
+      } else if (payload.action === "publish" && !rejected) {
         rejected = true;
         await route.fulfill({ status: 500, json: { error: "公布失敗，請重試" } });
         return;
       }
-      rows[0].table = payload.tables.first;
     }
     await route.fulfill({ json: { admin: true, events: [event], members: {}, selected: event.id } });
   });
   await page.goto("/meet/index.html?manage");
-  await expect(page.locator("summary").filter({ hasText: "偏好桌次：A 桌 · 已安排桌次：B 桌" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /編輯 (候補玩家|取消玩家) 的分桌/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "編輯 阿明 的分桌" }).click();
-  const assignment = page.getByLabel("阿明 的桌次、遊戲與教學者");
-  await expect(assignment).toBeFocused();
-  const publish = page.getByRole("button", { name: "公布集合地址與全場分桌" });
-  await assignment.fill("");
-  await publish.click();
-  await expect(assignment).toBeFocused();
-  expect(submissions).toHaveLength(0);
-  await assignment.fill("A 桌｜改派");
+  await expect(page.getByText("場次資料讀取失敗，請重新讀取。")).toBeVisible();
+  await page.getByRole("button", { name: "重新讀取場次" }).click();
+  const settings = page.getByRole("region", { name: "場次設定與桌次" });
+  const first = settings.locator('[data-plan="a"]').getByRole("checkbox", { name: "阿明" });
+  const second = settings.locator('[data-plan="b"]').getByRole("checkbox", { name: "阿明" });
+  await expect(second).toBeChecked();
+  await page.getByLabel("阿明的操作").click();
+  await page.locator('[data-registration-id="first"]').getByText("報名資料", { exact: true }).click();
+  await expect(page.getByText("偏好桌次：A 桌", { exact: true })).toBeVisible();
+  await page.getByLabel("阿明的操作").click();
+  await expect(settings.getByRole("checkbox", { name: /候補玩家|取消玩家/ })).toHaveCount(0);
+  await first.check();
+  await expect(second).not.toBeChecked();
+  const publish = page.getByRole("button", { name: "公布給玩家" });
   const publishStatus = page.locator('form[data-action="publish"]').getByRole("status");
   await publish.click();
-  await expect(publishStatus).toHaveText("公布失敗，請重試");
-  await expect(assignment).toHaveValue("A 桌｜改派");
-  await publish.click();
-  await expect(publishStatus).toBeVisible();
-  await expect(publishStatus).toHaveText("已公布集合地址與全場分桌");
-  expect(submissions[1]).toMatchObject({
-    action: "publish", event: "roster", address: "測試地址", tables: { first: "A 桌｜改派", second: "A 桌" },
+  await expect(publishStatus).toHaveText("請先儲存場次，再公布給玩家。");
+  expect(submissions).toHaveLength(0);
+  await page.getByRole("button", { name: "儲存場次", exact: true }).click();
+  await expect(page.getByText("已儲存場次", { exact: true })).toBeVisible();
+  expect(submissions[0]).toMatchObject({
+    action: "edit", event: "roster", rosterSnapshot: { first: "B 桌", second: "A 桌" },
+    tableRosters: [{ players: ["first", "second"], names: [] }, { players: [], names: [] }],
   });
+  await publish.click();
+  await expect(publishStatus).toHaveText("公布失敗，請重試");
+  await expect(first).toBeChecked();
+  await publish.click();
+  await expect(publishStatus).toHaveText("已公布給玩家");
+  expect(submissions).toHaveLength(3);
+  expect(submissions[2]).toEqual(submissions[1]);
+  expect(submissions[2]).toMatchObject({
+    action: "publish", event: "roster", address: "測試地址", useSavedTables: true,
+  });
+  expect(reads).toBe(3);
   await page.reload();
-  await expect(page.locator("summary").filter({ hasText: "已安排桌次：A 桌｜改派" })).toBeVisible();
+  await expect(first).toBeChecked();
+  await expect(second).not.toBeChecked();
+  expect(reads).toBe(4);
 });
 test("organizer manages each table through the meeting service and reloads saved seats", async ({ page }) => {
   const bridge = "isolated-roster-test";
@@ -216,64 +248,68 @@ test("organizer manages each table through the meeting service and reloads saved
   });
   await page.goto("/meet/index.html?manage");
   const settings = page.getByRole("region", { name: "場次設定與桌次" });
-  const table = settings.locator('[data-table-roster="a"]');
-  await expect(table.getByText("玩家 1／2")).toBeVisible();
+  const table = settings.locator('[data-plan="a"]');
+  const save = page.getByRole("button", { name: "儲存場次", exact: true });
+  const status = page.locator(".managed-event [data-schedule-status]");
+  await expect(table.getByRole("checkbox", { name: "阿明" })).toBeChecked();
   await table.getByLabel("桌名").fill("策略桌");
   await table.getByLabel("預計分鐘（含教學）").fill("180");
   await table.getByRole("button", { name: "＋ 加備選" }).click();
-  await table.getByLabel("備選遊戲").fill("璀璨寶石");
-  await table.getByLabel("預估分鐘").fill("60");
-
-  const firstPlayer = table.locator(".roster-entry").filter({ hasText: "阿明" });
-  await firstPlayer.getByRole("button", { name: "改名" }).click();
-  await firstPlayer.getByRole("textbox", { name: "新暱稱" }).fill("阿明改名");
-  await firstPlayer.getByRole("textbox", { name: "新暱稱" }).press("Enter");
-  await expect(table.getByText("阿明改名", { exact: true })).toBeVisible();
-  await expect(table.getByLabel("桌名")).toHaveValue("策略桌");
-  await expect(table.getByLabel("備選遊戲")).toHaveValue("璀璨寶石");
-  await settings.getByRole("button", { name: "儲存場次" }).click();
-  await expect(settings.getByText("已儲存場次", { exact: true })).toBeVisible();
+  const backup = table.locator("[data-backup]");
+  await backup.getByText("手動輸入遊戲").click();
+  await backup.getByLabel("備選遊戲").fill("璀璨寶石");
+  await backup.getByLabel("預估分鐘").fill("60");
+  await table.getByText("修改玩家暱稱").click();
+  await table.getByRole("textbox", { name: "阿明", exact: true }).fill("阿明改名");
+  await table.getByText("手動新增玩家").click();
+  await table.getByLabel("新玩家暱稱（每行一位）").fill("新玩家");
+  await save.click();
+  await expect(status).toHaveText("已儲存場次");
   const saved = JSON.parse(stored).events[0];
   expect(saved.end).toBe("2099-04-05T17:00");
   expect(saved.published).toBe(true);
   expect(saved.tables[0]).toMatchObject({ id: "a", name: "策略桌", minutes: 180, backups: [{ game: "璀璨寶石", minutes: 60 }] });
 
-  await table.getByRole("button", { name: "＋ 加人" }).click();
-  await table.getByRole("combobox", { name: "玩家暱稱" }).fill("新玩家");
-  await table.getByRole("combobox", { name: "玩家暱稱" }).press("Enter");
-  await expect(table.getByText("玩家 2／2")).toBeVisible();
-  await expect(table.getByRole("button", { name: "＋ 加人" })).toHaveCount(0);
-  expect((await call("POST", { action: "editTableRoster", event: "roster", kind: "add", tableId: "a", playerId: "other" }, true)).status).toBe(400);
-
-  await table.locator(".roster-entry").filter({ hasText: "阿明改名" }).getByRole("button", { name: "換人" }).click();
-  await table.getByRole("combobox", { name: "替換玩家" }).fill("小美");
-  await table.getByRole("combobox", { name: "替換玩家" }).press("Enter");
-  await expect(table.getByText("小美", { exact: true })).toBeVisible();
-  await expect(page.getByText("未分桌：阿明改名", { exact: true })).toBeVisible();
-
-  const secondPlayer = table.locator(".roster-entry").filter({ hasText: "小美" });
-  await secondPlayer.getByRole("button", { name: "移除" }).click();
-  await expect(table.getByText("已移出本桌", { exact: true })).toBeVisible();
-  await table.getByRole("button", { name: "復原移除" }).click();
-  await expect(table.getByText("小美", { exact: true })).toBeVisible();
-  await secondPlayer.getByRole("button", { name: "移除" }).click();
-  await expect(table.getByText("已移出本桌", { exact: true })).toBeVisible();
-
+  const renamed = table.getByRole("checkbox", { name: "阿明改名" });
+  const replacement = table.getByRole("checkbox", { name: "小美" });
+  await expect(renamed).toBeChecked();
+  await expect(table.getByRole("checkbox", { name: "新玩家" })).toBeChecked();
+  const fullRoster = stored;
+  await replacement.check();
+  const rejected = page.waitForResponse(response => response.url().endsWith("/api/meet") && response.request().method() === "POST");
+  await save.click();
+  expect((await rejected).status()).toBe(400);
+  await expect(status).toHaveText("本桌已滿，請調整桌次名額");
+  expect(stored).toBe(fullRoster);
+  await renamed.uncheck();
+  await save.click();
+  await expect(status).toHaveText("已儲存場次");
+  await expect(replacement).toBeChecked();
+  await expect(settings.getByText("未分桌：阿明改名", { exact: true })).toBeVisible();
+  await replacement.uncheck();
+  await replacement.check();
+  await expect(replacement).toBeChecked();
+  await replacement.uncheck();
+  const savedRemoval = page.waitForResponse(response => response.url().endsWith("/api/meet") && response.request().method() === "POST");
+  await save.click();
+  expect((await savedRemoval).status()).toBe(200);
+  await expect(status).toHaveText("已儲存場次");
   await page.reload();
-  await expect(table.getByText("玩家 1／2")).toBeVisible();
   await expect(table.getByLabel("桌名")).toHaveValue("策略桌");
-  await expect(table.getByLabel("備選遊戲")).toHaveValue("璀璨寶石");
-  await expect(table.getByText("新玩家", { exact: true })).toBeVisible();
+  await expect(backup.getByText("璀璨寶石", { exact: true })).toBeVisible();
+  await expect(table.getByRole("checkbox", { name: "新玩家" })).toBeChecked();
+  await expect(replacement).not.toBeChecked();
+  await expect(renamed).not.toBeChecked();
   expect(JSON.parse(stored).events[0].rows.find((row: { id: string }) => row.id === "original")).toMatchObject({
     ...original, name: "阿明改名", table: "",
   });
 
-  await page.getByText("建立場次", { exact: true }).click();
+  await page.getByText("新增場次", { exact: true }).click();
   const create = page.locator('[data-schedule="schedule-create"]');
   await expect(create.locator("[data-plan]")).toHaveCount(1);
   await create.getByLabel("場次名稱").fill("雙桌新場次");
   await create.getByLabel("開始時間（台灣時間）").fill("2099-04-06T14:00");
-  await create.getByLabel("地點", { exact: true }).fill("台北");
+  await create.getByLabel("地點（選填）", { exact: true }).fill("台北");
   await create.getByRole("button", { name: "＋ 新增一桌" }).click();
   await expect(create.locator("[data-plan]")).toHaveCount(2);
   await create.locator("[data-plan]").last().getByLabel("預計分鐘（含教學）").fill("240");
