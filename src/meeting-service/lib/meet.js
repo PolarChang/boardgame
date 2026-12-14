@@ -58,11 +58,27 @@ function projectTables(e){
   selectedCount:active.filter(r=>r.preferredTable===t.id).length,
  }));
 }
+// Existing published events use their live rows until the first draft edit.
+function publishedRoster(e){
+ return {
+  seats:Object.fromEntries(positive(e).map(row=>[row.id,row.table||''])),
+  tables:structuredClone(e.tables||[]),featuredGame:e.featuredGame||'',backupGame:e.backupGame||'',
+  teachingMinutes:e.teachingMinutes||0,teachingMode:e.teachingMode||'',
+  address:e.address,travel:e.travel,arrivalContact:e.arrivalContact,teachingStart:e.teachingStart,gameNotes:e.gameNotes,
+ };
+}
+function playerView(event){
+ const {lastPublication,rosterVersion,publishedRoster:saved,...view}=event;
+ if(!event.published||!saved)return view;
+ const {seats,...plan}=saved;
+ return {...view,...plan,rows:event.rows.map(row=>({...row,table:seats[row.id]||''}))};
+}
 function publicShowcase(db,now=Date.now()){
  return {
   public:true,
   events:db.events
    .filter(e=>!e.draft&&!e.closed&&!e.done&&time(e.start)>=now)
+   .map(playerView)
    .sort((a,b)=>a.start.localeCompare(b.start))
    .map(e=>({
     id:e.id,title:e.title,area:e.area,start:e.start,end:e.end,deadline:e.deadline,
@@ -87,8 +103,15 @@ function assignedTable(event,row){
 function project(db,admin,uid){
  const voterKey=uid||(admin?'__admin__':'');
  return {admin,catalog:db.catalog||[],profile:db.members[uid],...(admin?{members:db.members,memberStats:computeMemberStats(db)}:{}),
- events:db.events.filter(e=>admin||!e.draft).map(e=>{
+ events:db.events.filter(e=>admin||!e.draft).map(event=>{
+ const e=admin?event:playerView(event);
  const {rows,address,travel,gameNotes,arrivalContact,teachingStart,wishes:rawWishes,tables:rawTables,...basic}=e;
+ if(admin){
+  delete basic.publishedRoster;
+  delete basic.lastPublication;
+  basic.rosterVersion=event.rosterVersion??0;
+  basic.publicationId=event.lastPublication?.id;
+ }
  const me=rows.findLast(r=>r.uid===uid),qualified=me?.status==='正取'&&e.published&&!e.closed;
  const queue=[...new Set(waiting(e).map(partyKey))];
  const companions=me?.groupId?party(e,me).filter(row=>row!==me).map(row=>({id:row.id,name:row.name,table:qualified?row.table:'',changeRequest:row.changeRequest,changeResult:row.changeResult})):[];
@@ -449,7 +472,7 @@ function mutate(db,action,b,uid,admin,notifications=[]){
   if(target){target.game=featuredGame}
   else{e.tables.push({id:randomUUID(),name:clean(b.tableName,40)||'A桌',game:featuredGame,capacity:tableCap})}
  }
- e.log.push('主辦人已定桌：主選 '+featuredGame+(backupGame?'／備案 '+backupGame:''));
+ e.log.push(e.published?'主辦人已更新定桌草稿':'主辦人已定桌：主選 '+featuredGame+(backupGame?'／備案 '+backupGame:''));
  return;
  }
  assert(!(e.closed||e.done)||action==='account','本場已關閉');
@@ -663,9 +686,30 @@ export function clubHandler(path,storage,{records,defer,onNotify}={}){
  if(action==='logout'){session('');return res.json({ok:true})}
  if(action==='login'||action==='read'||action==='backup'){if(action==='backup'&&!admin)fail('限主辦人操作',403);db.events.forEach(e=>cutoff(e,Date.now()));if(action==='login')session(token);sync(db);
  return res.json(action==='backup'?{version:1,events:db.events,catalog:db.catalog||[],members:db.members}:project(db,admin,uid))}
+ const rosterEvent=admin&&['edit','editTableRoster','setLineup','publish'].includes(action)
+  ?db.events.find(event=>event.id===b.event):null;
+ const publicationId=action==='publish'?clean(b.publicationId,64):'';
+ if(rosterEvent){
+  if(publicationId&&rosterEvent.lastPublication?.id===publicationId){
+   if(rosterEvent.lastPublication.digest!==hash(JSON.stringify(b)))fail('發布內容已變更，請重新讀取場次',409);
+   return res.json(project(db,admin,uid));
+  }
+  if(b.rosterVersion!==undefined&&b.rosterVersion!==(rosterEvent.rosterVersion??0)){
+   fail('分桌已更新，請重新讀取場次',409);
+  }
+  if(rosterEvent.published&&action!=='publish')rosterEvent.publishedRoster??=publishedRoster(rosterEvent);
+ }
  const before=records?new Map(db.events.map(event=>[event.id,structuredClone(event)])):null;
  const notifications=[];
  const extra=mutate(db,action,b,uid,admin,notifications);
+ if(rosterEvent){
+  rosterEvent.rosterVersion=(rosterEvent.rosterVersion??0)+1;
+  if(action==='publish'||!rosterEvent.published){
+   delete rosterEvent.publishedRoster;
+   delete rosterEvent.lastPublication;
+   if(publicationId)rosterEvent.lastPublication={id:publicationId,digest:hash(JSON.stringify(b))};
+  }
+ }
  if(before){
  for(const event of db.events)queueNotionEvent(db,event,action==='syncNotion'?undefined:before.get(event.id));
  if(action==='linkPlayer')queueLinkedPlayer(db,b.uid);

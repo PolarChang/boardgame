@@ -320,3 +320,102 @@ test("organizer manages each table through the meeting service and reloads saved
     capacity: 8, end: "2099-04-06T18:00", tables: [{ name: "A 桌" }, { name: "B 桌" }],
   });
 });
+
+test("player sees the published game first and clears private details on read failure or revocation", async ({ page }) => {
+  const event = {
+    id: "mine", title: "週末聚會", area: "台北", start: "2099-04-05T14:00", end: "2099-04-05T16:00",
+    deadline: "2099-04-04T18:00", capacity: 6, minPlayers: 2, count: 2, waiting: 0, published: true,
+    featuredGame: "策略遊戲", address: "私人集合地點", log: [], attendees: [], wishes: [],
+    tables: [{ id: "a", name: "A 桌", game: "策略遊戲", capacity: 3 }, { id: "b", name: "B 桌", game: "手機帝國", capacity: 3 }],
+    me: { status: "正取", preferredTable: "a", table: "B 桌｜手機帝國｜小王教" },
+  };
+  let status = 503;
+  const logins: string[] = [];
+  await page.route(url => url.pathname === "/meet/index.html", route => route.fulfill({ contentType: "text/html; charset=utf-8", body: meetHtml }));
+  await page.route("**/api/meet?public=1", route => route.fulfill({ json: { events: [] } }));
+  await page.route("**/api/meet", route => {
+    if (route.request().method() === "POST") logins.push(route.request().postDataJSON().key);
+    const other = { ...event, id: "other", title: "另一場", me: null, address: "" };
+    return route.fulfill({ status, json: status === 200
+      ? { regular: true, profile: {}, events: [other, event] }
+      : { error: "服務中斷" } });
+  });
+  const key = "a".repeat(64);
+  await page.goto("/meet/index.html#invite=" + key + "&event=mine");
+  await expect(page.getByText(/讀取失敗/)).toBeVisible();
+  status = 200;
+  await page.getByRole("button", { name: "重新讀取場次" }).click();
+  const card = page.getByRole("region", { name: "我的這一桌" });
+  await expect(card).toContainText("B 桌｜手機帝國");
+  expect(logins).toEqual([key, key]);
+  await expect(card).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole("link", { name: "教學" })).toHaveAttribute("href", "/knowledge?q=" + encodeURIComponent("手機帝國"));
+  await card.getByText("集合資訊").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".arrival").filter({ hasText: "私人集合地點" })).toBeFocused();
+  await page.locator("#events").selectOption("other");
+  await expect(card).toHaveCount(0);
+  await page.locator("#events").selectOption("mine");
+  await expect(card).toBeVisible();
+
+  event.me.table = "B 桌|手機帝國|教學";
+  await page.reload();
+  await expect(card.getByRole("link", { name: "教學" })).toHaveAttribute("href", "/knowledge?q=" + encodeURIComponent("手機帝國"));
+  event.me.table = "B 桌";
+  event.tables[1].game = "";
+  await page.reload();
+  await expect(card).toContainText("待定");
+  await expect(card.getByRole("link", { name: "教學" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /預習本桌規則/ })).toHaveCount(0);
+
+  status = 503;
+  await page.getByText("帳戶與報名紀錄", { exact: true }).click();
+  await page.getByRole("button", { name: "更新狀態" }).click();
+  await expect(page.getByText(/讀取失敗/)).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("私人集合地點");
+  status = 200;
+  await page.getByRole("button", { name: "重新讀取場次" }).click();
+  await expect(card).toBeVisible();
+  status = 401;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText("此邀請已失效")).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("私人集合地點");
+  expect(logins).toEqual([key, key]);
+});
+
+test("a delayed invitation cannot replace the next player's seat or be replayed after logout", async ({ page }) => {
+  const a = "a".repeat(64);
+  const b = "b".repeat(64);
+  const actions: string[] = [];
+  let release!: () => void;
+  const slow = new Promise<void>(resolve => { release = resolve; });
+  await page.route(url => url.pathname === "/meet/index.html", route =>
+    route.fulfill({ contentType: "text/html; charset=utf-8", body: meetHtml }));
+  await page.route("**/api/meet?public=1", route => route.fulfill({ json: { events: [] } }));
+  await page.route("**/api/meet", async route => {
+    const input = route.request().postDataJSON();
+    actions.push(input?.action ?? "read");
+    if (input?.action === "logout") return route.fulfill({ json: { ok: true } });
+    if (input?.key === a) await slow;
+    const table = input?.key === a ? "A 桌｜甲" : "B 桌｜手機帝國";
+    await route.fulfill({ json: { profile: {}, events: [{
+      id: "event", title: "換邀請", published: true, start: "2099-04-05T14:00", deadline: "2099-04-04T18:00",
+      capacity: 4, count: 2, waiting: 0, log: [], wishes: [], attendees: [], tables: [], me: { status: "正取", table },
+    }] } });
+  });
+  const first = page.waitForRequest(request => request.url().endsWith("/api/meet"));
+  await page.goto("/meet/index.html#invite=" + a);
+  await first;
+  await expect(page.getByText("正在讀取分桌…")).toBeVisible();
+  await page.evaluate(key => { location.hash = "invite=" + key; }, b);
+  const card = page.getByRole("region", { name: "我的這一桌" });
+  await expect(card).toContainText("B 桌｜手機帝國");
+  release();
+  await expect(page.locator("body")).not.toContainText("A 桌｜甲");
+  await page.getByText("帳戶與報名紀錄", { exact: true }).click();
+  await page.getByRole("button", { name: "登出" }).click();
+  await expect(page.getByLabel("個人邀請碼")).toBeVisible();
+  await expect(card).toHaveCount(0);
+  expect(actions).toEqual(["login", "login", "logout"]);
+});

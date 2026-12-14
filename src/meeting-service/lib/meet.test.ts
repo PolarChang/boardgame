@@ -22,6 +22,67 @@ describe("meeting roles and existing registrations", () => {
     };
   });
   afterEach(() => vi.unstubAllEnvs());
+  describe("published seats", () => {
+    const event = "existing-event";
+    const publish = { event, useSavedTables: true, address: "舊地址", travel: "舊交通",
+      gameNotes: "舊安排", arrivalContact: "小林", teachingStart: "18:00" };
+    beforeEach(async () => {
+      await call("join", { event, companions: ["同行"], pref: ["中"] });
+      const current = db.events[0];
+      current.tables = [{ id: "a", name: "A", game: "甲", capacity: 4 }, { id: "b", name: "B", game: "乙", capacity: 2 }];
+      current.rows[0].table = "A｜甲";
+      current.rows[1].table = "B｜乙";
+    });
+
+    it("keeps legacy and companion seats until a successful republish", async () => {
+      const current = db.events[0];
+      Object.assign(current, publish, { published: true });
+      for (const [index, tableId] of ["a", "b"].entries()) {
+        const row = current.rows[index];
+        const response = await call("editTableRoster", {
+          event, tableId, kind: "remove", row: row.id, previousName: row.name,
+        }, true);
+        expect(response.statusCode).toBe(200);
+      }
+      const before = (await call()).body.events[0];
+      expect(before.me).toMatchObject({ table: "A｜甲", companions: [{ table: "B｜乙" }] });
+      expect(JSON.stringify(before)).not.toContain(current.rows[0].id);
+      expect((await call(undefined, {}, true)).body.events[0].rows[0].table).toBe("");
+      put.mockRejectedValueOnce(new Error("offline"));
+      const next = { ...publish, address: "新地址", travel: "新交通", teachingStart: "19:00", arrivalContact: "小王", gameNotes: "新安排" };
+      expect((await call("publish", next, true)).statusCode).toBe(503);
+      expect((await call()).body.events[0]).toEqual(before);
+      expect((await call("publish", next, true)).statusCode).toBe(200);
+      expect((await call()).body.events[0]).toMatchObject({
+        address: "新地址", travel: "新交通", teachingStart: "19:00", arrivalContact: "小王", gameNotes: "新安排",
+        me: { table: "", companions: [{ table: "" }] },
+      });
+    });
+
+    it.each([{ area: "新北" }, { start: "2099-01-02T19:00" }, { draft: true }])(
+      "withdraws private details when the event is unpublished by %o", async change => {
+        await call("publish", publish, true);
+        const edit = { ...db.events[0], event, ...change };
+        expect((await call("edit", edit, true)).statusCode).toBe(200);
+        const response = (await call()).body;
+        expect(JSON.stringify(response)).not.toContain("舊地址");
+        expect(JSON.stringify(response)).not.toContain("A｜甲");
+      },
+    );
+
+    it("rejects stale publications and prevents duplicate writes on retry", async () => {
+      const version = (await call(undefined, {}, true)).body.events[0].rosterVersion;
+      const request = { ...publish, rosterVersion: version, publicationId: "retry-1" };
+      expect((await call("publish", request, true)).statusCode).toBe(200);
+      const stored = JSON.stringify(db);
+      expect((await call("publish", request, true)).statusCode).toBe(200);
+      expect(JSON.stringify(db)).toBe(stored);
+      const stale = { ...request, address: "過期", publicationId: "retry-2" };
+      expect((await call("publish", stale, true)).statusCode).toBe(409);
+      expect(JSON.stringify(db)).toBe(stored);
+    });
+  });
+
   it("accepts an existing invitation exclusively as a player", async () => {
     const result = await call("login",{ key: token });
     expect(result.statusCode).toBe(200);

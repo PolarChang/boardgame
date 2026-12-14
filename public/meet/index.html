@@ -21,6 +21,14 @@ body{background:#f4efe3;color:#2b2620}header{border-color:#d9c9ad}.brand{font:60
 .stats-tag{font-size:13px;color:#526157;margin-left:6px}.roster-group{margin:.8rem 0}.roster-group h3{margin:0;padding:.35rem .5rem;font-size:.95rem;color:#655643}.roster-player{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:0 .65rem;align-items:start;border-top:1px solid #dfd2bb;padding:.55rem .5rem;overflow-wrap:anywhere}.roster-player>strong,.roster-player>.roster-state{padding-top:.3rem}.roster-player .roster-state{color:#655643}.roster-actions{margin:0}.roster-actions[open]{display:contents}.roster-controls:has(.roster-actions[open]){display:contents}.roster-controls:has(.roster-actions[open])>.roster-promote{justify-self:end}.roster-controls:has(.roster-promote)>.roster-actions[open]>summary{grid-column:3}.roster-action-panel{min-width:0}.roster-actions>summary{list-style:none;justify-self:end;text-align:center;min-width:2.75rem;border:1px solid #cdbd9f;border-radius:6px;padding:.25rem .5rem}.roster-actions>summary::-webkit-details-marker{display:none}.roster-actions>summary:focus-visible{outline:2px solid #385648;outline-offset:2px}.roster-action-panel{grid-column:1/-1;margin-top:.45rem;padding:.6rem .7rem;background:#f3eddf;border-radius:8px}.roster-action-panel form{margin:0}.roster-action-panel>.plan-actions>form{width:auto}.roster-action-panel>details{margin:.4rem 0 0}.roster-promote{margin:0}.roster-controls{display:flex;align-items:center;justify-content:flex-end;gap:.3rem;flex-wrap:wrap}.roster-notice{display:block;font-size:.85em;color:#873d30}@media(max-width:480px){.roster-player{grid-template-columns:minmax(0,1fr) auto}.roster-player>.roster-state{grid-column:1;grid-row:2;padding-top:0}.roster-player>.roster-controls{grid-column:2;grid-row:1/span 2}.roster-controls:has(.roster-actions[open])>.roster-promote,.roster-controls:has(.roster-actions[open]) .roster-actions>summary{grid-column:2}.roster-controls:has(.roster-promote)>.roster-actions[open]>summary{grid-column:2}}
 .plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.5rem 1rem}.plan-list{display:grid;gap:.75rem}.plan-heading,.plan-actions{display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap}.plan-actions{justify-content:flex-start}.plan-card{min-width:0}.plan-card :is(h3,h4){margin:.35rem 0}.backup-plan{display:grid;grid-template-columns:2fr 1fr auto;gap:.5rem;align-items:end}.table-roster{border-top:1px solid var(--line,#ddd);margin-top:.6rem;padding-top:.45rem}.schedule-workspace>form{margin-bottom:.5rem}.managed-event{display:grid;gap:1rem}.managed-event>section,.managed-event>.event-actions{border:0;border-top:1px solid #d9c9ad;border-radius:0;padding:1rem 0 0;margin:0;background:transparent}.managed-event h1{margin:.15rem 0}.managed-event .event-summary{margin:0}.managed-event .event-actions form{margin:0}.event-actions [role=status]:empty{display:none}@media(max-width:480px){.backup-plan{grid-template-columns:1fr 1fr}.backup-plan button{justify-self:start}}
 .schedule-game:has(.collection-picker:not([hidden])){grid-column:1/-1}.schedule-game .collection-picker{min-width:0}.table-roster fieldset{display:flex;gap:.25rem 1rem;flex-wrap:wrap;min-width:0}.table-roster fieldset label{overflow-wrap:anywhere}
+.my-table{background:#24483c;color:#fffdf6;padding:20px;border:0}
+.my-table h2{font-size:16px;color:#f4e6c6;margin:0 0 8px}
+.my-table p{font-size:clamp(22px,4vw,30px);line-height:1.35;font-weight:700;margin:0;overflow-wrap:anywhere}
+.my-table nav{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+.my-table nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;background:#fff9e9;color:#24483c;border-radius:8px;font-weight:700;text-decoration:none}
+.my-table nav a+a{background:transparent;color:#fff9e9;border:1px solid #fff9e9}
+.my-table a:focus-visible{outline:3px solid #ffdf91;outline-offset:3px}
+#arrival:focus{outline:3px solid #24483c;outline-offset:3px}
 </style>
 <header><a class="brand" href="/">Board Game Collection</a><a href="/">返回桌遊清單</a></header><main><p role="status" id="msg"></p><div id="app"></div></main>
 <script type="module">
@@ -106,7 +114,44 @@ async function loadPublicShowcase(){
   if(box.isConnected)box.innerHTML='<h2>近期聚會一覽</h2><p class="muted">請輸入個人邀請碼查看受邀場次。</p>';
  }
 }
-async function request(action,data={}){const version=++requestVersion;const response=await fetch('/api/meet',action?{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({action,event:selected,...data})}:{cache:'no-store',headers:authHeaders()});const result=await response.json();if(version!==requestVersion)return;if(!response.ok){if(response.status===401)login();throw Object.assign(Error(result.error||'讀取失敗'),{status:response.status})}if(action==='logout'){login();return}if(result.selected)selected=result.selected;if(result.admin&&['cancel','resolveCompanionChange','confirmEvent','publish','promote'].includes(action)){
+let pendingInvite='',activeRead;
+async function request(action,data={}){
+ const version=++requestVersion;
+ activeRead?.abort();
+ const reading=!action||action==='login';
+ const controller=new AbortController();
+ activeRead=reading?controller:null;
+ const payload={action,event:selected,...data};
+ if(adminMode&&['edit','setLineup','publish'].includes(action)){
+  payload.rosterVersion=state.events.find(e=>e.id===selected)?.rosterVersion;
+ }
+ const options=action?{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify(payload)}
+  :{cache:'no-store',headers:authHeaders()};
+ let response,result;
+ try{
+  response=await fetch('/api/meet',{...options,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+  result=await response.json();
+ }catch(error){
+  if(version!==requestVersion)return;
+  throw error;
+ }finally{
+  if(activeRead===controller)activeRead=null;
+ }
+ if(version!==requestVersion)return;
+ if(!response.ok){
+  if(response.status===401){
+   const expired=!adminMode&&(state||pendingInvite||action==='login'||result.error==='邀請碼無效或已停用');
+   pendingInvite='';
+   login();
+   msg.textContent=expired?'此邀請已失效':'';
+   throw Object.assign(Error(msg.textContent||result.error),{status:401});
+  }
+  throw Object.assign(Error(result.error||'讀取失敗'),{status:response.status});
+ }
+ pendingInvite='';
+ if(action==='logout'){login();return}
+ if(result.selected)selected=result.selected;
+ if(result.admin&&['cancel','resolveCompanionChange','confirmEvent','publish','promote'].includes(action)){
  try{return await request(null)}catch(error){
   if(error.status===401)throw error;
   if(requestVersion===version+1){state=result;render()}
@@ -310,12 +355,20 @@ function playLogUrl(e){
  });
  return '/dashboard?'+params.toString();
 }
-function pregameRuleGame(e){
- if(e.me?.preferredTable&&e.tables?.length){
-  const matched=e.tables.find(t=>t.id===e.me.preferredTable);
-  if(matched?.game)return matched.game;
- }
- return e.featuredGame||'';
+function playerSeat(e){
+ const label=(e.me.table||'').trim();
+ const [name,game]=label.split(/[｜|]/).map(part=>part.trim());
+ const table=e.tables?.find(t=>t.name===name);
+ return {name,game:game||table?.game||''};
+}
+function myTable(e){
+ if(e.closed||e.me?.status!=='正取')return '';
+ const title='<section class="my-table" aria-label="我的這一桌"><h2>我的這一桌</h2>';
+ if(!e.published)return title+'<p>主辦人尚未發布</p></section>';
+ const {name,game}=playerSeat(e);
+ const label=name?name+'｜'+(game||'待定'):'桌次待定';
+ const teaching=game?'<a href="/knowledge?q='+encodeURIComponent(game)+'">教學</a>':'';
+ return title+'<p>'+esc(label)+'</p><nav aria-label="本桌行前連結"><a href="#arrival">集合資訊</a>'+teaching+'</nav></section>';
 }
 
 function regularOverview(events){
@@ -440,13 +493,13 @@ async function loadLineupPlanner(e){
  rerender();
 }
 function render(){const {admin,events,profile,members}=state;let visible=mine?events.filter(e=>e.me):events;let e=visible.find(x=>x.id===selected)||visible[0];selected=e?.id||'';
-let html=admin?button('refresh','更新名單')+button('logout','登出'):regularOverview(events);
+let html=admin?button('refresh','更新名單')+button('logout','登出'):'';
 const adminTools=admin?fold('團務工具',fold('邀請與會員管理',button('inviteRegular','從熟客名單發邀請')+'<div></div>'+form('invite',field('name','受邀玩家暱稱')+(e&&!e.draft?'<label><input type="checkbox" name="currentEvent" checked>直接開啟本場</label>':''),'產生個人邀請連結')+'<p id="invName"></p><button hidden id="copyInvite" type="button" data-cmd="copyInvite">複製個人邀請連結</button><textarea id="inviteOutput" aria-label="新邀請連結" hidden readonly></textarea>'+Object.entries(members).filter(([,member])=>!member.deletedAt).map(([id,m])=>'<div class="row">'+esc(m.name)+(state.regularPlayerIds?.includes(m.notionPlayerId)?' · 熟客':'')+memberStatsLabel(id)+' '+esc(m.contact)+' '+(m.active?button('reissue','重發連結',id):'')+button(m.active?'disable':'enable',m.active?'停用資格':'恢復資格',id)+button('deleteInvite','刪除邀請',id)+button('choosePlayer',m.notionPlayerId?'更換 Notion 玩家':'綁定 Notion 玩家',id)+'<div></div></div>').join(''))+deletedInvites(members)+fold('備份與還原',button('backup','匯出團務備份 JSON')+fold('從備份還原場次','<label>選擇團務 JSON 備份<input id="restoreFile" type="file" accept=".json"></label><div id="restoreChoices"></div>'))):'';
 const account=admin?'':'<section>'+fold('帳戶與報名紀錄',fold('我的資料',form('profile',field('name','暱稱',profile.name)+field('contact','聯絡方式',profile.contact,'text',false)+field('experience','桌遊經驗',profile.experience,'text',false)+prefs(profile.pref)+field('note','備註',profile.note,'text',false),'儲存資料'))+button('mine',mine?'顯示所有場次':'我的報名紀錄')+button('refresh','更新狀態')+button('logout','登出'))+'</section>';
 if(!e){app.innerHTML=html+(admin?fold('新增場次',scheduleWorkspace())+adminTools:'<section>目前沒有符合的活動。</section>')+account;app.querySelectorAll('[data-schedule]').forEach(updateSchedule);return}
-if(!admin)html+=renderEventCards(visible,e.id);
 const eventPicker='<label>'+(admin?'切換場次':'場次')+'<select id="events">'+visible.map(x=>`<option value="${esc(x.id)}" ${x.id===e.id?'selected':''}>${esc(x.start.slice(0,10))} · ${esc(x.title)}（${status(x)}）</option>`).join('')+'</select></label>';
-html+=admin?'<div class="plan-heading">'+eventPicker+fold('新增場次',scheduleWorkspace())+'</div>':eventPicker;
+html+=admin?'<div class="plan-heading">'+eventPicker+fold('新增場次',scheduleWorkspace())+'</div>'
+ :eventPicker+myTable(e)+regularOverview(events)+renderEventCards(visible,e.id);
 const start=new Date(e.start+'+08:00'),clock=d=>d.toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});
 const eventFee=e.fee??300,min=e.minPlayers??4;
 let resultCard='';
@@ -485,8 +538,8 @@ if(companions.length){
 }
 if(e.me?.removedCompanions?.length)html+='<p class="muted">已核准減員：'+e.me.removedCompanions.map(esc).join('、')+'</p>';
 if(e.me?.status==='正取'&&e.published&&!e.closed){
- const ruleGame=pregameRuleGame(e);
- html+='<div class="arrival"><h3>行前資訊</h3>'+(e.address?'<p><strong>'+esc(e.address)+'</strong></p>':'')+(e.travel?'<p>'+esc(e.travel)+'</p>':'')+(e.arrivalContact?'<p>到場或遲到請找 '+esc(e.arrivalContact)+'</p>':'')+(e.teachingStart?'<p>教學開始 '+esc(e.teachingStart)+'</p>':'')+'<p>'+esc(e.me.table||'桌次待更新')+'</p><p>'+esc(e.gameNotes)+'</p>'
+ const ruleGame=playerSeat(e).game;
+ html+='<div id="arrival" tabindex="-1" class="arrival"><h3>行前資訊</h3>'+(e.address?'<p><strong>'+esc(e.address)+'</strong></p>':'')+(e.travel?'<p>'+esc(e.travel)+'</p>':'')+(e.arrivalContact?'<p>到場或遲到請找 '+esc(e.arrivalContact)+'</p>':'')+(e.teachingStart?'<p>教學開始 '+esc(e.teachingStart)+'</p>':'')+'<p>'+esc(e.me.table||'桌次待更新')+'</p><p>'+esc(e.gameNotes)+'</p>'
  +(ruleGame?'<a class="map-link" href="/knowledge?'+esc(new URLSearchParams({q:ruleGame}).toString())+'">預習本桌規則（知識庫）</a>':'')
  +(e.address?'<a class="map-link" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.address)+'" target="_blank" rel="noopener noreferrer">開啟地圖</a>':'')+button('calendar','加入行事曆')+'</div>';
 }
@@ -611,6 +664,7 @@ app.onsubmit=async ev=>{
  const submit=ev.submitter||f.querySelector('button[type=submit]');
  const d=new FormData(f),data=Object.fromEntries(d);
  const action=f.dataset.action;
+ if(action==='login'){pendingInvite=data.key;await readPlayer();return}
  const workspace=f.closest('[data-schedule]');
  const scheduleStatus=f.hasAttribute('data-schedule-form')?scheduleFeedback(workspace):null;
  const publishStatus=f.querySelector('[data-publish-status]');
@@ -651,12 +705,30 @@ app.onsubmit=async ev=>{
    feedback.textContent='請先儲存場次，再公布給玩家。';feedback.focus();return;
   }
   data.useSavedTables=true;
+  const signature=JSON.stringify(data);
+  if(f.dataset.signature!==signature){
+   f.dataset.signature=signature;
+   f.dataset.publicationId=crypto.randomUUID();
+  }
+  data.publicationId=f.dataset.publicationId;
  }
  f.dataset.busy='true';
  if(submit)submit.disabled=true;
  try{
   feedback.textContent='儲存中…';
-  await request(action,data);
+  try{
+   await request(action,data);
+  }catch(error){
+   if(!publishStatus||error.status&&error.status<500)throw error;
+   // A lost acknowledgement can follow a committed write. Reconcile before resending.
+   const current=state.events.find(e=>e.id===selected);
+   if(current?.rosterVersion===undefined)throw error;
+   const response=await fetch('/api/meet',{cache:'no-store',headers:authHeaders(),signal:AbortSignal.timeout(20000)});
+   if(!response.ok)throw error;
+   const fresh=await response.json();
+   if(!fresh.admin||fresh.events.find(e=>e.id===current.id)?.publicationId!==data.publicationId)throw error;
+   state=fresh;render();
+  }
   if(scheduleStatus){
    const edited=app.querySelector('#schedule-edit')?.closest('[data-schedule]');
    const result=edited&&scheduleFeedback(edited);
@@ -692,7 +764,7 @@ app.onclick=async ev=>{let b=ev.target.closest('[data-cmd]');if(!b)return;let cm
   updateSchedule(workspace);
   return;
  }
- if(cmd==='retryRead'){await enterFromLocation();return}
+ if(cmd==='retryRead'||(cmd==='refresh'&&!adminMode)){await readPlayer();return}
  if(cmd==='selectEvent'){selected=b.dataset.id;if(!state.admin)rememberEvent();render();return}
  if(cmd==='toggleWish'){await request('voteWish',{wishId:b.dataset.id});msg.textContent='已更新許願投票';return}
  if(cmd==='removeWish'){if(confirm('確定移除此許願遊戲？')){await request('removeWish',{wishId:b.dataset.id});msg.textContent='已移除許願'}return}
@@ -799,7 +871,33 @@ app.onclick=async ev=>{let b=ev.target.closest('[data-cmd]');if(!b)return;let cm
  }
  if(cmd==='reissue'){if(confirm('重發後，舊連結將失效。報名紀錄會保留。'))await request('reissue',{uid:b.dataset.id});return}
  if(cmd==='mine'){mine=!mine;render();return}if(cmd==='backup'){const res=await fetch('/api/meet',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({action:'backup'})});if(!res.ok)throw Error('備份失敗');download('團務備份.json',JSON.stringify(await res.json(),null,2),'application/json');return}if(cmd==='csv'){let e=state.events.find(x=>x.id===selected);const quote=s=>'"'+String(s??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';download('場次名單.csv','\uFEFF'+[['暱稱','報名','教學角色','許願遊戲','桌次','出席','應收','實收'],...e.rows.map(r=>[r.name,r.status,ROLE_LABELS[r.teachingRole]||'',r.wish,r.table,r.attend,r.due??(r.status==='正取'?(e.fee??300):0),r.paid])].map(row=>row.map(quote).join(',')).join('\r\n'),'text/csv');return}if(cmd==='copy'){await navigator.clipboard.writeText(document.querySelector('#notice').value);msg.textContent='已複製';return}if(['requestCancellation','cancel','stop','finish','disable'].includes(cmd)&&!confirm('確定'+b.textContent+'？'))return;await request(cmd==='refresh'?null:['enable','disable'].includes(cmd)?'member':cmd,{row:b.dataset.id,uid:b.dataset.id,active:cmd==='enable'});msg.textContent='已更新'}catch(error){msg.textContent=error.message}};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state&&!app.querySelector('details[open]')&&!app.querySelector('input:focus'))request().catch(e=>msg.textContent=e.message)});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden||!state||activeRead)return;
+ if(!adminMode){
+  if(!app.querySelector('form[data-busy]'))void readPlayer(true);
+  return;
+ }
+ if(!app.querySelector('details[open]')&&!app.querySelector('input:focus'))request().catch(e=>msg.textContent=e.message);
+});
+async function readPlayer(background=false){
+ // Keep unsent edits only when a background recheck confirms the same player data.
+ const previous=background?state:null;
+ const draft=previous&&app.querySelector('details[open],input:focus,textarea:focus')?Array.from(app.childNodes):null;
+ const version=requestVersion+1;
+ msg.textContent='正在讀取分桌…';
+ app.replaceChildren();
+ try{
+  await request(pendingInvite?'login':null,pendingInvite?{key:pendingInvite}:{});
+  if(version!==requestVersion)return;
+  if(draft&&JSON.stringify(previous)===JSON.stringify(state))app.replaceChildren(...draft);
+  msg.textContent='';
+ }catch(error){
+  if(error.status===401)return;
+  state=null;
+  msg.textContent='場次資料讀取失敗，請重新讀取。';
+  app.innerHTML=button('retryRead','重新讀取場次');
+ }
+}
 function rememberEvent(){
  const url=new URL(location.href);url.hash='';url.searchParams.delete('manage');
  if(selected)url.searchParams.set('event',selected);else url.searchParams.delete('event');
@@ -810,13 +908,13 @@ function enterFromLocation(){
  const invite=params.get('invite');
  if(invite){selected=params.get('event')||'';mine=false}else{selected=new URLSearchParams(location.search).get('event')||selected}
  if(!invite&&new URLSearchParams(location.search).has('manage'))adminMode=true;
- if(invite){adminMode=false;rememberEvent()}
- msg.textContent='';
- return request(invite?'login':null,invite?{key:invite}:{}).catch(error=>{
-  if(error.status===401){if(invite)msg.textContent=error.message;return}
-  msg.textContent='場次資料讀取失敗，請重新讀取。';
-  app.innerHTML=button('retryRead','重新讀取場次');
- });
+ if(invite){
+  adminMode=false;
+  state=null;
+  pendingInvite=invite;
+  rememberEvent();
+ }
+ return readPlayer();
 }
 window.addEventListener('hashchange',()=>{if(new URLSearchParams(location.hash.slice(1)).has('invite'))void enterFromLocation()});
 try{localStorage.removeItem('boardgame_auth_token')}catch{}
