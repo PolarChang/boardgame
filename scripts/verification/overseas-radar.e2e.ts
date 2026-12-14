@@ -34,9 +34,22 @@ test("從主導覽走完雷達、深挖、去重與私人資料隔離", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", {name:"刪除此筆"}).click();
   await page.reload();
+  const fromRadar = page.getByText("已帶入展後影片與此遊戲的時間點。");
+  await expect(fromRadar).toBeVisible();
+  // A retained bookmark proves local storage was read before checking absence.
+  await expect(page.getByText("公開來源書籤 · https://www.youtube.com/watch?v=UDH-JQwC8wM&t=111s", { exact: true })).toBeVisible();
   await expect(page.getByText("LINE 摘要 · 使用者筆記")).toHaveCount(0);
   await page.getByRole("link", {name:"遊戲深挖", exact:true}).click();
-  await page.getByLabel("搜尋遊戲").fill("dice");
-  await page.getByRole("button", {name:"Dice Arcana"}).click();
-  await expect(page.getByRole("heading", {name:"Dice Arcana"})).toBeVisible();
+
+  // Both workspaces have the same controls. Wait for the new one to replace the old one.
+  await expect(page).toHaveURL("/deep-dive");
+  await expect(fromRadar).toHaveCount(0);
+  const search = page.getByLabel("搜尋遊戲");
+  await search.fill("dice");
+  await expect(search).toHaveValue("dice");
+  await expect(page.getByRole("button", { name: "Timespan", exact: true })).toHaveCount(0);
+  const dice = page.getByRole("button", { name: "Dice Arcana", exact: true });
+  await dice.click();
+  await expect(dice).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Dice Arcana", exact: true, level: 2 })).toBeVisible();
 });
