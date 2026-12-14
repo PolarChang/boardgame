@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint src --ext .ts,.tsx",
     "check": "npm run lint && npm run test:unit",
+    "check:lock": "node scripts/ci/check-lock.mjs",
     "ci:gate": "node scripts/ci/gate.mjs",
     "ci:gate:plan": "node scripts/ci/gate.mjs --dry-run",
     "ci:gate:full": "node scripts/ci/gate.mjs --full",

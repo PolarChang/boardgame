@@ -7,7 +7,7 @@ describe("CI gate smart planning", () => {
       changedFiles: ["src/components/GameCard.tsx", "src/app/page.tsx"],
     });
     expect(plan.mode).toBe("smart");
-    expect(plan.steps.map((s) => s.id)).toEqual(["lint", "test:unit", "build", "sit"]);
+    expect(plan.steps.map((s) => s.id)).toEqual(["check:lock", "lint", "test:unit", "build", "sit"]);
   });
 
   it("adds verify:integration when auth or publication routes change", () => {
@@ -57,6 +57,7 @@ describe("CI gate smart planning", () => {
     });
     expect(plan.mode).toBe("full");
     expect(plan.steps.map((s) => s.id)).toEqual([
+      "check:lock",
       "lint",
       "test",
       "build",
@@ -66,6 +67,12 @@ describe("CI gate smart planning", () => {
       "verify:differential",
       "verify:pdf",
     ]);
+  });
+
+  it.each([true, false])("checks the lock even when skipping build (full=%s)", (full) => {
+    const plan = buildCiPlan({ changedFiles: ["package.json"], full, skipBuild: true });
+    expect(plan.steps[0].id).toBe("check:lock");
+    expect(plan.steps.map((step) => step.id)).not.toContain("build");
   });
 
   it("renders a markdown summary table with verdict and steps", () => {

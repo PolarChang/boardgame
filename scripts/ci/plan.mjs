@@ -4,7 +4,10 @@
  * `scripts/verification/observe-rules.json` and `AGENTS.md`.
  */
 
+const lockCheck = { id: "check:lock", script: "check:lock", label: "Dependency lock consistency" };
+
 export const CORE_STEPS = [
+  lockCheck,
   { id: "lint", script: "lint", label: "ESLint" },
   { id: "test:unit", script: "test:unit", label: "Unit Tests" },
   { id: "build", script: "build", label: "Next.js Production Build" },
@@ -59,6 +62,7 @@ export const CONDITIONAL_RULES = [
 ];
 
 export const FULL_MODE_STEPS = [
+  lockCheck,
   { id: "lint", script: "lint", label: "ESLint" },
   { id: "test", script: "test", label: "All Vitest Suites" },
   { id: "build", script: "build", label: "Next.js Production Build" },
