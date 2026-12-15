@@ -18,4 +18,13 @@ describe("ambient-audio helpers", () => {
     expect(getAmbientTrackById("unknown").id).toBe(AMBIENT_TRACKS[0].id);
     expect(getAmbientTrackById(null).id).toBe(AMBIENT_TRACKS[0].id);
   });
+
+  it("keeps all track notes >= 220 Hz to prevent headphone sub-bass hum and ensure phone/laptop clarity", () => {
+    for (const track of AMBIENT_TRACKS) {
+      for (const hz of [...track.scaleHz, ...track.harmonyHz]) {
+        expect(hz).toBeGreaterThanOrEqual(220);
+        expect(hz).toBeLessThanOrEqual(1200);
+      }
+    }
+  });
 });
