@@ -28,3 +28,40 @@ test("site search opens a matching rule and private note, and keeps working duri
   await note.click();
   await expect(page.getByRole("region",{name:"閱讀筆記"})).toContainText("私人航線心得");
 });
+
+for (const delayed of [false, true]) {
+  test("手機帝國 opens the correct edition " + (delayed ? "after an index timeout and retry" : "normally"), async ({page}) => {
+    await page.route("**/api/games", route => route.fulfill({json:[{pageId:"phone",name:"手機帝國"}]}));
+    let releaseOld!: () => void;
+    const old = new Promise<void>(resolve => { releaseOld = resolve; });
+    await page.route("**/api/search/knowledge*", async route => {
+      if (delayed && !route.request().url().includes("refresh=1")) {
+        await old;
+        return route.fulfill({json:{entries:[],errors:["過期索引"]}});
+      }
+      return route.fulfill({json:{errors:[],entries:[
+        {title:"手機帝國 Update 1.1",topic:"手機帝國",kind:"規則",content:"擴充",href:"/knowledge/phone-update/reader"},
+        {title:"手機帝國2-商戰",topic:"手機帝國",kind:"規則",content:"續作",href:"/knowledge/phone2/reader"},
+      ]}});
+    });
+    await page.goto("/search");
+    const search = page.getByLabel("搜尋遊戲、規則內文與本機紀錄");
+    await search.fill("手機帝國");
+    const game = page.getByRole("link",{name:"手機帝國",exact:true});
+    await expect(game).toHaveAttribute("href","/games/phone");
+    if (delayed) {
+      await expect(page.getByText(/已顯示可用結果/)).toBeVisible();
+      await expect(page.getByText(/公開規則庫讀取逾時/)).toBeVisible({timeout:12000});
+      await expect(game).toBeVisible();
+      await page.getByRole("button",{name:"重新讀取"}).press("Enter");
+      await search.fill("手機帝國 Update");
+      await expect(page.getByText(/讀取逾時/)).toHaveCount(0);
+      await expect(game).toHaveCount(0);
+      await expect(page.getByRole("link",{name:"手機帝國 Update 1.1",exact:true})).toBeVisible();
+      releaseOld();
+      await expect(page.getByText(/過期索引/)).toHaveCount(0);
+    }
+    await page.getByRole("link",{name:"手機帝國 Update 1.1",exact:true}).click();
+    await expect(page).toHaveURL(/\/knowledge\/phone-update\/reader$/);
+  });
+}

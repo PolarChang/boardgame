@@ -214,6 +214,9 @@ export default function SearchPage() {
       const entries: Entry[] = [];
       const errors: string[] = [];
 
+      const publishAvailable = () => {
+        if (!signal.aborted && entries.length) setCatalog([...entries]);
+      };
       await Promise.all([
         (async () => {
           try {
@@ -235,9 +238,13 @@ export default function SearchPage() {
             }
           } catch {
             errors.push("收藏");
+          } finally {
+            publishAvailable();
           }
         })(),
         (async () => {
+          const timeout = AbortSignal.timeout(8000);
+          const indexSignal = AbortSignal.any([signal, timeout]);
           try {
             const indexUrl = forceRefresh
               ? "/api/search/knowledge?refresh=1"
@@ -245,7 +252,7 @@ export default function SearchPage() {
             const aggregated = await fetchJson<{
               entries: Omit<Entry, "searchText">[];
               errors: string[];
-            }>(indexUrl, signal);
+            }>(indexUrl, indexSignal);
             for (const item of aggregated.entries ?? []) {
               entries.push(createSearchEntry(item));
             }
@@ -256,15 +263,17 @@ export default function SearchPage() {
             const status = (error as { status?: number })?.status;
             if (status === 404) {
               try {
-                const fallback = await fetchKnowledgeEntriesFallback(signal);
+                const fallback = await fetchKnowledgeEntriesFallback(indexSignal);
                 entries.push(...fallback.entries);
                 errors.push(...fallback.errors);
               } catch {
-                errors.push("公開規則庫");
+                errors.push(timeout.aborted ? "公開規則庫讀取逾時" : "公開規則庫");
               }
             } else {
-              errors.push("公開規則庫");
+              errors.push(timeout.aborted ? "公開規則庫讀取逾時" : "公開規則庫");
             }
+          } finally {
+            publishAvailable();
           }
         })(),
       ]);
@@ -366,7 +375,7 @@ export default function SearchPage() {
           )}
           <p role="status">
             {busy
-              ? "正在讀取搜尋資料…"
+              ? results.length ? "已顯示可用結果，其他資料載入中…" : "正在讀取搜尋資料…"
               : results.length
                 ? `找到 ${results.length} 筆`
                 : "已讀取的資料中沒有符合的結果。"}
