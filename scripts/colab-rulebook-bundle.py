@@ -70,6 +70,7 @@ def main():
                 parser.error(f"Missing required backend module: {src_file}")
             archive.write(src_file, arcname=rel)
         archive.write(batch_script, arcname="batch.py")
+        archive.write(batch_script.with_name("colab_teaching.py"), arcname="colab_teaching.py")
         archive.writestr(args.pdf.name, pdf_bytes)
         if args.glossary:
             archive.write(args.glossary, arcname="glossary.md")

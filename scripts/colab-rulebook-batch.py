@@ -68,6 +68,19 @@ def main():
     from src.local_usage import document_scope
 
     glossary = read_glossary(args.glossary) if args.glossary else {}
+    teaching_hash = None
+    if args.glossary and re.search(r"^(遊戲ID|來源SHA256|統一替換|分章)[:：]",
+                                   args.glossary.read_text(encoding="utf-8-sig"), re.M):
+        import colab_teaching
+        terms = colab_teaching.glossary(args.glossary, args.game, args.source_sha256)
+        teaching_hash = colab_teaching.term_hash(terms)
+        if [(t["原文"], t["中文"]) for t in terms] != [(k, v["chinese"]) for k, v in glossary.items()]:
+            parser.error("Teaching glossary disagrees with translation prompt")
+        for entry in glossary.values():
+            entry["aliases"] = []
+    if not args.inspect_only and (teaching_hash or output.exists()):
+        import colab_teaching
+        colab_teaching.check_resume(output, args.game, args.job, args.source_sha256, teaching_hash)
     if args.cache_only:
         def _cache_miss(*_args, **_kwargs):
             raise ValueError("Local output missing fields")
@@ -89,6 +102,8 @@ def main():
                 identity = {"job_id": args.job, "game_id": args.game, "source_sha256": args.source_sha256}
                 if path.exists():
                     saved = json.loads(path.read_text(encoding="utf-8"))
+                    if saved.get("teaching_hash") != teaching_hash and not args.inspect_only:
+                        raise RuntimeError("Teaching glossary changed. Use a separate output directory.")
                     if any(saved[key] != value for key, value in identity.items()) or saved["result"]["page"] != page:
                         raise RuntimeError(f"Wrong checkpoint identity: {path}")
                     print(f"Reused {path}", flush=True)
@@ -109,6 +124,8 @@ def main():
                             f"區塊 {finding['block']} 術語待核對：{finding['term']} 預期譯為「{finding['expected']}」"
                         )
                     result["warnings"] = result["warnings"][:100]
+                if teaching_hash and not args.inspect_only:
+                    identity["teaching_hash"] = teaching_hash
                 save_checkpoint(path, {**identity, "result": result})
                 print(f"Saved {path}", flush=True)
                 completed += 1

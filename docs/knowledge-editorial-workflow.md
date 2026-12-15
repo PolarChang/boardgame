@@ -100,3 +100,17 @@ ENABLE_LEGACY_PDF_EXTRACTION 預設 false，停用舊的 PDF 自動擷取 POST �
      node scripts/verify-public-browser.cjs bgg-XXXXXX --faq-text "<FAQ關鍵字>" --expect-answer "<預期答案關鍵字>"
      ```
 
+
+## Colab 教學草稿（BOARD-18）
+
+先依同版本英文原書建立術語表。範例見 `docs/knowledge-drafts/smartphone-inc-teaching-glossary.md`。一個概念一個 TERM，表頭指定遊戲ID與 PDF 來源SHA256。用「分類、原文、中文、辨認、定義」描述配件與標記、行動、區域、流程或其他。「別名」供檢查，只有另列「統一替換」的無歧義中文別名才會在教學正文和標題改寫。僅列整個詞可安全置換者，工具按字串最長匹配，無法理解語境。每個遊戲分開核准，例如其他遊戲的 Round 和 Turn 應分開。
+
+打包與執行 batch.py 都傳入 `--glossary`（解壓後為 glossary.md）。所有分批使用同一檔案。續跑遇到不同術語版本會中止，請保留原工作預算並使用獨立輸出路徑。取回全書後，在本機執行以下命令，或在解壓目錄執行同名工具。
+
+```powershell
+python scripts/colab_teaching.py <含逐頁JSON的目錄> <術語表.md> <新教學稿.md> --pages <原書總頁數>
+python -m unittest discover -s scripts -p test_colab_teaching.py
+```
+
+沿用[肥龍《小故事》](https://www.youtube.com/watch?v=ikZ8e2WsAvg)公開章節 00:29 設置、01:08 流程的順序。中英表、行動與特例分章是本專案設計。第一輪依標題和類別分章，特殊情況可預填「分章：p.8 §2＝開局設置」。章內依原頁排序。先核對每個行動的時機、條件、費用、步驟、效果、限制，再依原書演練一回合並核算終局。缺範例時須人工補證。舊稿可離線整理，未綁定術語表者逐頁提示。掃描頁、圖說、別名、歧義及待辨識段落需對照原頁；本稿不直接匯入或發布。
+如需按原頁校訂，另傳 `--corrections docs/knowledge-drafts/smartphone-inc-teaching-corrections.json`（僅此工作適用）。依頁碼與段號指定欄位、唯一原句及核對後文字，版本、工作或原句不符時停止。
