@@ -41,6 +41,7 @@ export default defineConfig({
         "flows.e2e.ts",
         "collection-return.e2e.ts",
         "collection-high-priority.e2e.ts",
+        "inline-rule-visuals.e2e.ts",
         "music-spotify.e2e.ts",
         "site-search.e2e.ts",
         "theme-navigation.e2e.ts",

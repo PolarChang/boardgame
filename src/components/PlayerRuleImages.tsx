@@ -6,6 +6,7 @@ import { ids, pages } from "@/lib/editorial";
 import { ruleVisuals } from "@/lib/editorial-visuals";
 import { pdfPageLink } from "@/lib/editorial-reader";
 import EditorialVisuals from "./EditorialVisuals";
+import InlineRuleVisuals from "./InlineRuleVisuals";
 import RuleImageViewer from "./RuleImageViewer";
 
 const wealthImages = [
@@ -62,6 +63,7 @@ export default function PlayerRuleImages({ gameId, document, block, version }: {
   const source = wealth && document.blocks.find(item => item.kind === "來源" && item.id === "SRC-001" && item.fields.名稱 === "Hegemony_-_English_Rulebook_v1.2_-_Highlighted_Changes.pdf" && item.fields.版本 === "v1.2");
   const originalPages = !source && !unique.length ? publishedPageImages(gameId, document, block, version) : [];
   return <>
+    <InlineRuleVisuals gameId={gameId} blockId={block.id} variant={block.kind === "術語" ? "term" : "rule"} />
     <EditorialVisuals gameId={gameId} visuals={unique.filter(image => !sourcePages.has(image.block_id))} publicRead />
     {releasedPages.length > 0 && <RuleImageViewer images={releasedPages} caption={`原書對照 · ${releasedPages[0].label}`} compact />}
     {originalPages.length > 0 && <RuleImageViewer images={originalPages} caption={`原書對照 · ${originalPages[0].label}`} compact />}

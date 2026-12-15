@@ -92,6 +92,11 @@ await mkdir(join(snapshot, "src/app/verification-hegemony-source"), { recursive:
 await writeFile(join(snapshot, "src/app/verification-hegemony-source/route.ts"), `export function GET() { return new Response(${JSON.stringify(qaSourceHtml)}, {headers:{'content-type':'text/html; charset=utf-8'}}); }`);
 await mkdir(join(snapshot, "public"), { recursive: true });
 await writeFile(join(snapshot, "public/verification-hegemony-original.png"), qaImage);
+try {
+  await cp(join(root, "public/knowledge/visuals"), join(snapshot, "public/knowledge/visuals"), { recursive: true });
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
 const metadata = { port, head: execFileSync("git", ["rev-parse", "HEAD"], {cwd:root, encoding:"utf8"}).trim(),
   scope: "browser E2E with fixture adapters; not real backend integration", snapshot, fault, sourceHashes: hashes,
   fixtureHash: createHash("sha256").update(JSON.stringify({games, release:published,sourceHtml,qaPublished,qaQuestion,qaAnswer,qaSourceHtml})).digest("hex"),

@@ -7,6 +7,7 @@ import { BookOpen, FileText } from "lucide-react";
 import EditorialCommunity from "@/components/EditorialCommunity";
 import EditorialDraftPreview from "@/components/EditorialDraftPreview";
 import EditorialConversation from "@/components/EditorialConversation";
+import InlineRuleVisuals from "@/components/InlineRuleVisuals";
 import PlayerRuleImages from "@/components/PlayerRuleImages";
 import { recentReadingKey } from "@/lib/recent-reading";
 import ReadingNoteEditor from "@/components/ReadingNoteEditor";
@@ -708,7 +709,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                   </summary>
                   <dl className="grid gap-3 border-t border-grid-line/70 py-4 sm:grid-cols-2">
                     {glossaryTerms.map((term) => (
-                      <div key={term.id} className="rounded-lg border border-grid-line/80 bg-parchment-light/60 p-3">
+                      <div key={term.id} data-term-id={term.id} className="rounded-lg border border-grid-line/80 bg-parchment-light/60 p-3">
                         <dt className="flex flex-wrap items-baseline gap-2 font-semibold text-ink">
                           <span>{term.fields.中文 || term.fields.原文}</span>
                           {term.fields.中文 && term.fields.原文 && (
@@ -720,6 +721,9 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                             {term.fields.定義 || term.fields.說明 || term.fields.內容}
                           </dd>
                         )}
+                        <dd>
+                          <InlineRuleVisuals gameId={gameId} blockId={term.id} variant="term" />
+                        </dd>
                       </div>
                     ))}
                   </dl>

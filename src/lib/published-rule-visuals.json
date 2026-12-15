@@ -1,0 +1,430 @@
+{
+  "bgg-281442": {
+    "TERM-001": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/potency-draft-example.webp",
+        "caption": "能量軌（5–0 格）與選骰／靈界骰 +1 推進示意",
+        "alt": "實驗室板能量軌 5 到 0 六角格與消耗靈界骰將所選骰子往左推進 1 格的示意圖",
+        "page": 9,
+        "kind": "token"
+      }
+    ],
+    "TERM-002": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/token-ethereal-die.webp",
+        "caption": "靈界骰標記（Ethereal Die token）：選骰時能量 +1（上限 5）",
+        "alt": "靈界骰標記圖示與說明：選骰時可使該骰能量增加 1 點",
+        "page": 28,
+        "kind": "token"
+      }
+    ],
+    "TERM-003": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/token-chameleon.webp",
+        "caption": "變色龍標記（Chameleon token）：單次主行動改視骰面與顏色",
+        "alt": "變色龍標記圖示與說明：於單次主行動期間改變所視骰子顏色與圖示",
+        "page": 28,
+        "kind": "token"
+      }
+    ],
+    "TERM-004": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/token-reaction.webp",
+        "caption": "反應標記三態：正面可用、已翻面消耗、重置翻正",
+        "alt": "黃色閃電反應標記正面、灰色已使用反應標記與黃色箭頭重置反應標記圖示",
+        "page": 28,
+        "kind": "token"
+      }
+    ],
+    "TERM-005": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/materials-raw-refined.webp",
+        "caption": "圓格原料（鉛／銅／錫／水銀／鐵）vs 方格精煉材料（含銀／黃金）",
+        "alt": "原書封底材料圖例對照表：圓形原料五種與任意原料、方形精煉材料六種與任意精煉材料",
+        "page": 28,
+        "kind": "token"
+      }
+    ],
+    "TERM-006": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/player-lab-board.webp",
+        "caption": "實驗室中央賢者之石寶庫（Vault）與上方配方插槽",
+        "alt": "玩家實驗室板全覽，包含頂部 8 片配方板塊、中央賢者之石寶庫格網與 6 個神器槽位",
+        "page": 7,
+        "kind": "board"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/end-game-scoring-stone.webp",
+        "caption": "寶庫配方總數 0–7 片平方級距計分表（0–36 分）",
+        "alt": "賢者之石計分表：依寶庫內已放置配方數 0-1 到 7 片分別獲得 0、1、4、9、16、25、36 分",
+        "page": 20,
+        "kind": "diagram"
+      }
+    ],
+    "TERM-007": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/mastery-tracks.webp",
+        "caption": "四條元素精熟軌（0–12 階）、獎勵標記、10–12 階分數與主精華標記",
+        "alt": "火水土氣四條元素精熟軌，含第 4 與第 8 格獎勵標記、第 10/11/12 階 2/4/7 分與右側主精華標記",
+        "page": 6,
+        "kind": "board"
+      }
+    ],
+    "TERM-008": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/alchemical-bowls.webp",
+        "caption": "主圖板中央 6 個鍊金碗與旁側對應精華圖示（單碗上限 5 骰）",
+        "alt": "主圖板中央六個鍊金碗對應不同金屬圖示與黃金百搭面，碗旁印有對應的鹽、硫、以太或水銀精華",
+        "page": 6,
+        "kind": "board"
+      }
+    ],
+    "TERM-009": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/essences-legend.webp",
+        "caption": "鹽（Salt）、硫（Sulfur）、以太（Aether）三種精華與任意精華圖示",
+        "alt": "原書封底精華圖例：藍色鹽精華、三角形硫精華、八輻輪以太精華與含水銀的四合一任意精華",
+        "page": 28,
+        "kind": "token"
+      }
+    ],
+    "TERM-010": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/transmutation-artifact-flow.webp",
+        "caption": "沿同色轉化箭頭升級材料、付精華推精熟軌與經過神器觸發流程",
+        "alt": "紅色轉化箭頭將銀升級為黃金、支付水銀推進土精熟軌 1 格並觸發箭頭上的正面神器",
+        "page": 16,
+        "kind": "diagram"
+      }
+    ],
+    "TERM-011": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/transmutation-artifact-flow.webp",
+        "caption": "百搭轉化仍須付 1 精華／水銀並依轉化箭頭與神器步驟結算",
+        "alt": "轉化箭頭移動材料方塊、推進精熟軌與觸發經過的正面神器之完整結算流程圖",
+        "page": 16,
+        "kind": "diagram"
+      }
+    ],
+    "TERM-012": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/action-artifact-recharge.webp",
+        "caption": "花 3 能量取得神器放入槽位（上）與花 1 能量翻正充能（下）",
+        "alt": "消耗 3 點能量從同色神器市場取 1 張放入實驗室，以及消耗 1 點能量將翻面神器翻回正面",
+        "page": 11,
+        "kind": "token"
+      }
+    ],
+    "TERM-013": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/action-acquire-experiment.webp",
+        "caption": "花 1 能量拿取對應骰面實驗卡放實驗室旁（不含傑作最多 2 張）",
+        "alt": "消耗 1 點能量從主圖板對應骰面書頁區拿取實驗卡，正面置於實驗室旁待完成區",
+        "page": 11,
+        "kind": "token"
+      }
+    ],
+    "TERM-014": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/action-acquire-experiment.webp",
+        "caption": "實驗室旁最多 2 張一般實驗卡，右側背面深色卡即秘密傑作（不佔上限）",
+        "alt": "實驗室右側擺放至多 2 張待完成實驗卡，最右側深色背面為開局秘密保留的傑作卡",
+        "page": 11,
+        "kind": "token"
+      }
+    ],
+    "TERM-015": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/free-actions-formula-vault.webp",
+        "caption": "以黃金購買實驗欄上方配方進寶庫（左下）與翻面使用配方能力（右上）",
+        "alt": "免費行動圖解：從元素實驗欄上方解鎖配方放入寶庫，並可於自己回合翻面發動一次能力",
+        "page": 12,
+        "kind": "token"
+      }
+    ],
+    "TERM-016": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/end-game-scoring-stone.webp",
+        "caption": "終局結算賢者之石寶庫片數平方計分與元素配對項目",
+        "alt": "終局計分頁面中的賢者之石配方片數與分數對照表（0 至 36 分）",
+        "page": 20,
+        "kind": "diagram"
+      }
+    ],
+    "TERM-017": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/mastery-tracks.webp",
+        "caption": "精熟軌第 4、8 格隨機放置的獎勵標記（同回合達標皆可領）",
+        "alt": "精熟軌第 4 與第 8 格上的獎勵標記，分別提供變色龍標記、靈界骰或任選推軌 1 格",
+        "page": 6,
+        "kind": "token"
+      }
+    ],
+    "RULE-001": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/main-board-setup.webp",
+        "caption": "主圖板開局設置：實驗牌堆、神器市場、順位軌與精熟軌位置",
+        "alt": "主圖板開局配置全圖，標示實驗書頁區、黑紅白神器市場、順位軌與四條精熟軌",
+        "page": 6,
+        "kind": "board"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/alchemical-bowls.webp",
+        "caption": "擲骰依骰面放入 6 個鍊金碗（單碗超過 5 顆取出該碗重擲）",
+        "alt": "主圖板中央六個鍊金碗配置，顯示骰面與旁側對應精華圖示",
+        "page": 6,
+        "kind": "board"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/player-lab-board.webp",
+        "caption": "玩家實驗室開局：放 8 片配方、領起始原料方塊與選起始神器",
+        "alt": "玩家實驗室板開局設置，含頂部 8 片配方、起始原料圓格方塊與能量軌",
+        "page": 7,
+        "kind": "board"
+      }
+    ],
+    "RULE-002": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/potency-draft-example.webp",
+        "caption": "選骰依碗內總數放能量軌，並可花 1 枚靈界骰往左 +1（上限 5）",
+        "alt": "從鍊金碗選取紅骰置於能量軌並消耗 1 枚靈界骰標記將能量推進 1 格的圖解",
+        "page": 9,
+        "kind": "action"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/lab-cleanup-turn-order.webp",
+        "caption": "實驗室清理：能量歸 0 移入已用骰區，滿 3 顆將順位標記移至下一輪順位軌",
+        "alt": "能量軌歸 0 後移入已用骰區（上），與滿 3 顆已用骰時移動順位標記至下一輪順位軌（下）",
+        "page": 13,
+        "kind": "diagram"
+      }
+    ],
+    "RULE-003": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/action-harvest-and-essence.webp",
+        "caption": "主行動 1 & 4：消耗 1+ 能量採集原料進圓格（上）或採集碗旁精華（下）",
+        "alt": "採集原料放進實驗室圓格與採集碗旁精華標記的能量軌道消耗示意圖",
+        "page": 10,
+        "kind": "action"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/action-transmute.webp",
+        "caption": "主行動 2：消耗 1+ 能量沿與骰子同色的同一條轉化箭頭升級材料並付精華",
+        "alt": "消耗黑骰能量沿黑色轉化箭頭移動材料方塊並支付對應精華的主行動圖解",
+        "page": 10,
+        "kind": "action"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/action-artifact-recharge.webp",
+        "caption": "主行動 3 & 5：花 3 能量買同色神器（上）或花 1 能量充能翻正（下）",
+        "alt": "消耗 3 能量購買同色神器立即啟動與消耗 1 能量將翻面神器充能翻正的圖解",
+        "page": 11,
+        "kind": "action"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/action-acquire-experiment.webp",
+        "caption": "主行動 6：花 1 能量拿對應骰面實驗卡（不含傑作上限 2 張）",
+        "alt": "消耗 1 能量從對應骰面區拿取實驗卡放於實驗室旁待完成區的圖解",
+        "page": 11,
+        "kind": "action"
+      }
+    ],
+    "RULE-004": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/transmutation-artifact-flow.webp",
+        "caption": "同色轉化箭頭移動材料、付精華推精熟軌，並觸發經過的正面神器",
+        "alt": "沿紅色轉化箭頭將銀轉為黃金、支付水銀推軌與啟動箭頭旁正面神器的連貫示意",
+        "page": 16,
+        "kind": "diagram"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/mastery-tracks.webp",
+        "caption": "推軌踩到獎勵標記立即觸發；第 12 階頂端再推則改得 1 分",
+        "alt": "四條精熟軌 0 至 12 階與第 4、8 格獎勵標記及頂端第 12 階圖示",
+        "page": 6,
+        "kind": "board"
+      }
+    ],
+    "RULE-005": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/experiment-complete.webp",
+        "caption": "完成實驗：左下角獎勵立即結算、右下角分數終局計，滑入欄內解鎖首片配方",
+        "alt": "實驗卡左下角即時獎勵與右下角終局分數標示，及滑入元素欄解鎖配方進寶庫示意",
+        "page": 17,
+        "kind": "diagram"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/free-actions-formula-vault.webp",
+        "caption": "免費行動：以黃金購買配方進寶庫，並可於自己回合翻面使用一次性能力",
+        "alt": "購買配方放入賢者之石寶庫與翻面發動寶庫配方能力的免費行動圖解",
+        "page": 12,
+        "kind": "action"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/vault-row-column-bonuses.webp",
+        "caption": "寶庫放置與整列／整行連線獎勵：完成整列或整行立即領取兩端所有獎勵",
+        "alt": "原書第 19 頁寶庫放置配方與整列、整行連線立即領取兩端獎勵規則說明",
+        "page": 19,
+        "kind": "diagram"
+      }
+    ],
+    "RULE-006": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/lab-cleanup-turn-order.webp",
+        "caption": "已用滿 3 顆骰子移至下一輪順位軌；輪末翻正神器並更新市場",
+        "alt": "滿 3 顆已用骰移動順位標記決定下一輪順序的示意圖",
+        "page": 13,
+        "kind": "diagram"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/end-game-scoring-stone.webp",
+        "caption": "第 3 輪終局賢者之石計分：寶庫配方 0–7 片對應 0–36 平方級距分",
+        "alt": "終局計分賢者之石配方數量與勝利分數對照表（0/1/4/9/16/25/36 分）",
+        "page": 20,
+        "kind": "diagram"
+      }
+    ],
+    "RULE-007": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/solo-botmegistus-components.webp",
+        "caption": "單人模式（Botmegistus）專屬配件：9 張基礎牌、4 張專精牌、4 張性格牌、追蹤卡與六面骰",
+        "alt": "單人模式自動對手 Botmegistus 配件一覽：基礎牌、專精牌、性格牌、追蹤卡與標準六面骰",
+        "page": 3,
+        "kind": "token"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/main-board-setup.webp",
+        "caption": "單人局主圖板比照 2 人局設置（移除 1 紅 1 黑骰，玩家先手）",
+        "alt": "主圖板開局設置全覽，展示單人局比照 2 人局配置的主圖板區域",
+        "page": 6,
+        "kind": "board"
+      }
+    ],
+    "RULE-008": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/materials-raw-refined.webp",
+        "caption": "圓格為原料、方格為精煉材料（銀與黃金永為精煉，黃金全能百搭）",
+        "alt": "圓形原料與方形精煉材料對照圖例，包含鉛、銅、錫、水銀、鐵、銀與黃金",
+        "page": 28,
+        "kind": "token"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/essences-legend.webp",
+        "caption": "鹽、硫、以太三種精華（水銀可兼具材料與精華雙重性質）",
+        "alt": "鹽精華、硫精華、以太精華與含水銀的任意精華圖示對照",
+        "page": 28,
+        "kind": "token"
+      }
+    ],
+    "RULE-009": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/player-lab-board.webp",
+        "caption": "入門固定設置：依圖示放置起始原料方塊與右側起始神器槽位",
+        "alt": "玩家實驗室板配置示意，標示底排右側起始神器槽與起始原料擺放位置",
+        "page": 7,
+        "kind": "board"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/main-board-setup.webp",
+        "caption": "主圖板共用區域開局配置（第 1 輪實驗、神器市場與精熟軌）",
+        "alt": "主圖板開局設置全覽，展示共用牌堆、神器市場與精熟軌擺法",
+        "page": 6,
+        "kind": "board"
+      }
+    ],
+    "RULE-010": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/free-actions-formula-vault.webp",
+        "caption": "免費行動：以黃金買配方進寶庫、翻面使用寶庫配方、完成實驗",
+        "alt": "原書第 12 頁免費行動完整圖解：買配方進寶庫與翻面發動寶庫配方",
+        "page": 12,
+        "kind": "action"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/experiment-complete.webp",
+        "caption": "完成實驗屬免費行動，達精熟門檻並付材料後滑入元素欄領獎",
+        "alt": "完成實驗卡並滑入實驗室元素欄解鎖配方的示意圖",
+        "page": 17,
+        "kind": "action"
+      }
+    ],
+    "RULE-011": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/token-reaction.webp",
+        "caption": "翻反應標記執行 4 種單點反應（不可做免費行動，輪末翻正）",
+        "alt": "反應標記正面可用、灰色已翻面與重置翻正圖示說明",
+        "page": 28,
+        "kind": "token"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/mastery-tracks.webp",
+        "caption": "同回合含反應皆踩過獎勵標記時全員可領獎，回合結束才移除",
+        "alt": "精熟軌第 4 與第 8 格上的獎勵標記配置圖",
+        "page": 6,
+        "kind": "board"
+      }
+    ],
+    "RULE-012": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/action-artifact-recharge.webp",
+        "caption": "買神器花 3 能量立刻首發且不翻面；充能花 1 能量將翻面神器翻正",
+        "alt": "購買神器立即放置並免費發動，以及消耗 1 能量將翻面神器翻回正面的圖解",
+        "page": 11,
+        "kind": "action"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/transmutation-artifact-flow.webp",
+        "caption": "轉化箭頭經過正面神器時可選擇發動並翻面消耗",
+        "alt": "沿紅色轉化箭頭經過神器槽位時發動神器並將板塊翻面的流程示意",
+        "page": 16,
+        "kind": "diagram"
+      }
+    ],
+    "RULE-014": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/potency-draft-example.webp",
+        "caption": "重點提醒：選骰能量由碗內總數決定，靈界骰最多 +1 至 5",
+        "alt": "能量軌選骰與靈界骰推進 1 格上限 5 的示意圖",
+        "page": 9,
+        "kind": "diagram"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/token-chameleon.webp",
+        "caption": "用變色龍標記改視骰面與顏色時不可實際轉動實體骰面",
+        "alt": "變色龍標記圖示與說明：僅單次行動改視骰面與顏色，不影響實體骰與他家反應",
+        "page": 28,
+        "kind": "token"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/token-ethereal-die.webp",
+        "caption": "靈界骰標記每次選骰限用 1 枚，終局剩餘每枚仍值 1 分",
+        "alt": "靈界骰標記圖示與說明",
+        "page": 28,
+        "kind": "token"
+      }
+    ],
+    "RULE-015": [
+      {
+        "src": "/knowledge/visuals/bgg-281442/materials-raw-refined.webp",
+        "caption": "封底圖示速查：圓形原料與方形精煉材料完整符號表",
+        "alt": "原書第 28 頁原料與精煉材料完整符號對照表",
+        "page": 28,
+        "kind": "token"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/essences-legend.webp",
+        "caption": "封底圖示速查：鹽／硫／以太三種精華與任意精華",
+        "alt": "原書第 28 頁三種精華與任意精華符號對照表",
+        "page": 28,
+        "kind": "token"
+      },
+      {
+        "src": "/knowledge/visuals/bgg-281442/token-reaction.webp",
+        "caption": "封底圖示速查：反應標記獲得、消耗與重置符號",
+        "alt": "原書第 28 頁反應標記三態符號對照表",
+        "page": 28,
+        "kind": "token"
+      }
+    ]
+  }
+}
