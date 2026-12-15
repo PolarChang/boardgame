@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: PolarChang/BoardGameRules
-          ref: 26a893862e29150f95a57ffae951f94bcf691630
+          ref: 379e211732aaa218a7d9004fd3e08e45abeac5e1
           path: .verification-backend
           persist-credentials: false
       - uses: actions/setup-node@v4
