@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
-const front = "http://127.0.0.1:3027";
-const back = "http://127.0.0.1:8027";
+import { front, back } from "./integration-ports.mjs";
+
 const game = "knowledge-integration";
 const base = `/api/rules/knowledge/games/${game}/editorial`;
 async function login(page: Page) {

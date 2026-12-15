@@ -147,3 +147,6 @@ QA-SOURCE-SELECTION：後端隔離482項、受控inventory桌面／手機2項、
 Observe 尚不等於 enforce：沒有改 branch protection，也沒有自動阻擋提交／合併。外部 CI 的首次執行、誤報觀察及是否升級強制，仍須在合併這些設定後依實際記錄判斷。
 
 2026-11-19 啟用更新：PR #2 已將獨立 main-bootstrap profile 合併到 main（b18121c），候選 run 44543637655 與實際 observer run 44548385302 均通過。後者的 artifact 證明規則來自 b18121c，觸發 verifier 人工審查及 wouldBlock=true 而不 enforcement。完整本機 browser／backend／PDF 仍未隨網站修改上 main，不能稱雲端已覆蓋；臨時啟用 PR #3 已關閉且未合併。詳見 docs/verification-mechanism.md 的雲端導入紀錄。
+`npm run sit` 與 `npm run verify` 共用 Playwright 的伺服器設定。兩者都會拒絕使用已在 3026 監聽的服務。不同工作區請依序執行，避免連到其他版本。
+瀏覽器校準由 calibrate.mjs 為每個對照案例分配獨立的 127.0.0.1 連接埠，透過內部 VERIFICATION_CALIBRATION_PORT 同步啟動器和測試。校準摘要記錄各案例實際連接埠，仍禁止重用其他服務。
+若其他工作區正在使用 3027/8027，可在該次 PowerShell 工作階段設定 `$env:VERIFICATION_INTEGRATION_PORT_OFFSET="10000"`，此時 verify:integration、verify:pdf 和 verify:integration:calibrate 共用 13027/18027，僅限本機。完成後移除該環境變數。

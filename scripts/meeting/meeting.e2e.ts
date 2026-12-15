@@ -23,8 +23,8 @@ async function expectCancelled(page: Page, name: string) {
 
 test("collection login manages an event, invitation signs up, player management is denied", async ({ page, browser }, info) => {
   test.setTimeout(90000);
-  const config = dotenv.parse(readFileSync("tmp/meeting-release-boardgame/.env.production.local"));
   const production = process.env.MEETING_PRODUCTION_ACCEPTANCE === "1";
+  const config = production ? dotenv.parse(readFileSync("tmp/meeting-release-boardgame/.env.production.local")) : {ADMIN_PASSWORD:"integration-only"};
   const origin = production ? "https://boardgame-olive.vercel.app" : "http://localhost:3031";
   let invitation = production ? "" : dotenv.parse(readFileSync("tmp/meeting-verification/session.env.local")).INVITE;
   const title = production ? `【整合驗收請勿報名】${Date.now()}` : `整合驗收 ${info.project.name}`;
@@ -40,7 +40,7 @@ test("collection login manages an event, invitation signs up, player management 
     await loginForm.getByRole("button", { name: "登入", exact: true }).click();
   }
   await expect(page.getByRole("button", { name: "鎖定", exact: true })).toBeVisible();
-  if (process.env.MEETING_SESSION_BACKEND_URL) {
+  if (!production || process.env.MEETING_SESSION_BACKEND_URL) {
     expect((await page.context().cookies()).some(cookie => cookie.name === "boardgame-collection-session" && cookie.httpOnly)).toBe(true);
     expect(await page.evaluate(() => localStorage.getItem("boardgame_auth_token"))).toBeNull();
   }
@@ -100,7 +100,7 @@ test("collection login manages an event, invitation signs up, player management 
   // Follow the invitation using the same URL shape as previously issued invitations.
   await playerPage.goto(`${origin}/meet/index.html#invite=${invitation}&event=${eventId}`);
   await expect(playerPage.getByRole("heading", { name: title, exact: true })).toBeVisible();
-  await expect(playerPage.getByRole("heading", { name: "伯明翰", exact: true })).toBeVisible();
+  await expect(playerPage.getByRole("heading", { name: "伯明翰", exact: true })).toHaveCount(0);
   await expect(playerPage.getByText("含教學約 120 分鐘", { exact: true })).toBeVisible();
   await expect(playerPage.getByText("台北車站", { exact: true })).toBeVisible();
   await expect(playerPage.getByRole("heading", { name: "我的報名", exact: true })).toBeVisible();
@@ -141,7 +141,7 @@ test("collection login manages an event, invitation signs up, player management 
   await expect(registrationRow(page, "整合驗收玩家")).toBeVisible();
   await expect(playerPage.getByRole("heading", { name: "報名成功・正取" })).toBeVisible();
   if (!production) {
-    await playerPage.goto("/");
+    await playerPage.goto(origin + "/");
     const mine = playerPage.getByRole("region", {name:"我的近期聚會"});
     await expect(mine).toContainText("正取");
     await mine.getByRole("link", {name:new RegExp(title)}).click();
@@ -379,7 +379,7 @@ test("collection login manages an event, invitation signs up, player management 
   // Forged/expired Boardgame credentials must not grant a role, even with a player cookie.
   expect((await page.request.get(`${origin}/api/meet`, { headers: { "X-Boardgame-Admin": "invalid" } })).status()).toBe(401);
   await player.close();
-  if (process.env.MEETING_SESSION_BACKEND_URL) {
+  if (!production || process.env.MEETING_SESSION_BACKEND_URL) {
     const previous = (await page.context().cookies()).find(cookie => cookie.name === "boardgame-collection-session")!;
     await page.getByRole("button", { name: "登出", exact: true }).click();
     await expect(page.getByRole("button", { name: "管理員登入", exact: true })).toBeVisible();

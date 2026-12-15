@@ -9,7 +9,8 @@ import { games, release, sourceHtml } from "./fixtures.mjs";
 import { qaQuestion, qaAnswer, qaRelease, qaSourceHtml } from "./qa-fixture.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
-const port = 3026;
+const port = Number(process.env.VERIFICATION_CALIBRATION_PORT ?? 3026);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Invalid fixture port");
 await new Promise((done, reject) => {
   const probe = net.createServer();
   probe.once("error", reject);
@@ -91,7 +92,7 @@ await mkdir(join(snapshot, "src/app/verification-hegemony-source"), { recursive:
 await writeFile(join(snapshot, "src/app/verification-hegemony-source/route.ts"), `export function GET() { return new Response(${JSON.stringify(qaSourceHtml)}, {headers:{'content-type':'text/html; charset=utf-8'}}); }`);
 await mkdir(join(snapshot, "public"), { recursive: true });
 await writeFile(join(snapshot, "public/verification-hegemony-original.png"), qaImage);
-const metadata = { head: execFileSync("git", ["rev-parse", "HEAD"], {cwd:root, encoding:"utf8"}).trim(),
+const metadata = { port, head: execFileSync("git", ["rev-parse", "HEAD"], {cwd:root, encoding:"utf8"}).trim(),
   scope: "browser E2E with fixture adapters; not real backend integration", snapshot, fault, sourceHashes: hashes,
   fixtureHash: createHash("sha256").update(JSON.stringify({games, release:published,sourceHtml,qaPublished,qaQuestion,qaAnswer,qaSourceHtml})).digest("hex"),
   adapters: ["Home data import", "Google fonts disabled", "API handlers replaced", "synthetic HTML original"] };

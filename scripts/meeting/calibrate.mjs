@@ -10,7 +10,7 @@ for(const fault of ['none','player-admin']){
  const messages=[];
  function visit(suite){for(const spec of suite.specs||[])for(const t of spec.tests||[])for(const r of t.results||[])messages.push(...(r.errors||[]).map(e=>e.message||''));for(const s of suite.suites||[])visit(s)}
  for(const suite of report.suites||[])visit(suite);
- const pass=fault==='none'?code===0&&report.stats.expected===1&&report.stats.unexpected===0:code===1&&report.stats.unexpected===1&&report.stats.skipped===0&&messages.some(s=>s.includes('player management denial: create'));
+ const pass=fault==='none'?code===0&&report.stats.expected===2&&report.stats.unexpected===0&&report.stats.skipped===0:code===1&&report.stats.expected===1&&report.stats.unexpected===1&&report.stats.skipped===0&&messages.some(s=>s.includes('player management denial: create'));
  const destination='tmp/meeting-verification/calibration/'+fault;
  await mkdir(destination,{recursive:true});
  await cp('tmp/meeting-verification/report',destination+'/report',{recursive:true});

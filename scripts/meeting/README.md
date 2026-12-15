@@ -4,16 +4,20 @@
 player invitation signup, persistence after reload, player API authorization,
 disabled key recovery/rotation, and logout at desktop and mobile widths.
 
-The server uses real Next.js, the production meeting handler over HTTP, and a
-dedicated private Blob object under `verification/meeting/<uuid>.json`. It never
-writes `club/v1.json`. The collection itself reads the existing Notion collection.
-This is distinct from fixture E2E and from production deployment verification.
+The default verification server snapshots the current workspace's src and
+public/meet into tmp/meeting-verification. It uses the isolated FastAPI session
+service on port 8031, Next on 3031 and the actual meeting handler on 3032.
+Production credentials and the previous release directory are not required.
+The backend prerequisites are the same as for npm run verify:integration.
+The catalogue is a one-game fixture. The retry case supplies a controlled 503
+then a successful response. Other meeting calls use the real HTTP handler.
+The local file adapter implements conditional writes within one process.
+A local pass does not establish Vercel Blob behaviour or production readiness.
 
-Current preparation is recorded in `docs/meeting-integration.md`. It requires the
-isolated production-base source at `tmp/meeting-release-boardgame`, the original
-meeting Blob SDK and local-only configuration at `tmp/meeting-release-service`,
-and `tmp/meeting-bridge.env.local`. These generated files and secrets must not be
-committed. The original production administrator password is never replaced.
+The optional private Blob adapter (MEETING_VERIFICATION_STORAGE=blob) still
+requires explicit billing approval and the SDK and local credentials under
+tmp/meeting-release-service. It uses a fresh verification/meeting UUID.
+Keep all credentials, snapshots and output files out of Git.
 
 Reports and screenshots are in `tmp/meeting-verification`. Traces are disabled
 because invitation URLs and administrator request headers contain credentials.
@@ -37,7 +41,7 @@ scoped cleanup afterward. Existing events and members must remain unchanged.
 It uses the production password; a local development password is not sufficient.
 See `docs/meeting-integration.md` for the current production verification gap.
 
-The implementation has been deployed. Isolated desktop/mobile browser flows
+Historical deployment evidence (predates the local file adapter). Isolated desktop/mobile browser flows
 pass. Production browser acceptance was completed using the user's valid
 existing administrator login and an independent player browser. Both API
 boundaries rejected all 30 attempted player management actions, key rotation

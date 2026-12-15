@@ -5,6 +5,7 @@ import { resolve, join, relative } from "node:path";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import net from "node:net";
+import { integrationFrontPort, integrationBackPort } from "./integration-ports.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { injectIntegrationFault, integrationFaults } from "./integration-faults.mjs";
 
@@ -15,9 +16,10 @@ const modelMode = process.env.KNOWLEDGE_VERIFICATION_MODE === "real-local-model"
 const inventoryMode = process.env.KNOWLEDGE_VERIFICATION_MODE === "inventory-control";
 const fault = process.env.VERIFICATION_INTEGRATION_FAULT || "none";
 if (!integrationFaults.includes(fault) || ((modelMode || inventoryMode) && fault !== "none")) throw new Error("Invalid integration fault/model combination");
-const frontPort = modelMode ? 3028 : inventoryMode ? 3038 : 3027, backPort = modelMode ? 8028 : inventoryMode ? 8038 : 8027;
+const meetingMode = process.env.KNOWLEDGE_VERIFICATION_MODE === "meeting";
+const frontPort = meetingMode ? 3031 : modelMode ? 3028 : inventoryMode ? 3038 : integrationFrontPort, backPort = meetingMode ? 8031 : modelMode ? 8028 : inventoryMode ? 8038 : integrationBackPort;
 const upstream = `http://127.0.0.1:${backPort}`;
-const output = join(root, modelMode ? "tmp/verification/model" : inventoryMode ? "tmp/verification/inventory" : "tmp/verification/integration");
+const output = join(root, meetingMode ? "tmp/meeting-verification" : modelMode ? "tmp/verification/model" : inventoryMode ? "tmp/verification/inventory" : "tmp/verification/integration");
 const children = [];
 let stopping = false;
 function stop() { stopping = true; for (const child of children) child.kill(); }
@@ -53,8 +55,16 @@ try {
   await mkdir(output, {recursive:true});
   if (modelMode) await writeFile(join(output,"desktop-public-outcome.json"),JSON.stringify({status:"not_run"}));
   const snapshot = await mkdtemp(join(output,"app-"));
-  // API handlers are copied unchanged. No environment files, production data or public assets.
+  // No environment files or production data. Meeting mode copies its static page and replaces only the catalogue API.
   await cp(join(root,"src"),join(snapshot,"src"),{recursive:true,filter:path => !/\.(test|spec)\.[^.]+$/.test(path)});
+  if (meetingMode) {
+    await cp(join(root,"public/meet"),join(snapshot,"public/meet"),{recursive:true});
+    await writeFile(join(snapshot,"src/app/api/games/route.ts"), `export function GET() {
+      return Response.json([{id:"fixture-brass",name:"Brass: Birmingham",chineseName:"伯明翰",ownership:"Owned",type:"Board Game"}]);
+    }`);
+    await hashTree(join(root,"public/meet"),"frontend");
+    await hashTree(join(root,"scripts/meeting"),"frontend");
+  }
   for (const file of ["tsconfig.json","tailwind.config.ts","postcss.config.mjs"]) await cp(join(root,file),join(snapshot,file));
   await writeFile(join(snapshot,"package.json"),JSON.stringify({private:true}));
   await writeFile(join(snapshot,"next.config.mjs"),`export default {turbopack:{root:${JSON.stringify(root)}}};`);
@@ -96,10 +106,11 @@ try {
   await writeFile(join(output,"version.json"),JSON.stringify({
     frontendHead:execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),
     backendHead:execFileSync("git",["rev-parse","HEAD"],{cwd:backend,encoding:"utf8"}).trim(),
-    snapshot,health,fixture,hashes,fault,mutation,scope:modelMode ? "Real local Next / FastAPI / SQLite / Ollama; source-pinned development example, not held-out quality acceptance" : inventoryMode ? "Real Next / FastAPI / SQLite / core; controlled source selection and inventory response, zero model inference" : "Real local Next API / FastAPI / SQLite; synthetic rules, no model inference",
-    adapters:["Google fonts disabled in copied layout only","Homepage collection reads from a fixed empty list"],
+    frontPort,backPort,snapshot,health,fixture,hashes,fault,mutation,scope:meetingMode ? "Current Next meeting page / isolated FastAPI sessions / HTTP meeting handler. Storage and catalogue listed in adapters." : modelMode ? "Real local Next / FastAPI / SQLite / Ollama; source-pinned development example, not held-out quality acceptance" : inventoryMode ? "Real Next / FastAPI / SQLite / core; controlled source selection and inventory response, zero model inference" : "Real local Next API / FastAPI / SQLite; synthetic rules, no model inference",
+    adapters:[...(meetingMode ? ["isolated catalogue, one owned game",process.env.MEETING_VERIFICATION_STORAGE === "blob" ? "private Blob" : "local conditional file storage"] : []),"Google fonts disabled in copied layout only","Homepage collection reads from a fixed empty list"],
   },null,2));
   start(process.execPath,[join(root,"node_modules/next/dist/bin/next"),"dev",snapshot,"--hostname","127.0.0.1","--port",String(frontPort)],snapshot,{
+    ...(meetingMode ? {MEETING_SERVICE_URL:"http://127.0.0.1:3032/api/club", MEETING_ADMIN_BRIDGE_SECRET:process.env.MEETING_ADMIN_BRIDGE_SECRET} : {}),
     ...env,NEXT_TELEMETRY_DISABLED:"1",BOARDGAME_RULES_API_URL:upstream,KNOWLEDGE_PRIVATE_API_URL:upstream,
     KNOWLEDGE_PRIVATE_API_KEY:"integration-only",RULES_API_KEY:"",ADMIN_PASSWORD:"integration-only",KNOWLEDGE_SITE_ADMIN_KEY:"integration-only",KNOWLEDGE_LOCAL_ONLY:"true",
     VERCEL:"0",COMMUNITY_PROXY_SECRET:"integration-only",COLLECTION_SESSION_KEY:"integration-collection-only",NEXT_PUBLIC_COMMUNITY_GOOGLE_CLIENT_ID:"",NEXT_PUBLIC_TURNSTILE_SITE_KEY:"",NOTION_TOKEN:"",NOTION_DATABASE_ID:"",

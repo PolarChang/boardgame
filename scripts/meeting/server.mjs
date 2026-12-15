@@ -1,18 +1,35 @@
-// Isolated real Next -> HTTP service -> private Blob verification environment.
-import {createServer} from 'node:http';
-import {spawn} from 'node:child_process';
-import {readFileSync,writeFileSync,mkdirSync,cpSync} from 'node:fs';
-import {createHash,randomBytes,randomUUID} from 'node:crypto';
-import dotenv from 'dotenv';
-import {get,put,del} from '../../tmp/meeting-release-service/node_modules/@vercel/blob/dist/index.js';
-import {clubHandler} from '../../src/meeting-service/lib/meet.js';
+// Isolated Next + FastAPI collection sessions and real meeting HTTP handler.
+import { createServer } from "node:http";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import dotenv from "dotenv";
+import { clubHandler } from "../../src/meeting-service/lib/meet.js";
 
-const root=process.cwd(),release=process.env.MEETING_CANDIDATE_DIR||root+'/tmp/meeting-release-boardgame';
-const config=dotenv.parse(readFileSync(root+'/tmp/meeting-release-boardgame/.env.production.local'));
-const blob=dotenv.parse(readFileSync(root+'/tmp/meeting-release-service/.env.production.local'));
-const bridge=dotenv.parse(readFileSync(root+'/tmp/meeting-bridge.env.local'));
-Object.assign(process.env,bridge,{BLOB_READ_WRITE_TOKEN:blob.BLOB_READ_WRITE_TOKEN});
-const path='verification/meeting/'+randomUUID()+'.json';
+const root = process.cwd();
+const directory = root + "/tmp/meeting-verification";
+mkdirSync(directory, { recursive: true });
+const bridge = { MEETING_ADMIN_BRIDGE_SECRET: randomBytes(32).toString("hex") };
+Object.assign(process.env, bridge);
+const path = "verification/meeting/" + randomUUID() + ".json";
+const file = directory + "/" + path.split("/").pop();
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+// Single local service process. Keep the conditional read/write synchronous.
+const local = {
+  async get() {
+    const stream = readFileSync(file);
+    return { stream, blob: { etag: digest(stream) } };
+  },
+  async put(_path, bytes, { ifMatch }) {
+    if (existsSync(file) && digest(readFileSync(file)) !== ifMatch) throw Error("etag mismatch");
+    writeFileSync(file, bytes);
+  },
+};
+const cloud = process.env.MEETING_VERIFICATION_STORAGE === "blob";
+if (cloud) {
+  process.env.BLOB_READ_WRITE_TOKEN = dotenv.parse(readFileSync(root + "/tmp/meeting-release-service/.env.production.local")).BLOB_READ_WRITE_TOKEN;
+}
+const storage = cloud ? await import("../../tmp/meeting-release-service/node_modules/@vercel/blob/dist/index.js") : local;
+const { get, put } = storage;
 const invite=randomBytes(32).toString('hex');
 const db={members:{[createHash('sha256').update(invite).digest('hex')]:{name:'整合驗收玩家',active:true}},events:[],catalog:[]};
 await put(path,JSON.stringify(db),{access:'private',addRandomSuffix:false,contentType:'application/json'});
@@ -29,11 +46,11 @@ const server=createServer(async(req,res)=>{
   await handler(req,res);
  }catch{res.statusCode=500;res.end('{}')}
 });
-await new Promise(resolve=>server.listen(3032,'127.0.0.1',resolve));
-const sessionBackend=process.env.MEETING_SESSION_BACKEND_URL;
-const collection= sessionBackend ? {VERCEL:"0", KNOWLEDGE_PRIVATE_API_URL:sessionBackend, KNOWLEDGE_PRIVATE_API_KEY:"integration-only", COLLECTION_SESSION_KEY:"integration-collection-only"} : {};
-const child=spawn(process.execPath,[root+'/node_modules/next/dist/bin/next','dev',release,'--port','3031'],{cwd:release,env:{...process.env,...config,...bridge,...collection,MEETING_SERVICE_URL:'http://127.0.0.1:3032/api/club',NEXT_TELEMETRY_DISABLED:'1'},stdio:'inherit',windowsHide:true});
-let stopping=false;
-async function stop(){if(stopping)return;stopping=true;child.kill();server.close();try{await del(path)}catch{}process.exit()}
-process.on('SIGTERM',stop);process.on('SIGINT',stop);child.on('exit',stop);
-console.log('Isolated meeting verification started (real private Blob, dedicated namespace).');
+await new Promise(resolve => server.listen(3032, '127.0.0.1', resolve));
+server.unref();
+console.log("Meeting verification storage:", cloud ? "private Blob" : "local file");
+if (cloud) {
+  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => storage.del(path));
+}
+process.env.KNOWLEDGE_VERIFICATION_MODE = "meeting";
+await import("../verification/integration-server.mjs");

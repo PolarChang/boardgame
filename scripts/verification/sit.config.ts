@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import browser from "./playwright.config";
 
 /**
  * Streamlined System Integration Test (SIT) configuration:
@@ -7,6 +8,7 @@ import { defineConfig } from "@playwright/test";
  * - Isolated fixture server (same adapter as `verify`, does not touch production data)
  */
 export default defineConfig({
+  webServer: browser.webServer,
   testDir: ".",
   testMatch: "*.e2e.ts",
   testIgnore: ["integration.e2e.ts", "model.e2e.ts", "pdf.e2e.ts", "inventory.e2e.ts"],
@@ -38,6 +40,7 @@ export default defineConfig({
       testMatch: [
         "flows.e2e.ts",
         "collection-return.e2e.ts",
+        "collection-high-priority.e2e.ts",
         "site-search.e2e.ts",
         "theme-navigation.e2e.ts",
       ],

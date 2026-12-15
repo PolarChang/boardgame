@@ -2,11 +2,13 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-test.beforeEach(async ({ context }, info) => {
+test.beforeEach(async ({ context, baseURL }, info) => {
+  const origin = new URL(baseURL!);
+  if (origin.protocol !== "http:" || origin.hostname !== "127.0.0.1") throw new Error("Expected loopback fixture");
   await info.attach("tested-version", { body: await readFile(resolve("tmp/verification/version.json")), contentType: "application/json" });
   await context.route("**/*", route => {
     const url = new URL(route.request().url());
-    return url.origin === "http://127.0.0.1:3026" ? route.continue() : route.abort("blockedbyclient");
+    return url.origin === origin.origin ? route.continue() : route.abort("blockedbyclient");
   });
 });
 

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { front, back } from "./integration-ports.mjs";
 
 test("F04 opens the actual original PDF in Chromium",async ({page,context},info) => {
   const bytes = await readFile("tmp/verification/integration/version.json");
@@ -78,7 +79,7 @@ test("an uploaded PDF retains its bytes and opens its extracted original page", 
   const meta = JSON.parse(version.toString());
   await info.attach("tested-version", { body: version, contentType: "application/json" });
   expect(meta.health.model_calls_enabled).toBe(false);
-  const original = await context.request.get("http://127.0.0.1:8027/fixture.pdf");
+  const original = await context.request.get(back + "/fixture.pdf");
   expect(original.status()).toBe(200);
   // A distinctive PDF comment preserves the pre-established page oracle and avoids a seeded-job hit.
   const bytes = Buffer.concat([await original.body(), Buffer.from(`\n% browser-upload-${info.project.name}\n`)]);
@@ -88,8 +89,9 @@ test("an uploaded PDF retains its bytes and opens its extracted original page", 
   const imports = `/api/rules/knowledge/games/${game}/editorial/imports`;
 
   await page.goto(`/knowledge/${game}/manage`);
-  const upload = page.getByLabel("選擇規則書或圖片");
+  const upload = page.getByLabel("選擇 PDF 規則書", { exact: true });
   await expect(upload).toBeDisabled();
+  await expect(upload).toBeHidden();
   await page.goto("/");
   await page.getByRole("link",{name:"規則庫",exact:true}).click();
   await page.getByRole("link",{name:"加入規則資料",exact:true}).click();
@@ -99,6 +101,7 @@ test("an uploaded PDF retains its bytes and opens its extracted original page", 
   await page.getByRole("button", { name: "登入", exact: true }).click();
   await page.locator(`a[href="/knowledge/${game}/manage"]`).click();
   await expect(upload).toBeEnabled();
+  await expect(upload).toBeVisible();
   const nextUpload = () => page.waitForResponse(response => new URL(response.url()).pathname === imports
     && response.request().method() === "POST");
   const invalid = nextUpload();
@@ -167,7 +170,7 @@ test("an uploaded PDF retains its bytes and opens its extracted original page", 
 
   const anonymous = await context.browser()!.newContext();
   try {
-    expect((await anonymous.request.get(`http://127.0.0.1:3027${imports}/${job.id}/source`)).status()).toBe(401);
+    expect((await anonymous.request.get(`${front}${imports}/${job.id}/source`)).status()).toBe(401);
   } finally {
     await anonymous.close();
   }
