@@ -37,6 +37,12 @@ describe("getRuleBeginnerGuide", () => {
 
     expect(guide.setup.sharedSteps.length).toBeGreaterThanOrEqual(4);
     expect(guide.setup.playerSteps.length).toBeGreaterThanOrEqual(4);
+    expect(guide.setup.playerCountVariants?.map((v) => v.players)).toEqual(["2", "3", "4"]);
+    for (const variant of guide.setup.playerCountVariants ?? []) {
+      expect(variant.sharedSteps.length).toBeGreaterThanOrEqual(4);
+      expect(variant.playerSteps.length).toBeGreaterThanOrEqual(4);
+      expect(variant.sourcePage).toBeGreaterThan(0);
+    }
 
     expect(guide.scoring.rows.length).toBeGreaterThanOrEqual(5);
     expect(guide.scoring.tiebreaker.trim().length).toBeGreaterThan(10);

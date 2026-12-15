@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -11,7 +13,9 @@ import {
   ListChecks,
   Minus,
   Plus,
+  RotateCcw,
   Trophy,
+  Users,
   X,
 } from "lucide-react";
 import type { RuleBeginnerGuide } from "@/lib/rule-beginner-guide";
@@ -79,14 +83,78 @@ export function BeginnerQuickStartTop({
 }
 
 /**
- * Structured 2-part numbered setup (Shared Board vs Each Player) + compact
- * responsive end-game scoring table.
+ * Structured 2-part numbered setup (Shared Board vs Each Player) with optional
+ * interactive player-count switcher (2/3/4 players), step-by-step walkthrough
+ * (Prev/Next/Reset), and compact responsive end-game scoring table.
  */
 export function BeginnerSetupAndScoring({
   guide,
+  gameId,
+  sourceHref,
 }: {
   guide: RuleBeginnerGuide;
+  gameId: string;
+  sourceHref?: (page: number, blockId: string) => string;
 }) {
+  const variants = guide.setup.playerCountVariants ?? [];
+  const [selectedPlayers, setSelectedPlayers] = useState(
+    variants[0]?.players ?? ""
+  );
+  const [stepMode, setStepMode] = useState(false);
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
+  const [checkedSteps, setCheckedSteps] = useState<number[]>([]);
+  const [resetNotice, setResetNotice] = useState("");
+
+  const activeVariant =
+    variants.find((v) => v.players === selectedPlayers) ?? null;
+  const missingSource = activeVariant && (
+    activeVariant.missingSourceReason || !activeVariant.sourcePage ||
+    !activeVariant.sourceBlockId?.trim()
+  );
+  const sharedSteps = missingSource ? [] : activeVariant
+    ? activeVariant.sharedSteps
+    : guide.setup.sharedSteps;
+  const playerSteps = missingSource ? [] : activeVariant
+    ? activeVariant.playerSteps
+    : guide.setup.playerSteps;
+
+  const combinedSteps = [
+    ...sharedSteps.map((text, idx) => ({
+      section: guide.setup.sharedTitle,
+      localNumber: idx + 1,
+      text,
+    })),
+    ...playerSteps.map((text, idx) => ({
+      section: guide.setup.playerTitle,
+      localNumber: idx + 1,
+      text,
+    })),
+  ];
+
+  function handleSelectPlayers(nextPlayers: string) {
+    if (nextPlayers === selectedPlayers) return;
+    setSelectedPlayers(nextPlayers);
+    setActiveStepIndex(0);
+    setCheckedSteps([]);
+    setResetNotice(`已切換至 ${nextPlayers} 人局並重置設置進度。`);
+  }
+
+  function toggleChecked(stepIndex: number) {
+    setCheckedSteps((prev) =>
+      prev.includes(stepIndex)
+        ? prev.filter((item) => item !== stepIndex)
+        : [...prev, stepIndex]
+    );
+  }
+
+  function resetSetupProgress() {
+    setActiveStepIndex(0);
+    setCheckedSteps([]);
+    setResetNotice("已重設開局設置進度至第 1 步。");
+  }
+
+  const currentStep = combinedSteps[activeStepIndex] ?? combinedSteps[0];
+
   return (
     <div className="mt-6 space-y-6">
       <section
@@ -95,42 +163,179 @@ export function BeginnerSetupAndScoring({
         aria-labelledby="beginner-setup-heading"
         className="scroll-mt-24 space-y-3"
       >
-        <div className="flex items-center gap-2">
-          <ListChecks size={17} aria-hidden="true" className="text-brass" />
-          <h3 id="beginner-setup-heading" className="font-heading text-base font-bold text-ink">
-            開局設置（分區編號步驟）
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ListChecks size={17} aria-hidden="true" className="text-brass" />
+            <h3 id="beginner-setup-heading" className="font-heading text-base font-bold text-ink">
+              開局設置（分區編號步驟）
+            </h3>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {variants.length > 0 && (
+              <div
+                className="beginner-pill-group"
+                role="group"
+                aria-label="選擇遊玩人數"
+                data-testid="setup-player-switcher"
+              >
+                <span className="inline-flex items-center gap-1 px-2 text-xs text-ink-light">
+                  <Users size={13} aria-hidden="true" />
+                  <span>人數</span>
+                </span>
+                {variants.map((variant) => (
+                  <button
+                    key={variant.players}
+                    type="button"
+                    aria-pressed={selectedPlayers === variant.players}
+                    onClick={() => handleSelectPlayers(variant.players)}
+                    className={`beginner-pill-btn ${
+                      selectedPlayers === variant.players ? "is-active" : ""
+                    }`}
+                  >
+                    {variant.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={Boolean(missingSource)}
+              aria-pressed={stepMode}
+              onClick={() => {
+                setStepMode((prev) => !prev);
+                setActiveStepIndex(0);
+              }}
+              className="btn-euro min-h-11 rounded-lg px-3 text-xs"
+            >
+              {stepMode ? "顯示完整雙欄清單" : "切換逐步引導"}
+            </button>
+          </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="beginner-setup-panel">
-            <h4 className="text-sm font-bold text-ink">{guide.setup.sharedTitle}</h4>
-            <ol className="beginner-numbered-list mt-3 space-y-2.5">
-              {guide.setup.sharedSteps.map((step, index) => (
-                <li key={index} className="flex items-start gap-2.5 text-sm leading-6 text-ink">
-                  <span className="beginner-step-num" aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <span className="min-w-0">{step}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
+        {resetNotice && (
+          <p role="status" className="text-xs text-ink-light" data-testid="setup-reset-status">
+            {resetNotice}
+          </p>
+        )}
 
-          <div className="beginner-setup-panel">
-            <h4 className="text-sm font-bold text-ink">{guide.setup.playerTitle}</h4>
-            <ol className="beginner-numbered-list mt-3 space-y-2.5">
-              {guide.setup.playerSteps.map((step, index) => (
-                <li key={index} className="flex items-start gap-2.5 text-sm leading-6 text-ink">
-                  <span className="beginner-step-num" aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <span className="min-w-0">{step}</span>
-                </li>
-              ))}
-            </ol>
+        {activeVariant && missingSource ? (
+          <div className="rule-callout rule-callout-restriction space-y-2" data-testid="setup-missing-source">
+            <p className="text-sm font-semibold text-ink">
+              此人數分支暫缺對應原書來源：{activeVariant.missingSourceReason || "請先核對原書，暫停此分支引導。"}
+            </p>
+            {sourceHref && activeVariant.sourcePage && activeVariant.sourceBlockId?.trim() ? (
+              <Link
+                href={sourceHref(activeVariant.sourcePage, activeVariant.sourceBlockId)}
+                className="knowledge-link inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-grid-line bg-parchment-light px-3 text-xs underline"
+              >
+                <BookOpen size={13} aria-hidden="true" />
+                <span>開啟原書第 {activeVariant.sourcePage} 頁核對</span>
+              </Link>
+            ) : (
+              <Link className="knowledge-link inline-flex min-h-11 items-center underline"
+                href={`/knowledge/${encodeURIComponent(gameId)}/reader/source`}>
+                開啟原書總覽
+              </Link>
+            )}
           </div>
-        </div>
+        ) : stepMode && currentStep ? (
+          <div className="beginner-setup-panel space-y-3" data-testid="setup-stepper-view">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="knowledge-stat-pill">
+                <strong>{activeVariant?.label || "標準設置"}</strong> · 步驟{" "}
+                <strong>
+                  {activeStepIndex + 1} / {combinedSteps.length}
+                </strong>
+              </span>
+              <span className="text-xs font-semibold text-ink-light">
+                {currentStep.section}
+              </span>
+            </div>
+            <div className="flex items-start gap-3">
+              <span className="beginner-step-num" aria-hidden="true">
+                {currentStep.localNumber}
+              </span>
+              <p className="text-sm leading-7 text-ink">{currentStep.text}</p>
+            </div>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs text-ink-light">
+              <input
+                type="checkbox"
+                checked={checkedSteps.includes(activeStepIndex)}
+                onChange={() => toggleChecked(activeStepIndex)}
+              />
+              <span>已完成這一步</span>
+            </label>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={activeStepIndex <= 0}
+                onClick={() => setActiveStepIndex((prev) => Math.max(0, prev - 1))}
+                className="btn-euro min-h-11 rounded-lg px-3 text-xs"
+              >
+                ← 上一步
+              </button>
+              <button
+                type="button"
+                disabled={activeStepIndex >= combinedSteps.length - 1}
+                onClick={() =>
+                  setActiveStepIndex((prev) =>
+                    Math.min(combinedSteps.length - 1, prev + 1)
+                  )
+                }
+                className="btn-euro-primary min-h-11 rounded-lg px-3 text-xs"
+              >
+                下一步 →
+              </button>
+              <button
+                type="button"
+                onClick={resetSetupProgress}
+                className="btn-euro inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs"
+              >
+                <RotateCcw size={13} aria-hidden="true" />
+                <span>重來</span>
+              </button>
+              {sourceHref && activeVariant?.sourcePage && activeVariant.sourceBlockId && (
+                <Link
+                  href={sourceHref(activeVariant.sourcePage, activeVariant.sourceBlockId)}
+                  className="knowledge-link ml-auto inline-flex min-h-11 items-center gap-1 text-xs underline"
+                >
+                  <BookOpen size={13} aria-hidden="true" />
+                  <span>核對原書 p.{activeVariant.sourcePage}</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="beginner-setup-panel">
+              <h4 className="text-sm font-bold text-ink">{guide.setup.sharedTitle}</h4>
+              <ol className="beginner-numbered-list mt-3 space-y-2.5">
+                {sharedSteps.map((step, index) => (
+                  <li key={index} className="flex items-start gap-2.5 text-sm leading-6 text-ink">
+                    <span className="beginner-step-num" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="beginner-setup-panel">
+              <h4 className="text-sm font-bold text-ink">{guide.setup.playerTitle}</h4>
+              <ol className="beginner-numbered-list mt-3 space-y-2.5">
+                {playerSteps.map((step, index) => (
+                  <li key={index} className="flex items-start gap-2.5 text-sm leading-6 text-ink">
+                    <span className="beginner-step-num" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
 
         {guide.setup.firstTimeTip && (
           <p className="rule-callout rule-callout-tip text-sm leading-6 text-ink">
@@ -213,6 +418,7 @@ export function BeginnerSampleTurn({ guide }: { guide: RuleBeginnerGuide }) {
     scrollerRef.current?.scrollTo?.(0, 0);
   }, [selected]);
 
+  const [guidedStep, setGuidedStep] = useState<number | null>(null);
   const steps = guide.sampleTurnSteps;
   const active = steps[selected] ?? steps[0];
 
@@ -240,8 +446,26 @@ export function BeginnerSampleTurn({ guide }: { guide: RuleBeginnerGuide }) {
         {guide.sampleTurnIntro}
       </p>
 
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn-euro min-h-11 rounded-lg px-3 text-xs"
+          aria-pressed={guidedStep !== null}
+          onClick={() => setGuidedStep(guidedStep === null ? 0 : null)}>
+          {guidedStep === null ? "切換逐步引導" : "全部展開"}
+        </button>
+        {guidedStep !== null && (
+          <>
+            <span role="status" className="knowledge-stat-pill">{guidedStep + 1} / {steps.length}</span>
+            <button type="button" className="btn-euro min-h-11 rounded-lg px-3 text-xs"
+              disabled={guidedStep === 0} onClick={() => setGuidedStep(guidedStep - 1)}>← 上一步</button>
+            <button type="button" className="btn-euro min-h-11 rounded-lg px-3 text-xs"
+              disabled={guidedStep === steps.length - 1} onClick={() => setGuidedStep(guidedStep + 1)}>下一步 →</button>
+            <button type="button" className="btn-euro min-h-11 rounded-lg px-3 text-xs"
+              onClick={() => setGuidedStep(0)}>重來</button>
+          </>
+        )}
+      </div>
       <ol className="mt-4 space-y-4">
-        {steps.map((step, index) => (
+        {steps.map((step, index) => guidedStep !== null && index !== guidedStep ? null : (
           <li
             key={step.stepNumber}
             className="beginner-sample-step"

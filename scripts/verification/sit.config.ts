@@ -43,6 +43,7 @@ export default defineConfig({
         "collection-high-priority.e2e.ts",
         "inline-rule-visuals.e2e.ts",
         "music-spotify.e2e.ts",
+        "plane21-qa-setup.e2e.ts",
         "site-search.e2e.ts",
         "theme-navigation.e2e.ts",
       ],

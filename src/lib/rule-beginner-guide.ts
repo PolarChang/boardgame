@@ -19,12 +19,23 @@ export interface SampleTurnStep {
   page: number;
 }
 
+export interface PlayerCountSetupVariant {
+  players: string;
+  label: string;
+  sharedSteps: string[];
+  playerSteps: string[];
+  sourcePage?: number;
+  sourceBlockId?: string;
+  missingSourceReason?: string;
+}
+
 export interface StructuredSetupSection {
   sharedTitle: string;
   sharedSteps: string[];
   playerTitle: string;
   playerSteps: string[];
   firstTimeTip?: string;
+  playerCountVariants?: PlayerCountSetupVariant[];
 }
 
 export interface ScoringTableRow {

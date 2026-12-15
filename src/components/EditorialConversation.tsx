@@ -6,6 +6,7 @@ import { answerSchema, conversationKey, conversationSchema, saveKnowledgeAnswer,
 import EditorialVisuals from "./EditorialVisuals";
 import EditorialBlockCard from "./EditorialBlockCard";
 import AnswerReferences from "./AnswerReferences";
+import StructuredRuleAnswer from "./StructuredRuleAnswer";
 import { answerEvidence } from "@/lib/knowledge-evidence";
 
 export default function EditorialConversation({ gameId, version, document, query, publicRead = false, sourceHref }: { gameId: string; version: string; document: EditorialDocument; query: string; publicRead?: boolean; sourceHref?: (page: number, blockId: string) => string }) {
@@ -91,7 +92,12 @@ function ConversationContent({ gameId, version, document, query, publicRead, sou
     <div className="my-3 grid gap-3 sm:grid-cols-2">{([["role", "角色"], ["players", "人數"], ["expansion", "擴充"]] as const).map(([key, field]) => <label key={key} className="text-sm">{field}{latest?.missing_context?.includes(key) && "（請補充）"}<select disabled={busy || !ready} className="input-euro mt-1 min-h-11 w-full" value={context[key]} onChange={e => setContext(old => ({ ...old, [key]: e.target.value }))}><option value="">尚未指定</option>{[...new Set(document.blocks.flatMap(b => ids(b.fields[field])))].filter(v => v !== "全部").map(v => <option key={v}>{v}</option>)}</select></label>)}
       <label className="text-sm">階段／時機<input disabled={busy} className="input-euro mt-1 min-h-11 w-full" value={context.stage} onChange={e => setContext(old => ({ ...old, stage: e.target.value }))} /></label>
     </div></details>
-    {messages.map((message, i) => { const evidence = answerEvidence(document, message.answer); return <article key={i} className="answer-entry my-6 border-t border-grid-line pt-6" aria-label={`問答 ${i + 1}`}><h3 className="text-sm font-semibold">問題</h3><p className="mt-2 font-semibold leading-8">{message.question}</p><h3 className="mt-5 text-sm font-semibold">{message.answer.kind === "clarification" ? "請先補充" : "答案"}</h3><p className="mt-2 whitespace-pre-wrap leading-8">{message.answer.answer}</p>
+    {messages.map((message, i) => { const evidence = answerEvidence(document, message.answer); return <article key={i} className="answer-entry my-6 border-t border-grid-line pt-6" aria-label={`問答 ${i + 1}`}><h3 className="text-sm font-semibold">問題</h3><p className="mt-2 font-semibold leading-8">{message.question}</p><h3 className="mt-5 text-sm font-semibold">{message.answer.kind === "clarification" ? "請先補充" : "答案"}</h3>
+      {publicRead && gameId === "bgg-281442" ? (
+        <StructuredRuleAnswer gameId={gameId} answer={message.answer} entries={evidence.entries} sourceHref={sourceHref} />
+      ) : (
+        <p className="mt-2 whitespace-pre-wrap leading-8">{message.answer.answer}</p>
+      )}
       <AnswerReferences gameId={publicRead ? gameId : undefined} version={version} document={document} answer={message.answer} sourceHref={sourceHref} />
       {publicRead && gameTitle && !message.answer.stop_reason && (message.answer.kind === "abstained" || /^(insufficient|partial)$/.test(message.answer.resolution_status ?? "")) && (
         <p className="mt-3 text-sm">

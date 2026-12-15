@@ -629,7 +629,13 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                       ))}
                     </div>
                   ) : null}
-                  {beginnerGuide && <BeginnerSetupAndScoring guide={beginnerGuide} />}
+                  {beginnerGuide && (
+                    <BeginnerSetupAndScoring
+                      gameId={gameId}
+                      guide={beginnerGuide}
+                      sourceHref={sourceLink}
+                    />
+                  )}
                 </section>
               )}
               {glossaryTerms.length > 0 && (
