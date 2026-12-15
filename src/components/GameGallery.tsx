@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { SlidersHorizontal, Shuffle, LockKeyhole } from "lucide-react";
-import type { NotionGame, SmartFilterTag } from "@/lib/types";
+import type { CollectionSortBy, NotionGame, SmartFilterTag } from "@/lib/types";
 import FilterBar from "./FilterBar";
 import GameComparison from "./GameComparison";
 import GameCard from "./GameCard";
@@ -14,18 +14,24 @@ import ResumeReading from "./ResumeReading";
 import CollectionMeetings from "./CollectionMeetings";
 import CollectionSpotlight from "./CollectionSpotlight";
 import CollectionSpotlightEditor from "./CollectionSpotlightEditor";
+import SpotifyMusicRecommendation from "./SpotifyMusicRecommendation";
 import { collectionThemes, defaultSpotlightItems, type CollectionTheme, type SpotlightFilterTarget, type SpotlightItem } from "@/lib/collection-spotlight";
 import type { ViewMode } from "./ViewToggle";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { getCollectionAdmin, lockCollectionAdmin, verifyCollectionAdmin } from "@/lib/collection-admin";
 import { parseDesigners } from "@/lib/designer";
+import {
+  clampWeightRange,
+  compareCollectionGames,
+  matchesBestPlayers,
+  matchesComplexityRange,
+  parseSortBy,
+} from "@/lib/collection-filters";
 
 interface GameGalleryProps {
   initialGames: NotionGame[];
   initialSpotlightItems?: SpotlightItem[];
 }
-
-type SortBy = "rating_desc" | "weight_desc" | "weight_asc";
 
 function getMaxPlayTimeLimit() {
   return 180; // 3 hours
@@ -73,7 +79,8 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     9999
   );
   const [minWeight, setMinWeight] = useState(1);
-  const [sortBy, setSortBy] = useState<SortBy>("rating_desc");
+  const [maxWeight, setMaxWeight] = useState(5);
+  const [sortBy, setSortBy] = useState<CollectionSortBy>("rating_desc");
   const [isAdmin, setIsAdmin] = useState(false);
   const [lockError, setLockError] = useState("");
   const [adminChecking, setAdminChecking] = useState(false);
@@ -147,12 +154,14 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
       if (tag === null) {
         setActiveSmartFilterId(null);
         setMinWeight(1);
+        setMaxWeight(5);
         setMaxPlayTime(9999);
         return;
       }
       setActiveSmartFilterId(tag.id);
       const filters = tag.applyFilters();
       setMinWeight(filters.minWeight);
+      setMaxWeight(filters.maxWeight ?? 5);
       setMaxPlayTime(filters.maxPlayTime);
     },
     []
@@ -173,7 +182,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
   const [mechanic, setMechanic] = useState("");
   const [feel, setFeel] = useState("");
   const [designer, setDesigner] = useState("");
-  const controls = useMemo(() => ({playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel, designer}), [playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel, designer]);
+  const controls = useMemo(() => ({playerCount, maxPlayTime, minWeight, maxWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel, designer}), [playerCount, maxPlayTime, minWeight, maxWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel, designer]);
   const [applied, setApplied] = useState<typeof controls | null>(null);
   useEffect(() => {
     const desktop = window.matchMedia?.("(min-width: 768px)");
@@ -192,17 +201,25 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     function restore() {
       const query = new URLSearchParams(window.location.search);
       const count = Number(query.get("players"));
+      const parsedCount = Number.isInteger(count) && count >= 1 && count <= 5 ? count : null;
       const time = Number(query.get("minutes"));
-      const weight = Number(query.get("weight"));
+      const rawMinWeight = query.get("weight");
+      const rawMaxWeight = query.get("maxWeight");
+      const clampedWeights = clampWeightRange(
+        rawMinWeight !== null ? Number(rawMinWeight) : 1,
+        rawMaxWeight !== null ? Number(rawMaxWeight) : 5
+      );
       const sort = query.get("sort");
+      const bestParam = query.get("best");
       setSearchTerm(query.get("q") || "");
-      setPlayerCount(Number.isInteger(count) && count >= 1 && count <= 5 ? count : null);
+      setPlayerCount(parsedCount);
       setMaxPlayTime(time >= 15 && time <= 180 && time % 15 === 0 ? time : 9999);
-      setMinWeight(weight >= 1 && weight <= 5 ? weight : 1);
-      setSortBy(sort === "weight_desc" || sort === "weight_asc" ? sort : "rating_desc");
+      setMinWeight(clampedWeights.minWeight);
+      setMaxWeight(clampedWeights.maxWeight);
+      setSortBy(parseSortBy(sort));
       setShowExpansions(query.get("expansions") === "1");
       setOwnershipFilter(query.get("ownership") === "all" ? "All" : "Owned");
-      setBestPlayerCountOnly(query.get("best") === "1");
+      setBestPlayerCountOnly(bestParam === "1");
       setMechanic(query.get("mechanic") || "");
       setFeel(query.get("feel") || "");
       setDesigner(query.get("designer") || "");
@@ -219,9 +236,12 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
   const collectionQuery = new URLSearchParams();
   const parameters = {
     q: searchTerm, players: effective.playerCount, minutes: effective.maxPlayTime < 9999 && effective.maxPlayTime,
-    weight: effective.minWeight > 1 && effective.minWeight, sort: effective.sortBy !== "rating_desc" && effective.sortBy,
+    weight: effective.minWeight > 1 && effective.minWeight,
+    maxWeight: effective.maxWeight < 5 && effective.maxWeight,
+    sort: effective.sortBy !== "rating_desc" && effective.sortBy,
     expansions: effective.showExpansions && "1", ownership: effective.ownershipFilter === "All" && "all",
-    best: effective.bestPlayerCountOnly && "1", mechanic: effective.mechanic, feel: effective.feel, designer: effective.designer,
+    best: effective.bestPlayerCountOnly && "1",
+    mechanic: effective.mechanic, feel: effective.feel, designer: effective.designer,
     preset: effective.activeSmartFilterId, theme: effective.spotlightTheme?.id,
   };
   for (const [key,value] of Object.entries(parameters)) if (value) collectionQuery.set(key,String(value));
@@ -229,14 +249,14 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
   useEffect(() => {
     if (!locationReady) return;
     const url = new URL(window.location.href);
-    for (const key of ["q","players","minutes","weight","sort","expansions","ownership","best","mechanic","feel","designer","preset","theme"]) url.searchParams.delete(key);
+    for (const key of ["q","players","minutes","weight","maxWeight","sort","expansions","ownership","best","mechanic","feel","designer","preset","theme"]) url.searchParams.delete(key);
     new URLSearchParams(collectionSearch).forEach((value,key) => url.searchParams.set(key,value));
     if (url.href !== window.location.href) window.history.replaceState(window.history.state,"",url);
   }, [collectionSearch, locationReady]);
 
   function closeFilters(cancel: boolean) {
     if (cancel && applied) {
-      setPlayerCount(applied.playerCount); setMaxPlayTime(applied.maxPlayTime); setMinWeight(applied.minWeight);
+      setPlayerCount(applied.playerCount); setMaxPlayTime(applied.maxPlayTime); setMinWeight(applied.minWeight); setMaxWeight(applied.maxWeight);
       setSortBy(applied.sortBy); setShowExpansions(applied.showExpansions); setOwnershipFilter(applied.ownershipFilter);
       setActiveSmartFilterId(applied.activeSmartFilterId); setBestPlayerCountOnly(applied.bestPlayerCountOnly);
       setSpotlightTheme(applied.spotlightTheme); setMechanic(applied.mechanic); setFeel(applied.feel); setDesigner(applied.designer);
@@ -245,7 +265,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     setIsFilterExpanded(false);
   }
   const filteredGames = useMemo(() => {
-    const {playerCount, maxPlayTime, minWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel, designer} = effective;
+    const {playerCount, maxPlayTime, minWeight, maxWeight, sortBy, showExpansions, ownershipFilter, activeSmartFilterId, bestPlayerCountOnly, spotlightTheme, mechanic, feel, designer} = effective;
     let games = searchedGames.filter((game) => {
       if (!showExpansions && game.type === 'Expansion') return false;
       if (ownershipFilter === 'Owned' && game.ownership !== 'Owned') return false;
@@ -267,35 +287,17 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
         return false;
       }
 
-      if (game.complexity !== 0 && game.complexity < minWeight) {
+      if (!matchesComplexityRange(game.complexity, minWeight, maxWeight)) {
         return false;
       }
 
       // Best player count toggle: only show games where playerCount is in bestPlayers
       if (bestPlayerCountOnly && playerCount !== null) {
-        const supports = game.bestPlayers?.split(",").some(part => {
-          const [low, high = low] = part.trim().split(/[-–]/).map(Number);
-          return low <= playerCount && playerCount <= high;
-        });
-        if (game.bestPlayers?.trim() && !supports) return false;
+        if (!matchesBestPlayers(game.bestPlayers, playerCount)) return false;
       }
 
       return true;
-    }).sort((a, b) => {
-      const ratingValue = (g: NotionGame) => g.rating || 0;
-      const weightValueAsc = (g: NotionGame) =>
-        g.complexity === 0 ? Number.POSITIVE_INFINITY : g.complexity;
-      const weightValueDesc = (g: NotionGame) =>
-        g.complexity === 0 ? -1 : g.complexity;
-
-      if (sortBy === "rating_desc") {
-        return ratingValue(b) - ratingValue(a);
-      }
-      if (sortBy === "weight_desc") {
-        return weightValueDesc(b) - weightValueDesc(a);
-      }
-      return weightValueAsc(a) - weightValueAsc(b);
-    });
+    }).sort((a, b) => compareCollectionGames(a, b, sortBy));
 
     // Additional smart filter logic after basic filters
     if (activeSmartFilterId) {
@@ -364,7 +366,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
       effective.playerCount && (!game.minPlayers || !game.maxPlayers) && "人數",
       effective.playerCount && effective.bestPlayerCountOnly && !game.bestPlayers && "最佳人數",
       effective.maxPlayTime < 9999 && !game.playTime && "時間",
-      effective.minWeight > 1 && !game.complexity && "難度",
+      (effective.minWeight > 1 || effective.maxWeight < 5) && !game.complexity && "難度",
       effective.mechanic && !game.mechanics?.length && "遊戲機制",
       effective.feel && !game.playFeel?.length && "遊玩感受",
       effective.designer && !parseDesigners(game.designer).length && "作者",
@@ -376,6 +378,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     setPlayerCount(null);
     setMaxPlayTime(9999);
     setMinWeight(1);
+    setMaxWeight(5);
     setShowExpansions(false);
     setOwnershipFilter('Owned');
     setBestPlayerCountOnly(false);
@@ -396,6 +399,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
         setMinWeight(3.5);
         setSortBy("weight_desc");
       } else if (target.theme.id === "light") {
+        setMaxWeight(2.2);
         setSortBy("weight_asc");
       } else if (target.theme.id === "top_rated") {
         setSortBy("rating_desc");
@@ -602,6 +606,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
           maxPlayTime={maxPlayTime}
           maxPlayTimeLimit={maxPlayTimeLimit}
           minWeight={minWeight}
+          maxWeight={maxWeight}
           sortBy={sortBy}
           showExpansions={showExpansions}
           ownershipFilter={ownershipFilter}
@@ -611,6 +616,11 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
           onSmartFilterClick={handleSmartFilterClick}
           onPlayerCountChange={value => {
             setSpotlightTheme(current => current?.id === "four" ? null : current);
+            if (value === null) {
+              setBestPlayerCountOnly(false);
+            } else if (playerCount === null) {
+              setBestPlayerCountOnly(true);
+            }
             setPlayerCount(value);
           }}
           onMaxPlayTimeChange={value => {
@@ -619,7 +629,11 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
           }}
           onMinWeightChange={value => {
             setSpotlightTheme(current => current?.id === "heavy" || current?.id === "light" ? null : current);
-            setMinWeight(value);
+            setMinWeight(Math.min(value, maxWeight));
+          }}
+          onMaxWeightChange={value => {
+            setSpotlightTheme(current => current?.id === "heavy" || current?.id === "light" ? null : current);
+            setMaxWeight(Math.max(value, minWeight));
           }}
           onSortByChange={setSortBy}
           onShowExpansionsChange={setShowExpansions}
@@ -745,6 +759,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
                 <span className="rounded-full border border-grid-line bg-parchment px-2.5 py-1">⭐ {pickedGame.rating.toFixed(1)}</span>
               ) : null}
             </div>
+            <SpotifyMusicRecommendation game={pickedGame} />
             <div className="mt-6 flex gap-3">
               <button
                 type="button"

@@ -29,6 +29,7 @@ export interface NotionGame {
   complexity: number;
   rating: number;
   playCount: number;
+  lastPlayedDate?: string;
   bggLink: string;
   /** Score field labels configured in Notion (multi-select). If empty/undefined, use legacy single score. */
   mechanics?: string[];
@@ -95,13 +96,21 @@ export interface PlayLog {
   victoryCondition?: string;
 }
 
+export type CollectionSortBy =
+  | "rating_desc"
+  | "weight_desc"
+  | "weight_asc"
+  | "playtime_asc"
+  | "name_asc"
+  | "least_played";
+
 export interface SmartFilterTag {
   id: string;
   label: string;
   icon: string;
   description: string;
   filterFn: (game: NotionGame) => boolean;
-  applyFilters: () => { minWeight: number; maxPlayTime: number };
+  applyFilters: () => { minWeight: number; maxWeight?: number; maxPlayTime: number };
 }
 
 /** Configuration for which score fields a game expects */

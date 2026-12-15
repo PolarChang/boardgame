@@ -17,6 +17,7 @@
     "sit": "node scripts/verification/sit-runner.mjs",
     "sit:release": "npm run build && npm run sit && npm run verify:integration",
     "sync:bgg": "tsx scripts/sync-bgg.ts",
+    "check:collection-schema": "tsx scripts/check-collection-schema.ts",
     "test": "vitest run",
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "verify": "playwright test --config scripts/verification/playwright.config.ts",

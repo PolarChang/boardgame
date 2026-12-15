@@ -31,7 +31,7 @@ export function createSmartFilterTags(
       filterFn: (game: NotionGame) =>
         (game.complexity > 0 && game.complexity < 2.2) &&
         game.playTime <= 45,
-      applyFilters: () => ({ minWeight: 1, maxPlayTime: 45 }),
+      applyFilters: () => ({ minWeight: 1, maxWeight: 2.2, maxPlayTime: 45 }),
     },
     {
       id: "duel",

@@ -1,6 +1,6 @@
 "use client";
 
-import type { SmartFilterTag } from "@/lib/types";
+import type { CollectionSortBy, SmartFilterTag } from "@/lib/types";
 import SmartFilterTags from "./SmartFilterTags";
 
 const PLAYER_OPTIONS = [
@@ -11,14 +11,13 @@ const PLAYER_OPTIONS = [
   { label: "5+人", value: 5 },
 ] as const;
 
-type SortBy = "rating_desc" | "weight_desc" | "weight_asc";
-
 interface FilterBarProps {
   playerCount: number | null;
   maxPlayTime: number;
   maxPlayTimeLimit: number;
   minWeight: number;
-  sortBy: SortBy;
+  maxWeight: number;
+  sortBy: CollectionSortBy;
   showExpansions: boolean;
   ownershipFilter: 'Owned' | 'All';
   bestPlayerCountOnly: boolean;
@@ -28,7 +27,8 @@ interface FilterBarProps {
   onPlayerCountChange: (value: number | null) => void;
   onMaxPlayTimeChange: (value: number) => void;
   onMinWeightChange: (value: number) => void;
-  onSortByChange: (value: SortBy) => void;
+  onMaxWeightChange: (value: number) => void;
+  onSortByChange: (value: CollectionSortBy) => void;
   onShowExpansionsChange: (value: boolean) => void;
   onOwnershipFilterChange: (value: 'Owned' | 'All') => void;
   onBestPlayerCountOnlyChange: (value: boolean) => void;
@@ -39,6 +39,7 @@ export default function FilterBar({
   maxPlayTime,
   maxPlayTimeLimit,
   minWeight,
+  maxWeight,
   sortBy,
   showExpansions,
   ownershipFilter,
@@ -49,6 +50,7 @@ export default function FilterBar({
   onPlayerCountChange,
   onMaxPlayTimeChange,
   onMinWeightChange,
+  onMaxWeightChange,
   onSortByChange,
   onShowExpansionsChange,
   onOwnershipFilterChange,
@@ -94,18 +96,28 @@ export default function FilterBar({
                 </button>
               ))}
             </div>
-            {/* Best Player Count Toggle — only when a player count is selected */}
-            {playerCount !== null && (
-              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-ink-light hover:text-ink transition-colors">
-                <input
-                  type="checkbox"
-                  className="accent-brass h-3.5 w-3.5"
-                  checked={bestPlayerCountOnly}
-                  onChange={(e) => onBestPlayerCountOnlyChange(e.target.checked)}
-                />
-                <span>★ 只顯示最佳人數</span>
-              </label>
-            )}
+            {/* Best Player Count Toggle — always visible; auto-checked when a player count is selected */}
+            <label
+              className={`mt-2 flex items-center gap-2 text-xs transition-colors ${
+                playerCount === null
+                  ? "cursor-not-allowed text-ink-muted opacity-70"
+                  : "cursor-pointer text-ink-light hover:text-ink"
+              }`}
+            >
+              <input
+                type="checkbox"
+                className="accent-brass h-3.5 w-3.5"
+                checked={playerCount !== null && bestPlayerCountOnly}
+                disabled={playerCount === null}
+                onChange={(e) => onBestPlayerCountOnlyChange(e.target.checked)}
+              />
+              <span>
+                ★ 只顯示最佳人數
+                {playerCount === null && (
+                  <span className="ml-1 text-[11px] text-ink-muted">（選人數後自動套用）</span>
+                )}
+              </span>
+            </label>
           </div>
 
           {/* Max Play Time Slider */}
@@ -142,26 +154,50 @@ export default function FilterBar({
             </button>
           </label>
 
-          {/* Min Weight Slider */}
-          <label className="flex-1 text-sm">
+          {/* Complexity Range Sliders */}
+          <div className="flex-1 text-sm">
             <span className="mb-2 block font-heading text-xs font-semibold uppercase tracking-widest text-ink-light">
-              最低複雜度：{minWeight.toFixed(1)}
+              複雜度區間：{minWeight.toFixed(1)} – {maxWeight.toFixed(1)}
             </span>
-            <input
-              type="range"
-              min={1}
-              max={5}
-              step={0.1}
-              value={minWeight}
-              onChange={(e) => onMinWeightChange(Number(e.target.value))}
-              className="w-full accent-euro-blue"
-              style={
-                {
-                  "--range-progress": `${((minWeight - 1) / 4) * 100}%`,
-                } as React.CSSProperties
-              }
-            />
-          </label>
+            <div className="flex flex-col gap-1.5">
+              <label className="flex items-center gap-2 text-xs text-ink-muted">
+                <span className="w-8 shrink-0">最低</span>
+                <input
+                  type="range"
+                  aria-label="最低複雜度"
+                  min={1}
+                  max={5}
+                  step={0.1}
+                  value={minWeight}
+                  onChange={(e) => onMinWeightChange(Math.min(Number(e.target.value), maxWeight))}
+                  className="w-full accent-euro-blue"
+                  style={
+                    {
+                      "--range-progress": `${((minWeight - 1) / 4) * 100}%`,
+                    } as React.CSSProperties
+                  }
+                />
+              </label>
+              <label className="flex items-center gap-2 text-xs text-ink-muted">
+                <span className="w-8 shrink-0">最高</span>
+                <input
+                  type="range"
+                  aria-label="最高複雜度"
+                  min={1}
+                  max={5}
+                  step={0.1}
+                  value={maxWeight}
+                  onChange={(e) => onMaxWeightChange(Math.max(Number(e.target.value), minWeight))}
+                  className="w-full accent-euro-blue"
+                  style={
+                    {
+                      "--range-progress": `${((maxWeight - 1) / 4) * 100}%`,
+                    } as React.CSSProperties
+                  }
+                />
+              </label>
+            </div>
+          </div>
 
           {/* Sort */}
           <label className="flex-1 text-sm">
@@ -170,12 +206,15 @@ export default function FilterBar({
             </span>
             <select
               value={sortBy}
-              onChange={(e) => onSortByChange(e.target.value as SortBy)}
+              onChange={(e) => onSortByChange(e.target.value as CollectionSortBy)}
               className="input-euro w-full rounded-lg"
             >
               <option value="rating_desc">BGG 評分（高 → 低）</option>
               <option value="weight_desc">複雜度（重 → 輕）</option>
               <option value="weight_asc">複雜度（輕 → 重）</option>
+              <option value="playtime_asc">遊玩時間（短 → 長）</option>
+              <option value="name_asc">名稱（A → Z）</option>
+              <option value="least_played">最久沒開</option>
             </select>
           </label>
 

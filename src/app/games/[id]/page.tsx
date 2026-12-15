@@ -6,6 +6,7 @@ import { getCollectionGames } from "@/lib/collection-games";
 import { parseDesigners } from "@/lib/designer";
 import GameRulesEntry from "@/components/GameRulesEntry";
 import GamePlayRecords from "@/components/GamePlayRecords";
+import SpotifyMusicRecommendation from "@/components/SpotifyMusicRecommendation";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
         )}
         {game.mechanics?.length ? <p>遊戲機制 · {game.mechanics.join("、")}</p> : null}
         {game.playFeel?.length ? <p>管理者標註的遊玩感受 · {game.playFeel.join("、")}</p> : null}
+        <SpotifyMusicRecommendation game={game} />
         <GameRulesEntry bggId={game.bggId} names={[game.name, game.chineseName || ""]} />
         <GamePlayRecords game={game} />
       </div>

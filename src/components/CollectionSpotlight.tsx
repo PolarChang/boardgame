@@ -50,7 +50,6 @@ function SpotlightCover({ game, size = "card" }: { game?: NotionGame; size?: "ca
         sizes={size === "tab" ? "28px" : "(max-width: 767px) 44vw, 180px"}
         className="object-contain"
         onError={() => setFailed(true)}
-        unoptimized
       />
     );
   }

@@ -293,4 +293,97 @@ describe('GameGallery', () => {
       expect(matched).not.toHaveTextContent('伯明翰');
     });
   });
+
+  describe('最佳人數、複雜度區間與排序擴充', () => {
+    it('清單卡片與輪播區圖片皆套用最佳化尺寸，不再直連未壓縮原圖', () => {
+      render(<GameGallery initialGames={mockGames} />);
+
+      const gridSection = screen.getByTestId('game-grid-section');
+      const gridImgs = within(gridSection).getAllByRole('img');
+      expect(gridImgs.length).toBeGreaterThan(0);
+      for (const img of gridImgs) {
+        expect(img.getAttribute('sizes')).toContain('320px');
+        expect(img.getAttribute('src')).toContain('/_next/image');
+        expect(img.getAttribute('srcset') || '').toContain('w=384');
+      }
+
+      const spotlight = screen.getByRole('region', { name: '精選桌遊' });
+      const spotlightImgs = Array.from(spotlight.querySelectorAll('img'));
+      expect(spotlightImgs.length).toBeGreaterThan(0);
+      for (const img of spotlightImgs) {
+        expect(img.getAttribute('src')).toContain('/_next/image');
+        expect(img.getAttribute('srcset') || '').toContain('/_next/image');
+      }
+    });
+
+    it('最佳人數開關常駐顯示，選取特定人數時自動預設勾選並可手動取消', () => {
+      const [first, second, third] = mockGames;
+      render(
+        <GameGallery
+          initialGames={[
+            { ...first, minPlayers: 2, maxPlayers: 4, bestPlayers: '4' },
+            { ...second, minPlayers: 1, maxPlayers: 4, bestPlayers: '2' },
+            { ...third, minPlayers: 1, maxPlayers: 5, bestPlayers: '3' },
+          ]}
+        />
+      );
+
+      const bestToggle = screen.getByRole('checkbox', { name: /只顯示最佳人數/ });
+      expect(bestToggle).toBeDisabled();
+      expect(bestToggle).not.toBeChecked();
+
+      fireEvent.click(screen.getByRole('button', { name: '2人' }));
+      expect(bestToggle).not.toBeDisabled();
+      expect(bestToggle).toBeChecked();
+      const filtered = screen.getByTestId('game-grid-section');
+      expect(filtered).toHaveTextContent('方舟動物園');
+      expect(filtered).not.toHaveTextContent('伯明翰');
+
+      fireEvent.click(bestToggle);
+      expect(bestToggle).not.toBeChecked();
+      expect(screen.getByTestId('game-grid-section')).toHaveTextContent('伯明翰');
+      expect(window.location.search).toContain('players=2');
+      expect(window.location.search).not.toContain('best=1');
+    });
+
+    it('複雜度上下限區間滑桿可過濾上限並與網址同步', () => {
+      render(<GameGallery initialGames={mockGames} />);
+
+      const maxSlider = screen.getByLabelText('最高複雜度');
+      fireEvent.change(maxSlider, { target: { value: '2.5' } });
+
+      const matched = screen.getByTestId('game-grid-section');
+      expect(matched).toHaveTextContent('展翅翱翔');
+      expect(matched).not.toHaveTextContent('伯明翰');
+      expect(matched).not.toHaveTextContent('方舟動物園');
+      expect(window.location.search).toContain('maxWeight=2.5');
+    });
+
+    it('支援依遊玩時間（短 → 長）、名稱與最久沒開排序', () => {
+      const [first, second, third] = mockGames;
+      render(
+        <GameGallery
+          initialGames={[
+            { ...first, playTime: 120, playCount: 2, lastPlayedDate: '2026-12-01' },
+            { ...second, playTime: 150, playCount: 1, lastPlayedDate: '2025-06-01' },
+            { ...third, playTime: 70, playCount: 0 },
+          ]}
+        />
+      );
+
+      const sortSelect = screen.getByLabelText('排序方式');
+      fireEvent.change(sortSelect, { target: { value: 'playtime_asc' } });
+      let headings = within(screen.getByTestId('game-grid-section'))
+        .getAllByRole('heading')
+        .map((h) => h.textContent);
+      expect(headings).toEqual(['展翅翱翔', '伯明翰', '方舟動物園']);
+      expect(window.location.search).toContain('sort=playtime_asc');
+
+      fireEvent.change(sortSelect, { target: { value: 'least_played' } });
+      headings = within(screen.getByTestId('game-grid-section'))
+        .getAllByRole('heading')
+        .map((h) => h.textContent);
+      expect(headings).toEqual(['展翅翱翔', '方舟動物園', '伯明翰']);
+    });
+  });
 });

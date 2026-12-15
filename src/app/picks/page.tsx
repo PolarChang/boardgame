@@ -9,6 +9,7 @@ import { getCollectionGames } from '@/lib/collection-games';
 import { getVisiblePlayerCountSections } from '@/lib/picks';
 import { getPicks } from "@/lib/picks-source";
 import type { NotionGame } from '@/lib/types';
+import SpotifyMusicRecommendation from '@/components/SpotifyMusicRecommendation';
 
 const OPTIMIZED_IMAGE_HOSTS = new Set(["cf.geekdo-images.com", "boardgamegeek.com"]);
 
@@ -166,6 +167,15 @@ function PlayerCountSection({
                     在 BGG 查看
                   </Link>
                 </div>
+                <SpotifyMusicRecommendation
+                  compact
+                  game={{
+                    name: game.name,
+                    chineseName,
+                    mechanics: game.mechanics,
+                    complexity: game.weight,
+                  }}
+                />
               </div>
             </article>
           );

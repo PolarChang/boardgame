@@ -57,7 +57,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
                 src={game.image}
                 alt={primaryName}
                 fill
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px"
                 className="object-contain transition-transform duration-200 group-hover:scale-[1.05] p-2"
               />
             ) : (
@@ -120,7 +120,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
                 src={game.image}
                 alt={primaryName}
                 fill
-                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 320px"
                 className="object-cover transition-transform duration-200 group-hover:scale-[1.05] p-1.5"
               />
             ) : (
