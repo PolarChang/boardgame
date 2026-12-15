@@ -632,3 +632,162 @@
     max-height: calc(100dvh - 0.75rem);
   }
 }
+
+/* --- Beginner-Friendly Rule Guide (Quick Goal, 5-Term Cards, Sample Turn, Setup & Scoring Table) --- */
+.beginner-goal-callout {
+  border-radius: 12px;
+  border: 1px solid var(--knowledge-border);
+  border-left: 4px solid var(--knowledge-accent);
+  background: var(--knowledge-selected);
+  padding: 1rem 1.125rem;
+}
+
+.beginner-goal-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--knowledge-accent);
+}
+
+.beginner-term-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--knowledge-border);
+  background: var(--knowledge-surface);
+  padding: 0.75rem 0.875rem;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.beginner-term-card:hover {
+  border-color: var(--knowledge-brass);
+  background: var(--knowledge-selected);
+}
+
+.beginner-term-highlight {
+  border-color: var(--knowledge-brass) !important;
+  box-shadow: 0 0 0 2px var(--knowledge-brass-soft);
+}
+
+.beginner-setup-panel {
+  border-radius: 12px;
+  border: 1px solid var(--knowledge-border);
+  background: var(--knowledge-selected);
+  padding: 1rem 1.125rem;
+}
+
+.beginner-numbered-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.beginner-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  border-radius: 999px;
+  border: 1px solid var(--knowledge-brass);
+  background: var(--knowledge-surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--knowledge-brass);
+}
+
+.beginner-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--knowledge-border);
+  border-radius: 10px;
+  background: var(--knowledge-surface);
+}
+
+.beginner-scoring-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--knowledge-text);
+}
+
+.beginner-scoring-table thead th {
+  background: var(--knowledge-selected);
+  color: var(--knowledge-text);
+  font-weight: 700;
+  text-align: left;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--knowledge-border);
+  white-space: nowrap;
+}
+
+.beginner-scoring-table tbody th,
+.beginner-scoring-table tbody td {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--knowledge-border);
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.beginner-scoring-table tbody th {
+  font-weight: 700;
+  color: var(--knowledge-text);
+  white-space: nowrap;
+}
+
+.beginner-scoring-table tbody tr:last-child th,
+.beginner-scoring-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.beginner-sample-step {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+  border: 1px solid var(--knowledge-border);
+  border-radius: 12px;
+  background: var(--knowledge-selected);
+  padding: 1rem;
+}
+
+@media (min-width: 768px) {
+  .beginner-sample-step {
+    grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.95fr);
+  }
+}
+
+.beginner-step-tip {
+  border-left: 3px solid var(--knowledge-forest);
+  background: var(--knowledge-forest-soft);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+}
+
+.beginner-sample-img {
+  display: block;
+  max-width: 100%;
+  max-height: 210px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+@media (max-width: 640px) {
+  .beginner-scoring-table {
+    font-size: 0.8125rem;
+  }
+  .beginner-scoring-table tbody th {
+    white-space: normal;
+  }
+}

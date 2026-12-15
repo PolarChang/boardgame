@@ -7,8 +7,14 @@ import { BookOpen, FileText } from "lucide-react";
 import EditorialCommunity from "@/components/EditorialCommunity";
 import EditorialDraftPreview from "@/components/EditorialDraftPreview";
 import EditorialConversation from "@/components/EditorialConversation";
+import {
+  BeginnerQuickStartTop,
+  BeginnerSampleTurn,
+  BeginnerSetupAndScoring,
+} from "@/components/BeginnerRuleGuide";
 import InlineRuleVisuals from "@/components/InlineRuleVisuals";
 import PlayerRuleImages from "@/components/PlayerRuleImages";
+import { getRuleBeginnerGuide } from "@/lib/rule-beginner-guide";
 import { recentReadingKey } from "@/lib/recent-reading";
 import ReadingNoteEditor from "@/components/ReadingNoteEditor";
 import PlayerRulesOverview, {
@@ -68,6 +74,8 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
     category: string;
     seq: number;
   } | null>(null);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [highlightedTermId, setHighlightedTermId] = useState("");
   const [pendingId, setPendingId] = useState("");
   const [pendingRelease, setPendingRelease] = useState<Release | null>(null);
   const [pendingError, setPendingError] = useState("");
@@ -246,6 +254,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
   const docBlock = document?.blocks.find((block) => block.kind === "文件");
   const title = docBlock?.fields.遊戲;
   const displayVersion = formatDisplayVersion(document, readingRelease?.version);
+  const beginnerGuide = getRuleBeginnerGuide(gameId);
   const overviewBlock = document?.blocks.find((item) => item.kind === "概覽" || item.kind === "教學");
   const overviewFields = [
     { label: "遊戲簡介", value: overviewBlock?.fields.簡介 || overviewBlock?.fields.內容 || docBlock?.fields.概覽 || docBlock?.fields.簡介 },
@@ -253,7 +262,11 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
     { label: "核心循環", value: overviewBlock?.fields.核心循環 || docBlock?.fields.核心循環 },
     { label: "開局設置", value: overviewBlock?.fields.開局設置 || docBlock?.fields.開局設置 },
     { label: "配件一覽", value: overviewBlock?.fields.配件 || docBlock?.fields.配件 },
-  ].filter((item): item is { label: string; value: string } => Boolean(item.value?.trim() && item.value.trim() !== "未確認"));
+  ].filter(
+    (item): item is { label: string; value: string } =>
+      Boolean(item.value?.trim() && item.value.trim() !== "未確認") &&
+      !(beginnerGuide && (item.label === "開局設置" || item.label === "遊戲簡介" || item.label === "勝利目標"))
+  );
   const block = source.block ? document?.blocks.find((item) => item.id === source.block) : undefined;
   const sources =
     document?.blocks.filter(
@@ -321,8 +334,20 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
         .slice(0, 3)
         .map((b) => b.fields.標題 || b.fields.問題 || ""),
     }));
-  const hasQuickStart = overviewFields.length > 0 || autoGuideChapters.length > 0;
+  const hasQuickStart = Boolean(beginnerGuide) || overviewFields.length > 0 || autoGuideChapters.length > 0;
   const hideOuterToc = fullRulesOpen || Boolean(activeSearchQuery.trim());
+
+  function openGlossaryTerm(termId: string) {
+    setGlossaryOpen(true);
+    setHighlightedTermId(termId);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.document
+          .querySelector(`[data-term-id="${termId}"]`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    });
+  }
 
   function openTocChapter(id: string, category: string) {
     setTocChapterRequest((prev) => ({ category, seq: (prev?.seq ?? 0) + 1 }));
@@ -478,10 +503,32 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                           <span>規則導讀</span>
                         </a>
                       )}
+                      {beginnerGuide && (
+                        <>
+                          <a href="#beginner-setup" className="knowledge-toc-link pl-3 text-xs">
+                            <span>開局設置步驟</span>
+                          </a>
+                          <a href="#beginner-scoring" className="knowledge-toc-link pl-3 text-xs">
+                            <span>終局計分速查表</span>
+                          </a>
+                        </>
+                      )}
+                      {glossaryTerms.length > 0 && (
+                        <a href="#glossary" className="knowledge-toc-link font-medium">
+                          <span>開篇專有名詞對照</span>
+                          <span className="text-xs">{glossaryTerms.length}</span>
+                        </a>
+                      )}
                       {primaryFlowNodes.length > 0 && (
                         <a href="#turn-flow-strip" className="knowledge-toc-link font-medium">
                           <span>回合流程總覽</span>
                           <span className="text-xs">{primaryFlowNodes.length}</span>
+                        </a>
+                      )}
+                      {beginnerGuide && (
+                        <a href="#sample-turn" className="knowledge-toc-link font-medium">
+                          <span>新手範例回合</span>
+                          <span className="text-xs">{beginnerGuide.sampleTurnSteps.length}</span>
                         </a>
                       )}
                       <a href="#player-overview-title" className="knowledge-toc-link font-medium">
@@ -502,12 +549,6 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                       {!pendingId && faqCount > 0 && (
                         <a href="#pre-game" className="knowledge-toc-link font-medium">
                           <span>開桌前複習</span>
-                        </a>
-                      )}
-                      {glossaryTerms.length > 0 && (
-                        <a href="#glossary" className="knowledge-toc-link font-medium">
-                          <span>專有名詞對照</span>
-                          <span className="text-xs">{glossaryTerms.length}</span>
                         </a>
                       )}
                       {!pendingId && readingRelease?.version && (
@@ -542,6 +583,12 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                   <h2 id="quick-start-heading" className="mt-1 font-heading text-xl font-bold text-ink">
                     規則導讀與遊戲概覽
                   </h2>
+                  {beginnerGuide && (
+                    <BeginnerQuickStartTop
+                      guide={beginnerGuide}
+                      onSelectTerm={openGlossaryTerm}
+                    />
+                  )}
                   {overviewFields.length > 0 ? (
                     <dl className="mt-4 space-y-4">
                       {overviewFields.map((item) => (
@@ -558,7 +605,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                         </div>
                       ))}
                     </dl>
-                  ) : (
+                  ) : !beginnerGuide ? (
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       {autoGuideChapters.map((chapter, index) => (
                         <button
@@ -581,8 +628,48 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                         </button>
                       ))}
                     </div>
-                  )}
+                  ) : null}
+                  {beginnerGuide && <BeginnerSetupAndScoring guide={beginnerGuide} />}
                 </section>
+              )}
+              {glossaryTerms.length > 0 && (
+                <details
+                  id="glossary"
+                  open={glossaryOpen}
+                  onToggle={(event) => setGlossaryOpen(event.currentTarget.open)}
+                  className="knowledge-chapter-item my-6 scroll-mt-24"
+                >
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-3 text-lg font-semibold">
+                    <span>開篇專有名詞對照表</span>
+                    <span className="knowledge-stat-pill shrink-0">{glossaryTerms.length} 詞</span>
+                  </summary>
+                  <dl className="grid gap-3 border-t border-grid-line/70 py-4 sm:grid-cols-2">
+                    {glossaryTerms.map((term) => (
+                      <div
+                        key={term.id}
+                        data-term-id={term.id}
+                        className={`rounded-lg border border-grid-line/80 bg-parchment-light/60 p-3 ${
+                          highlightedTermId === term.id ? "beginner-term-highlight" : ""
+                        }`}
+                      >
+                        <dt className="flex flex-wrap items-baseline gap-2 font-semibold text-ink">
+                          <span>{term.fields.中文 || term.fields.原文}</span>
+                          {term.fields.中文 && term.fields.原文 && (
+                            <span className="font-serif text-sm font-normal text-ink-light">{term.fields.原文}</span>
+                          )}
+                        </dt>
+                        {(term.fields.定義 || term.fields.說明 || term.fields.內容) && (
+                          <dd className="mt-1 text-sm leading-6 text-ink-light">
+                            {term.fields.定義 || term.fields.說明 || term.fields.內容}
+                          </dd>
+                        )}
+                        <dd>
+                          <InlineRuleVisuals gameId={gameId} blockId={term.id} variant="term" />
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
               )}
               {primaryFlow && primaryFlowNodes.length > 0 && (
                 <section
@@ -611,6 +698,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                   </ol>
                 </section>
               )}
+              {beginnerGuide && <BeginnerSampleTurn guide={beginnerGuide} />}
               <PlayerRulesOverview
                 gameId={pendingId ? undefined : gameId}
                 version={readingRelease?.version}
@@ -701,34 +789,6 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                     )
                   );
                 })()}
-              {glossaryTerms.length > 0 && (
-                <details id="glossary" className="knowledge-chapter-item my-6 scroll-mt-24">
-                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-3 text-lg font-semibold">
-                    <span>專有名詞對照表</span>
-                    <span className="knowledge-stat-pill shrink-0">{glossaryTerms.length} 詞</span>
-                  </summary>
-                  <dl className="grid gap-3 border-t border-grid-line/70 py-4 sm:grid-cols-2">
-                    {glossaryTerms.map((term) => (
-                      <div key={term.id} data-term-id={term.id} className="rounded-lg border border-grid-line/80 bg-parchment-light/60 p-3">
-                        <dt className="flex flex-wrap items-baseline gap-2 font-semibold text-ink">
-                          <span>{term.fields.中文 || term.fields.原文}</span>
-                          {term.fields.中文 && term.fields.原文 && (
-                            <span className="font-serif text-sm font-normal text-ink-light">{term.fields.原文}</span>
-                          )}
-                        </dt>
-                        {(term.fields.定義 || term.fields.說明 || term.fields.內容) && (
-                          <dd className="mt-1 text-sm leading-6 text-ink-light">
-                            {term.fields.定義 || term.fields.說明 || term.fields.內容}
-                          </dd>
-                        )}
-                        <dd>
-                          <InlineRuleVisuals gameId={gameId} blockId={term.id} variant="term" />
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </details>
-              )}
               {!pendingId && readingRelease?.version && (
                 <ReadingNoteEditor
                   key={JSON.stringify([gameId, readingRelease.version])}

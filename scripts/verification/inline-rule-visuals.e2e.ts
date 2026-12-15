@@ -34,10 +34,69 @@ test("Trismegistus reader shows GitBook-style inline token & rule visuals with l
     page.getByRole("heading", { name: /Trismegistus/i })
   ).toBeVisible();
 
-  // TC-2: Expand glossary and verify token visuals render with naturalWidth > 0 + lazy loading
+  // Beginner guide TC-2 & TC-3: plain goal, 5 key terms, 2-part setup, scoring table, top glossary, 5-step sample turn
+  await expect(page.getByTestId("beginner-plain-goal")).toBeVisible();
+  const keyTermButtons = page
+    .getByTestId("beginner-key-terms")
+    .locator("button[data-key-term]");
+  await expect(keyTermButtons).toHaveCount(5);
+
+  const setupSection = page.getByTestId("beginner-setup");
+  await expect(setupSection).toContainText("共用設置");
+  await expect(setupSection).toContainText("每位玩家設置");
+  await expect(setupSection.locator("ol")).toHaveCount(2);
+
+  const scoringSection = page.getByTestId("beginner-scoring");
+  await expect(scoringSection.locator("table")).toBeVisible();
+  expect(await scoringSection.locator("tbody tr").count()).toBeGreaterThanOrEqual(5);
+
+  // Glossary must appear BEFORE rule chapters in DOM order
+  const glossaryBeforeChapters = await page.evaluate(() => {
+    const glossaryEl = document.getElementById("glossary");
+    const overviewEl = document.getElementById("player-overview-title");
+    if (!glossaryEl || !overviewEl) return false;
+    return Boolean(
+      glossaryEl.compareDocumentPosition(overviewEl) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+  expect(glossaryBeforeChapters).toBe(true);
+
+  // Clicking one of the 5 key-term cards auto-opens #glossary and highlights the target term
   const glossary = page.locator("#glossary");
-  await glossary.locator("summary").click();
+  await keyTermButtons.filter({ hasText: "原料與精煉材料" }).click();
   await expect(glossary).toHaveAttribute("open", "");
+  await expect(glossary.locator('[data-term-id="TERM-005"]')).toHaveClass(
+    /beginner-term-highlight/
+  );
+
+  // Verify 5-step illustrated sample turn images load with lazy loading and lightbox opens/closes
+  const sampleTurn = page.getByTestId("beginner-sample-turn");
+  await expect(sampleTurn.locator("[data-sample-step]")).toHaveCount(5);
+  for (let step = 1; step <= 5; step++) {
+    const stepImg = sampleTurn
+      .locator(`[data-sample-step="${step}"] img`)
+      .first();
+    await stepImg.scrollIntoViewIfNeeded();
+    await expect(stepImg).toHaveAttribute("loading", "lazy");
+    await expect
+      .poll(() =>
+        stepImg.evaluate(
+          (el) =>
+            el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0
+        )
+      )
+      .toBe(true);
+  }
+  await sampleTurn
+    .locator('[data-sample-step="3"] button.inline-visual-preview-btn')
+    .click();
+  const sampleDialog = page.locator("dialog.inline-visual-dialog");
+  await expect(sampleDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sampleDialog).toHaveCount(0);
+
+  // TC-2: Verify key token visuals in glossary render with naturalWidth > 0 + lazy loading
 
   const keyTerms = [
     "TERM-001", // Potency
