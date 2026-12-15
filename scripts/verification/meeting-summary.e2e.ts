@@ -30,6 +30,13 @@ test("meeting summary distinguishes invitation, failure, empty and open registra
   await expect(summary.getByRole("link", {name:/週末桌遊.*開放報名/})).toHaveAttribute("href","/meet/index.html?event=open");
 });
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/rules/knowledge/games?public=1", route => route.fulfill({ json: { games: [
+    { id: "phone", name: "手機帝國" }, { id: "phone-update", name: "手機帝國 Update 1.1" },
+    { id: "birmingham", name: "工業革命：伯明罕" },
+  ] } }));
+});
+
 test("meeting page renders public showcase, event cards, roster, wish pool, table signup, and pregame rules link", async ({ page }) => {
   let loggedIn = false;
   let voted = false;
@@ -96,7 +103,7 @@ test("meeting page renders public showcase, event cards, roster, wish pool, tabl
   await expect(page.getByRole("region", { name: "目前報名陣容" })).toContainText("小明");
   await expect(page.getByRole("region", { name: "目前報名陣容" })).toContainText("可教學");
   await expect(page.getByRole("region", { name: "桌次規劃" })).toContainText("A桌");
-  await expect(page.getByRole("link", { name: "預習本桌規則（知識庫）" })).toHaveAttribute("href", /\/knowledge\?q=/);
+  await expect(page.getByRole("link", { name: "預習本桌規則（知識庫）" })).toHaveAttribute("href", "/knowledge/birmingham/reader");
 
   const wishPool = page.getByRole("region", { name: "場次許願池" });
   await expect(wishPool).toContainText("+1 想玩");
@@ -347,9 +354,19 @@ test("player sees the published game first and clears private details on read fa
   await page.getByRole("button", { name: "重新讀取場次" }).click();
   const card = page.getByRole("region", { name: "我的這一桌" });
   await expect(card).toContainText("B 桌｜手機帝國");
+  await expect(page.locator("body")).not.toContainText("策略遊戲");
+  await expect(page.locator("body")).not.toContainText("A 桌");
+  event.published = false;
+  await page.reload();
+  await expect(card).toContainText("主辦人尚未發布");
+  await expect(page.locator("body")).not.toContainText("手機帝國");
+  await expect(page.locator("body")).not.toContainText("策略遊戲");
+  event.published = true;
+  await page.reload();
+  await expect(card).toContainText("B 桌｜手機帝國");
   expect(logins).toEqual([key, key]);
   await expect(card).toBeInViewport({ ratio: 1 });
-  await expect(card.getByRole("link", { name: "教學" })).toHaveAttribute("href", "/knowledge?q=" + encodeURIComponent("手機帝國"));
+  await expect(card.getByRole("link", { name: "教學" })).toHaveAttribute("href", "/knowledge/phone/reader");
   await card.getByText("集合資訊").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".arrival").filter({ hasText: "私人集合地點" })).toBeFocused();
@@ -360,7 +377,7 @@ test("player sees the published game first and clears private details on read fa
 
   event.me.table = "B 桌|手機帝國|教學";
   await page.reload();
-  await expect(card.getByRole("link", { name: "教學" })).toHaveAttribute("href", "/knowledge?q=" + encodeURIComponent("手機帝國"));
+  await expect(card.getByRole("link", { name: "教學" })).toHaveAttribute("href", "/knowledge/phone/reader");
   event.me.table = "B 桌";
   event.tables[1].game = "";
   await page.reload();

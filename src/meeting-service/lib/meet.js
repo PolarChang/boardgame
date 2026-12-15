@@ -85,10 +85,10 @@ function publicShowcase(db,now=Date.now()){
     capacity:capacity(e),minPlayers:minPlayers(e),fee:eventFee(e),
     count:positive(e).length,waiting:waiting(e).length,
     confirmed:!!e.confirmed,published:!!e.published,reached:!!e.reached,
-    featuredGame:e.featuredGame||'',backupGame:e.backupGame||'',
+    featuredGame:'',backupGame:'',
     teachingMinutes:e.teachingMinutes||0,teachingMode:e.teachingMode||'',
     nearby:e.nearby||'',venueType:e.venueType||'',
-    tables:(e.tables||[]).map(t=>({id:t.id,name:t.name,game:t.game||'',capacity:t.capacity})),
+    tables:[],
    })),
  };
 }
@@ -113,19 +113,25 @@ function project(db,admin,uid){
   basic.publicationId=event.lastPublication?.id;
  }
  const me=rows.findLast(r=>r.uid===uid),qualified=me?.status==='正取'&&e.published&&!e.closed;
+ const mine=qualified?assignedTable(e,me):undefined;
+ if(!admin){
+  basic.featuredGame=mine?.game||'';
+  basic.backupGame='';
+  basic.log=[];
+ }
  const queue=[...new Set(waiting(e).map(partyKey))];
- const companions=me?.groupId?party(e,me).filter(row=>row!==me).map(row=>({id:row.id,name:row.name,table:qualified?row.table:'',changeRequest:row.changeRequest,changeResult:row.changeResult})):[];
+ const companions=me?.groupId?party(e,me).filter(row=>row!==me).map(row=>({id:row.id,name:row.name,table:admin||mine&&assignedTable(e,row)===mine?row.table:'',changeRequest:row.changeRequest,changeResult:row.changeResult})):[];
  const removedCompanions=me?.groupId&&me.status!=='取消'?rows.filter(row=>row.groupId===me.groupId&&row.status==='取消').map(row=>row.name):[];
- const attendees=rows.filter(r=>r.status==='正取'||r.status==='候補').map(r=>({
-  name:r.name,status:r.status,pref:r.pref||'',teachingRole:r.teachingRole||'',preferredTable:r.preferredTable||'',
+ const attendees=rows.filter(r=>admin?(r.status==='正取'||r.status==='候補'):mine&&r.status==='正取'&&assignedTable(e,r)===mine).map(r=>({
+  name:r.name,status:r.status,pref:r.pref||'',teachingRole:r.teachingRole||'',preferredTable:admin?r.preferredTable||'':mine.id,
  }));
  const wishes=(rawWishes||[]).map(w=>({
   id:w.id,game:w.game,voteCount:(w.votes||[]).length,votedByMe:!!voterKey&&(w.votes||[]).includes(voterKey),
  })).sort((a,b)=>b.voteCount-a.voteCount);
  return {...basic,capacity:capacity(e),minPlayers:minPlayers(e),fee:eventFee(e),count:positive(e).length,waiting:rows.filter(r=>r.status==='候補').length,
- attendees,wishes,tables:projectTables(e),
+ attendees,wishes,tables:projectTables(e).filter(t=>admin||t.id===mine?.id),
  ...(admin||qualified?{address,travel,gameNotes,arrivalContact,teachingStart}:{}),...(admin?{rows:rows.map(row=>({...row,assignedTableId:assignedTable(e,row)?.id})),gatheringPageId:db.notionGatherings?.[e.id]}:{}),
- me:me?{status:me.status,pref:me.pref,wish:me.wish||'',teachingRole:me.teachingRole||'',preferredTable:me.preferredTable||'',table:qualified?me.table:'',
+ me:me?{status:me.status,pref:me.pref,wish:me.wish||'',teachingRole:me.teachingRole||'',preferredTable:admin?me.preferredTable||'':mine?.id||'',table:qualified?me.table:'',
  cancellationRequested:!!me.cancellationRequestedAt,
  ...(companions.length?{companions}:{}),...(removedCompanions.length?{removedCompanions}:{}),
  ...(me.status==='候補'?{waitPosition:queue.indexOf(partyKey(me))+1}:{})}:null};

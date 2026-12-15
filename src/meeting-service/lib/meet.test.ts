@@ -34,7 +34,33 @@ describe("meeting roles and existing registrations", () => {
       current.rows[1].table = "B｜乙";
     });
 
-    it("keeps legacy and companion seats until a successful republish", async () => {
+    it("isolates same-name invitations before and after republishing", async () => {
+      const other = "b".repeat(64);
+      db.members[hash(other)] = { name: "同名", active: true };
+      const current = db.events[0];
+      for (const row of current.rows) { row.name = "同名"; delete row.groupId; }
+      current.rows[1].uid = hash(other);
+      current.featuredGame = "甲";
+      current.backupGame = "乙";
+      const read = async (key: string) => (await call(undefined, {}, false, key)).body.events[0];
+      for (const key of [token, other]) {
+        expect(await read(key)).toMatchObject({ tables: [], attendees: [], featuredGame: "", backupGame: "" });
+      }
+      expect((await call("publish", publish, true)).statusCode).toBe(200);
+      for (const [key, game] of [[token, "甲"], [other, "乙"]]) {
+        const view = await read(key);
+        expect(view.tables).toMatchObject([{ game }]);
+        expect(view.attendees).toHaveLength(1);
+        expect(JSON.stringify(view)).not.toContain(game === "甲" ? "乙" : "甲");
+      }
+      const [a,b] = db.events[0].rows;
+      [a.table,b.table] = [b.table,a.table];
+      expect((await call("publish", publish, true)).statusCode).toBe(200);
+      expect((await read(token)).tables).toMatchObject([{ game: "乙" }]);
+      expect((await read(other)).tables).toMatchObject([{ game: "甲" }]);
+    });
+
+    it("keeps legacy seats private until a successful republish", async () => {
       const current = db.events[0];
       Object.assign(current, publish, { published: true });
       for (const [index, tableId] of ["a", "b"].entries()) {
@@ -45,7 +71,7 @@ describe("meeting roles and existing registrations", () => {
         expect(response.statusCode).toBe(200);
       }
       const before = (await call()).body.events[0];
-      expect(before.me).toMatchObject({ table: "A｜甲", companions: [{ table: "B｜乙" }] });
+      expect(before.me).toMatchObject({ table: "A｜甲", companions: [{ table: "" }] });
       expect(JSON.stringify(before)).not.toContain(current.rows[0].id);
       expect((await call(undefined, {}, true)).body.events[0].rows[0].table).toBe("");
       put.mockRejectedValueOnce(new Error("offline"));
@@ -299,11 +325,14 @@ describe("meeting roles and existing registrations", () => {
     const joined = await call("join", { event: eventId, pref: ["重"], teachingRole: "can_teach", preferredTable: tableA });
     expect(joined.statusCode).toBe(200);
     const ev = joined.body.events.find((e: { id: string }) => e.id === eventId);
-    expect(ev.me).toMatchObject({ status: "正取", teachingRole: "can_teach", preferredTable: tableA });
-    expect(ev.tables[0].selectedCount).toBe(1);
-    expect(ev.attendees).toEqual([{ name: "既有玩家", status: "正取", pref: "重", teachingRole: "can_teach", preferredTable: tableA }]);
-    expect(ev.attendees[0]).not.toHaveProperty("uid");
-    expect(ev.attendees[0]).not.toHaveProperty("paid");
+    expect(ev.me).toMatchObject({ status: "正取", teachingRole: "can_teach", preferredTable: "" });
+    expect(ev.tables).toEqual([]);
+    expect(ev.attendees).toEqual([]);
+    const organizer = (await call(undefined, {}, true)).body.events.find((e: { id: string }) => e.id === eventId);
+    expect(organizer.tables[0].selectedCount).toBe(1);
+    expect(organizer.attendees[0]).toMatchObject({ name: "既有玩家", preferredTable: tableA });
+    expect(organizer.attendees[0]).not.toHaveProperty("uid");
+    expect(organizer.attendees[0]).not.toHaveProperty("paid");
 
     await call("guest", { event: eventId, name: "對手", pref: ["重"], teachingRole: "need_teaching" }, true);
     const confirmed = await call("confirmEvent", { event: eventId }, true);
@@ -345,7 +374,7 @@ describe("meeting roles and existing registrations", () => {
     expect(result.statusCode).toBe(200);
     expect(result.body.public).toBe(true);
     expect(result.body.events).toHaveLength(1);
-    expect(result.body.events[0]).toMatchObject({ id: "existing-event", title: "既有場次", featuredGame: "工業革命", count: 1, fee: 300, minPlayers: 4 });
+    expect(result.body.events[0]).toMatchObject({ id: "existing-event", title: "既有場次", featuredGame: "", count: 1, fee: 300, minPlayers: 4 });
     expect(result.body.events[0]).not.toHaveProperty("address");
     expect(result.body.events[0]).not.toHaveProperty("rows");
     expect(result.body.events[0]).not.toHaveProperty("attendees");
@@ -407,7 +436,8 @@ describe("meeting roles and existing registrations", () => {
     // Player can still update registration without hitting "找不到指定的桌次".
     const updatedReg = await call("registration", { event: eventId, pref: ["中", "重"], wish: "想玩工業革命" });
     expect(updatedReg.statusCode).toBe(200);
-    expect(updatedReg.body.events.find((e: { id: string }) => e.id === eventId).me.preferredTable).toBe(tableA.id);
+    expect(updatedReg.body.events.find((e: { id: string }) => e.id === eventId).me.preferredTable).toBe("");
+    expect(db.events.find((e: { id: string }) => e.id === eventId).rows[0].preferredTable).toBe(tableA.id);
   });
 
   it("allows organizer to set lineup and sync table game while preserving table IDs", async () => {

@@ -8,7 +8,6 @@ interface PublicShowcaseEvent {
   title: string;
   start: string;
   area?: string;
-  featuredGame?: string;
   count: number;
   capacity: number;
   fee?: number;
@@ -57,7 +56,6 @@ export default function CollectionMeetings({ admin }: { admin: boolean }) {
               <li key={event.id} className="flex flex-wrap items-center gap-x-4 py-2 text-sm">
                 <strong>{event.title}</strong>
                 <time>{event.start.replace("T", " ")}（台灣時間）</time>
-                {event.featuredGame && <span>主打：{event.featuredGame}</span>}
                 <span>{event.count}/{event.capacity} 席 · NT${event.fee ?? 300}</span>
               </li>
             ))}
