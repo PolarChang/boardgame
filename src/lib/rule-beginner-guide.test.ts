@@ -71,6 +71,27 @@ describe("getRuleBeginnerGuide", () => {
     expect(guide.scoring.tiebreaker.trim().length).toBeGreaterThan(10);
   });
 
+  it("returns_complete_beginner_guide_and_visuals_for_yokohama", () => {
+    const guide = getRuleBeginnerGuide("bgg-196340");
+    expect(guide).not.toBeNull();
+    if (!guide) return;
+
+    expect(guide.keyTerms).toHaveLength(5);
+    expect(guide.coreLoop?.steps).toHaveLength(4);
+    expect(guide.sampleTurnSteps).toHaveLength(4);
+    expect(guide.setup.playerCountVariants?.map((v) => v.players)).toEqual(["2", "3", "4"]);
+
+    for (const term of guide.keyTerms) {
+      expect(getInlineRuleVisuals("bgg-196340", term.termId).length).toBeGreaterThan(0);
+    }
+    for (const step of guide.sampleTurnSteps) {
+      const rel = step.imageSrc.replace(/^\/+/, "");
+      const filePath = resolve(PUBLIC_ROOT, rel);
+      expect(existsSync(filePath), `missing WebP for Yokohama step ${step.stepNumber}`).toBe(true);
+      expect(statSync(filePath).size).toBeGreaterThan(0);
+    }
+  });
+
   it("returns_null_for_unconfigured_games", () => {
     expect(getRuleBeginnerGuide("unknown-game")).toBeNull();
     expect(getRuleBeginnerGuide("")).toBeNull();

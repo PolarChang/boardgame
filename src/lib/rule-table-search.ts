@@ -52,6 +52,42 @@ const TRISMEGISTUS_TABLE_SEARCH_RULES: TableSearchRuleEntry[] = [
       return false;
     },
   },
+  {
+    id: "bgg-196340-assistant-placement",
+    gameId: "bgg-196340",
+    requiredBlockId: "RULE-001",
+    sourcePage: 6,
+    editionLabel: "原書第 6 頁",
+    headline: "從手邊派 1 名助手到最多 3 個不同區域，或派 2 名到同一區",
+    detail:
+      "每派 1 名助手到有對手會長的區域，須付在場每位對手 1 日圓；不能派往運河，也不能直接從倉庫派（RULE-001）。",
+    synonymQueries: ["助手", "分放"],
+    match: (q) => /(?:助手|工人)/.test(q) && /(?:放|派|分放|幾名|幾個|付錢|費用|怎麼)/.test(q),
+  },
+  {
+    id: "bgg-196340-power-cap",
+    gameId: "bgg-196340",
+    requiredBlockId: "RULE-003",
+    sourcePage: 7,
+    editionLabel: "原書第 7 頁",
+    headline: "區域行動力量上限為 5 點（超過 6 點仍按 5 點結算）",
+    detail:
+      "自己的會長、每名助手、商店、商館及車站各提供 1 點力量，最多按 5 點結算；場上對手的商館各讓其所有者從銀行領 1 日圓（RULE-003）。",
+    synonymQueries: ["力量", "區域行動"],
+    match: (q) => /(?:力量|威力|點數)/.test(q) && /(?:上限|幾點|怎麼算|最高|超過|計算)/.test(q),
+  },
+  {
+    id: "bgg-196340-foreign-agent",
+    gameId: "bgg-196340",
+    requiredBlockId: "RULE-005",
+    sourcePage: 9,
+    editionLabel: "原書第 9 頁",
+    headline: "追加行動階段翻面使用（每回合限 1 次），進對手會長區免付錢",
+    detail:
+      "選一處有自己助手但沒有自己會長的區域，依序結算區域行動到收回助手；即使該區有對手會長也不必付錢（RULE-005 / FAQ-002）。",
+    synonymQueries: ["外國代理人"],
+    match: (q) => /(?:外國代理人|代理人|傭兵)/.test(q) && /(?:何時|什麼時候|付錢|怎麼用|幾次|對手)/.test(q),
+  },
 ];
 
 export function normalizeTableSearchQuery(rawQuery: string): string {

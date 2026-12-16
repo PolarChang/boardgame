@@ -40,4 +40,18 @@ describe("findTableSearchQuickAnswer (Plane #24)", () => {
     expect(findTableSearchQuickAnswer(undefined, TRISMEGISTUS_DOC, "採汞")).toBeNull();
     expect(findTableSearchQuickAnswer("bgg-281442", { blocks: [] }, "採汞")).toBeNull();
   });
+
+  it("answers_yokohama_colloquial_queries_with_grounded_pages", () => {
+    const yokohamaDoc: EditorialDocument = {
+      blocks: [
+        { kind: "規則", id: "RULE-001", fields: { 標題: "助手如何分放", PDF頁碼: "6" } },
+        { kind: "規則", id: "RULE-003", fields: { 標題: "區域行動的力量怎麼算", PDF頁碼: "7" } },
+        { kind: "規則", id: "RULE-005", fields: { 標題: "外國代理人何時可使用", PDF頁碼: "9" } },
+      ],
+    };
+    expect(findTableSearchQuickAnswer("bgg-196340", yokohamaDoc, "助手怎麼放")?.sourcePage).toBe(6);
+    expect(findTableSearchQuickAnswer("bgg-196340", yokohamaDoc, "力量上限幾點")?.sourcePage).toBe(7);
+    expect(findTableSearchQuickAnswer("bgg-196340", yokohamaDoc, "外國代理人要付錢嗎")?.sourcePage).toBe(9);
+    expect(findTableSearchQuickAnswer("bgg-196340", yokohamaDoc, "採汞")).toBeNull();
+  });
 });

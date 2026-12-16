@@ -426,5 +426,97 @@
         "kind": "token"
       }
     ]
+  },
+  "bgg-196340": {
+    "TERM-001": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/president-movement.webp",
+        "caption": "會長移動路徑：僅能沿有自己助手的相鄰區域移動，途經對手會長須付 1 日圓",
+        "alt": "原書第 6 頁會長從茶畑經職業介紹所前往製絲場並付給藍家 1 日圓的移動示意圖",
+        "page": 6,
+        "kind": "flow"
+      }
+    ],
+    "TERM-HB-001": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/assistant-placement.webp",
+        "caption": "助手分放規則：放 3 區各 1 名或同區 2 名；放進對手會長區須付在場每位對手 1 日圓",
+        "alt": "原書第 6 頁放置助手並支付給對手會長 1 日圓的示意圖",
+        "page": 6,
+        "kind": "flow"
+      }
+    ],
+    "TERM-HB-002": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/power-table.webp",
+        "caption": "區域行動力量計算表：會長、助手、商店、商館、車站各計 1 點（上限 5 點）",
+        "alt": "原書第 6 頁力量計算表：President、Assistant、Shophouse、Trading House、Station 各 1 點力量",
+        "page": 6,
+        "kind": "token"
+      }
+    ],
+    "TERM-HB-003": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/building-sites.webp",
+        "caption": "建造用地卡與五力獎勵：4 格商店＋1 格商館，4–5 力可建造、5 力可另領五力獎勵",
+        "alt": "原書第 2 頁建築用地卡圖例：4 個商店格與 1 個商館格及對應即時獎勵",
+        "page": 2,
+        "kind": "board"
+      }
+    ],
+    "TERM-HB-004": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/foreign-agent-icons.webp",
+        "caption": "外國代理人國旗配對（英／米／仏／独／蘭）：每湊齊同國 2 枚獲得 1 名代理人",
+        "alt": "原書第 8 頁英米仏独蘭五國國旗圖示與配對獲得外國代理人的示意圖",
+        "page": 8,
+        "kind": "token"
+      }
+    ],
+    "RULE-001": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/assistant-placement.webp",
+        "caption": "原書第 6 頁：助手分放與付費示意（有綠、黃會長須各付 1 日圓）",
+        "alt": "原書第 6 頁助手分放示意圖",
+        "page": 6,
+        "kind": "flow"
+      }
+    ],
+    "RULE-002": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/president-movement.webp",
+        "caption": "原書第 6 頁：會長沿助手路徑移動，終點不可有對手會長",
+        "alt": "原書第 6 頁會長移動範例圖",
+        "page": 6,
+        "kind": "flow"
+      }
+    ],
+    "RULE-003": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/power-table.webp",
+        "caption": "原書第 6 頁：區域行動力量表（總和超過 5 仍按 5 力結算）",
+        "alt": "原書第 6 頁力量計算表",
+        "page": 6,
+        "kind": "token"
+      }
+    ],
+    "RULE-004": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/building-sites.webp",
+        "caption": "原書第 2 頁：建築用地卡（商店 4 格、商館 1 格，不必先建商店即可建商館）",
+        "alt": "原書第 2 頁建築用地卡圖例",
+        "page": 2,
+        "kind": "board"
+      }
+    ],
+    "RULE-005": [
+      {
+        "src": "/knowledge/visuals/bgg-196340/foreign-agent-icons.webp",
+        "caption": "原書第 8 頁：外國代理人可於追加行動階段啟動有自己助手但無自己會長的區域",
+        "alt": "原書第 8 頁外國代理人國旗圖示",
+        "page": 8,
+        "kind": "token"
+      }
+    ]
   }
 }

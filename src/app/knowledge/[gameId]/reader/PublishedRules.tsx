@@ -465,7 +465,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
             )}
           </div>
         )}
-        {gameId === "bgg-281442" && view === "rules" && document && (
+        {beginnerGuide && view === "rules" && document && (
           <nav
             aria-label="閱讀分流捷徑"
             data-testid="reader-intent-shortcuts"
