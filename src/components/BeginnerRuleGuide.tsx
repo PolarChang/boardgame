@@ -531,6 +531,26 @@ export function BeginnerSampleTurn({ guide }: { guide: RuleBeginnerGuide }) {
                 </div>
               </div>
               <p className="text-sm leading-7 text-ink">{step.summary}</p>
+              {step.stateDelta && (
+                <div
+                  data-testid="sample-turn-state-delta"
+                  className="beginner-state-delta space-y-1.5 rounded-lg p-3"
+                >
+                  <p className="text-xs font-bold tracking-wide text-ink">
+                    前後狀態變化：{step.stateDelta}
+                  </p>
+                  {step.stateDeltaNote && (
+                    <p className="text-xs leading-5 text-ink-light">
+                      {step.stateDeltaNote}
+                    </p>
+                  )}
+                  {step.twoTurnNote && (
+                    <p className="text-xs leading-5 text-ink-light">
+                      {step.twoTurnNote}
+                    </p>
+                  )}
+                </div>
+              )}
               {step.tip && (
                 <p className="beginner-step-tip text-xs leading-6 text-ink-light">
                   <strong>提醒：</strong>

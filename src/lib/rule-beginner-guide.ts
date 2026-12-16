@@ -12,6 +12,9 @@ export interface SampleTurnStep {
   title: string;
   subtitle: string;
   summary: string;
+  stateDelta?: string;
+  stateDeltaNote?: string;
+  twoTurnNote?: string;
   tip?: string;
   imageSrc: string;
   imageAlt: string;

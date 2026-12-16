@@ -909,3 +909,15 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.table-search-pinned {
+  border: 1px solid var(--knowledge-brass);
+  border-left: 4px solid var(--knowledge-accent);
+  background: var(--knowledge-selected);
+}
+
+.beginner-state-delta {
+  border: 1px solid var(--knowledge-border);
+  border-left: 3px solid var(--knowledge-brass);
+  background: var(--knowledge-surface);
+}

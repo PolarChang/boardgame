@@ -11,6 +11,7 @@ import { entryFlowNodes } from "@/lib/editorial-flow";
 import { ruleVisuals } from "@/lib/editorial-visuals";
 import EditorialSources from "./EditorialSources";
 import { entryPages, matchReasons, relatedEntries, sourcePageCount } from "@/lib/editorial-reader";
+import { findTableSearchQuickAnswer } from "@/lib/rule-table-search";
 
 function excerpt(fields: Record<string, string>, query: string) {
   const term = query.trim().split(/\s+/).find(Boolean) || "";
@@ -57,8 +58,38 @@ export default function EditorialDraftPreview({ document, gameId, published = fa
   const flows = document.blocks.filter(b => b.kind === "流程");
   const flowId = flows.some(f => f.id === flow) ? flow : flows[0]?.id || "";
   const nodeId = node === "unassigned" || document.blocks.some(b => b.kind === "流程節點" && b.fields.流程 === flowId && b.id === node) ? node : "";
+  const quickAnswer = useMemo(
+    () => findTableSearchQuickAnswer(gameId, document, query),
+    [gameId, document, query],
+  );
   const results = useMemo(() => {
-    const matches = searchEditorial(document, query, category, role, players, expansion).filter(b => !chapter || document.chapters?.find(c => c.id === chapter)?.rule_ids.includes(b.id)).filter(b => !topic || (document.categories
+    const baseMatches = searchEditorial(document, query, category, role, players, expansion);
+    const mergedMatches = (() => {
+      if (!quickAnswer) return baseMatches;
+      const seen = new Set<string>();
+      const out = [];
+      const cited = document.blocks.find((b) => b.id === quickAnswer.sourceBlockId);
+      if (cited) {
+        seen.add(cited.id);
+        out.push(cited);
+      }
+      for (const b of baseMatches) {
+        if (!seen.has(b.id)) {
+          seen.add(b.id);
+          out.push(b);
+        }
+      }
+      for (const syn of quickAnswer.synonymQueries) {
+        for (const b of searchEditorial(document, syn, category, role, players, expansion)) {
+          if (!seen.has(b.id)) {
+            seen.add(b.id);
+            out.push(b);
+          }
+        }
+      }
+      return out;
+    })();
+    const matches = mergedMatches.filter(b => !chapter || document.chapters?.find(c => c.id === chapter)?.rule_ids.includes(b.id)).filter(b => !topic || (document.categories
       ? document.categories.find(c => c.id === topic)?.rule_ids.includes(b.id)
       : topicOf(b, document) === topic));
     if (view === "flow" && flowId) {
@@ -70,7 +101,7 @@ export default function EditorialDraftPreview({ document, gameId, published = fa
     if (view !== "pages") return matches;
     return matches.filter(b => { const span = entryPages(document, b, sourceId); return pageNumber ? span.includes(pageNumber) : span.length > 0; })
       .sort((a, b) => entryPages(document, a, sourceId)[0] - entryPages(document, b, sourceId)[0]);
-  }, [document, query, category, role, players, expansion, topic, view, sourceId, pageNumber, flowId, nodeId, chapter]);
+  }, [document, query, category, role, players, expansion, topic, view, sourceId, pageNumber, flowId, nodeId, chapter, quickAnswer]);
   const roles = [...new Set(document.blocks.filter(b => ["規則", "FAQ"].includes(b.kind)).flatMap(b => ids(b.fields.角色)))].filter(r => r !== "全部");
   const suggestions = [...new Set(document.blocks.filter(b => b.kind === "術語").flatMap(b => [b.fields.中文?.replace(/\s*[（(]暫定譯名[)）]/g, ""), b.fields.原文, ...ids(b.fields.別名)]).filter((term): term is string => !!term && term.length > 1 && !["未確認", "不適用", "無"].includes(term) && query.toLowerCase().includes(term.toLowerCase()) && term.toLowerCase() !== query.toLowerCase()))].slice(0, 6);
   const browseControls = <>
@@ -89,9 +120,31 @@ export default function EditorialDraftPreview({ document, gameId, published = fa
       <label className="text-sm">擴充<select className="input-euro mt-1 min-h-11 w-full rounded-lg px-3" value={expansion} onChange={e => { setExpansion(e.target.value); setSelected(""); }}><option value="">全部擴充</option>{[...new Set(document.blocks.flatMap(b => ids(b.fields.擴充)))].filter(v => v !== "全部").map(v => <option key={v}>{v}</option>)}</select></label>
     </div></details>
   </>;
-  return <section className="card-euro my-5 rounded-lg p-4 sm:p-5" aria-label="規則查找">
+  return <section id="rule-search" className="card-euro my-5 scroll-mt-24 rounded-lg p-4 sm:p-5" aria-label="規則查找">
     {!sourceHref && <h2 className="text-lg font-semibold">{published ? "查找正式規則" : "查找本機草稿"}</h2>}
-    <label className="mt-4 block text-sm font-semibold">搜尋規則或 FAQ<input type="search" className="input-euro mt-2 min-h-11 w-full rounded-lg px-3" value={query} onChange={e => { setQuery(e.target.value); onBrowse?.(Boolean(e.target.value.trim())); setLimit(10); setSelected(""); }} placeholder="輸入關鍵字或規則問題" /></label>
+    <label className="mt-4 block text-sm font-semibold">搜尋規則或 FAQ<input id="rule-search-input" type="search" className="input-euro mt-2 min-h-11 w-full rounded-lg px-3" value={query} onChange={e => { setQuery(e.target.value); onBrowse?.(Boolean(e.target.value.trim())); setLimit(10); setSelected(""); }} placeholder="輸入關鍵字或規則問題（例如：採汞、轉化）" /></label>
+    {quickAnswer && (
+      <div
+        data-testid="table-search-pinned"
+        className="table-search-pinned mt-3 rounded-lg p-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold tracking-wide text-brass">
+            桌邊速答 · {quickAnswer.editionLabel}
+          </span>
+          {sourceHref && (
+            <a
+              href={sourceHref(quickAnswer.sourcePage, quickAnswer.sourceBlockId)}
+              className="btn-euro-primary inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-xs font-semibold"
+            >
+              開啟{quickAnswer.editionLabel} →
+            </a>
+          )}
+        </div>
+        <p className="mt-1.5 text-base font-bold text-ink">{quickAnswer.headline}</p>
+        <p className="mt-1 text-xs leading-6 text-ink-light">{quickAnswer.detail}</p>
+      </div>
+    )}
     {onBrowse && !query.trim() && <button type="button" className="knowledge-link min-h-11 underline" aria-expanded={browseOpen} onClick={() => onBrowse(!browseOpen)}>完整條文</button>}
     {(browseOpen !== false || Boolean(query.trim()) || Boolean(active)) && <>
     <div className="flex flex-wrap items-center justify-between gap-x-3">

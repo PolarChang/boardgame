@@ -465,6 +465,40 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
             )}
           </div>
         )}
+        {gameId === "bgg-281442" && view === "rules" && document && (
+          <nav
+            aria-label="閱讀分流捷徑"
+            data-testid="reader-intent-shortcuts"
+            className="mt-3 flex flex-wrap items-center gap-2"
+          >
+            <a
+              href="#beginner-setup"
+              className="btn-euro-primary inline-flex min-h-11 items-center rounded-lg px-3.5 py-2 text-xs font-semibold"
+            >
+              第一次玩（設置與範例）
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                const searchSection = window.document.getElementById("rule-search");
+                searchSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+                const input = window.document.getElementById("rule-search-input");
+                if (input instanceof HTMLInputElement) {
+                  window.setTimeout(() => input.focus({ preventScroll: true }), 250);
+                }
+              }}
+              className="btn-euro inline-flex min-h-11 items-center rounded-lg px-3.5 py-2 text-xs font-semibold"
+            >
+              玩到一半（搜尋、例外與計分）
+            </button>
+            <a
+              href="#beginner-scoring"
+              className="knowledge-link inline-flex min-h-11 items-center px-2 text-xs font-medium underline"
+            >
+              直跳計分表
+            </a>
+          </nav>
+        )}
       </header>
 
       {resumeNotice && (
