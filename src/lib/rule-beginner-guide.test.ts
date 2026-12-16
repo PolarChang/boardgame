@@ -13,7 +13,30 @@ describe("getRuleBeginnerGuide", () => {
     if (!guide) return;
 
     expect(guide.plainGoal.trim().length).toBeGreaterThan(20);
+    expect(guide.plainGoal).toContain("實驗（");
+    expect(guide.plainGoal).toContain("秘密出版著作（");
     expect(guide.keyTerms).toHaveLength(5);
+    const keyTermsCombined = guide.keyTerms.map((t) => t.oneLiner).join("\n");
+    expect(keyTermsCombined).toContain("精熟軌（");
+    expect(keyTermsCombined).toContain("神器（");
+    expect(keyTermsCombined).toContain("配方（");
+
+    expect(guide.coreLoop).toBeDefined();
+    expect(guide.coreLoop?.steps).toHaveLength(4);
+    expect(guide.coreLoop?.steps.map((s) => s.title)).toEqual([
+      "選骰",
+      "主行動",
+      "其他玩家反應",
+      "清理",
+    ]);
+    const coreLoopText = [
+      guide.coreLoop?.subtitle ?? "",
+      ...(guide.coreLoop?.steps.map((s) => s.summary) ?? []),
+    ].join("\n");
+    expect(coreLoopText).toContain("能量軌空了才");
+    expect(coreLoopText).toContain("1 項主行動");
+    expect(coreLoopText).toContain("反應標記");
+
     for (const term of guide.keyTerms) {
       expect(term.termId).toMatch(/^TERM-\d{3}$/);
       expect(term.zh.trim().length).toBeGreaterThan(0);

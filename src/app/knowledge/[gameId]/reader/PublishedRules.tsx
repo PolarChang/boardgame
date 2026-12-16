@@ -76,6 +76,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
   } | null>(null);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [highlightedTermId, setHighlightedTermId] = useState("");
+  const glossaryScrollCleanupRef = useRef<(() => void) | null>(null);
   const [pendingId, setPendingId] = useState("");
   const [pendingRelease, setPendingRelease] = useState<Release | null>(null);
   const [pendingError, setPendingError] = useState("");
@@ -265,7 +266,8 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
   ].filter(
     (item): item is { label: string; value: string } =>
       Boolean(item.value?.trim() && item.value.trim() !== "未確認") &&
-      !(beginnerGuide && (item.label === "開局設置" || item.label === "遊戲簡介" || item.label === "勝利目標"))
+      !(beginnerGuide && (item.label === "開局設置" || item.label === "遊戲簡介" || item.label === "勝利目標")) &&
+      !(beginnerGuide?.coreLoop && item.label === "核心循環")
   );
   const block = source.block ? document?.blocks.find((item) => item.id === source.block) : undefined;
   const sources =
@@ -337,14 +339,62 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
   const hasQuickStart = Boolean(beginnerGuide) || overviewFields.length > 0 || autoGuideChapters.length > 0;
   const hideOuterToc = fullRulesOpen || Boolean(activeSearchQuery.trim());
 
+  useEffect(() => {
+    return () => {
+      glossaryScrollCleanupRef.current?.();
+      glossaryScrollCleanupRef.current = null;
+    };
+  }, []);
+
   function openGlossaryTerm(termId: string) {
+    glossaryScrollCleanupRef.current?.();
+    glossaryScrollCleanupRef.current = null;
+
     setGlossaryOpen(true);
     setHighlightedTermId(termId);
+
+    const alignTarget = () => {
+      const target = window.document.querySelector(`[data-term-id="${termId}"]`);
+      if (target instanceof HTMLElement) {
+        target.scrollIntoView({ behavior: "auto", block: "start" });
+      }
+    };
+
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        window.document
-          .querySelector(`[data-term-id="${termId}"]`)
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        alignTarget();
+        const glossaryEl = window.document.getElementById("glossary");
+        if (!glossaryEl) return;
+
+        let active = true;
+        const stop = () => {
+          if (!active) return;
+          active = false;
+          resizeObserver?.disconnect();
+          glossaryEl.removeEventListener("load", onAssetLoad, true);
+          window.removeEventListener("wheel", stop);
+          window.removeEventListener("touchstart", stop);
+          window.removeEventListener("keydown", stop);
+          window.clearTimeout(timer);
+        };
+
+        const onAssetLoad = () => {
+          if (active) alignTarget();
+        };
+
+        const resizeObserver =
+          typeof ResizeObserver !== "undefined"
+            ? new ResizeObserver(() => {
+                if (active) alignTarget();
+              })
+            : null;
+        resizeObserver?.observe(glossaryEl);
+        glossaryEl.addEventListener("load", onAssetLoad, true);
+        window.addEventListener("wheel", stop, { passive: true });
+        window.addEventListener("touchstart", stop, { passive: true });
+        window.addEventListener("keydown", stop);
+        const timer = window.setTimeout(stop, 2000);
+        glossaryScrollCleanupRef.current = stop;
       });
     });
   }
@@ -400,8 +450,10 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
         {document && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="knowledge-stat-pill knowledge-version">
-              {pendingId ? "待審版本" : "已核對正式版"}
-              {displayVersion && <strong>{displayVersion}</strong>}
+              <span className="knowledge-version-tag">
+                {pendingId ? "待審版本" : "已核對正式版"}
+              </span>
+              {displayVersion && <strong className="min-w-0 break-words">{displayVersion}</strong>}
             </span>
             <span className="knowledge-stat-pill">
               規則條文 <strong>{ruleCount}</strong>
@@ -654,7 +706,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                       <div
                         key={term.id}
                         data-term-id={term.id}
-                        className={`rounded-lg border border-grid-line/80 bg-parchment-light/60 p-3 ${
+                        className={`scroll-mt-24 rounded-lg border border-grid-line/80 bg-parchment-light/60 p-3 ${
                           highlightedTermId === term.id ? "beginner-term-highlight" : ""
                         }`}
                       >
@@ -677,7 +729,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                   </dl>
                 </details>
               )}
-              {primaryFlow && primaryFlowNodes.length > 0 && (
+              {!beginnerGuide?.coreLoop && primaryFlow && primaryFlowNodes.length > 0 && (
                 <section
                   id="turn-flow-strip"
                   className="knowledge-dossier my-5 scroll-mt-24"

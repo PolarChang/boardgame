@@ -78,6 +78,53 @@ export function BeginnerQuickStartTop({
           ))}
         </div>
       </div>
+
+      {guide.coreLoop && guide.coreLoop.steps.length > 0 && (
+        <div
+          id="core-loop"
+          data-testid="beginner-core-loop"
+          className="beginner-core-loop scroll-mt-24"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-heading text-base font-bold text-ink">
+              {guide.coreLoop.title}
+            </h3>
+            {guide.coreLoop.sampleTurnLinkLabel && (
+              <a
+                href="#sample-turn"
+                className="knowledge-link inline-flex min-h-11 items-center text-xs font-semibold underline"
+              >
+                {guide.coreLoop.sampleTurnLinkLabel}
+              </a>
+            )}
+          </div>
+          {guide.coreLoop.subtitle && (
+            <p className="mt-1 text-xs leading-6 text-ink-light">
+              {guide.coreLoop.subtitle}
+            </p>
+          )}
+          <ol className="mt-3 grid gap-2.5 sm:grid-cols-2">
+            {guide.coreLoop.steps.map((step) => (
+              <li
+                key={step.stepNumber}
+                className="beginner-core-loop-step"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="beginner-core-loop-badge">
+                    {step.stepNumber}
+                  </span>
+                  <strong className="text-sm font-bold text-ink">
+                    {step.title}
+                  </strong>
+                </div>
+                <p className="mt-1.5 text-xs leading-6 text-ink-light">
+                  {step.summary}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </div>
   );
 }

@@ -51,10 +51,24 @@ export interface ScoringQuickTable {
   tiebreaker: string;
 }
 
+export interface CoreLoopStep {
+  stepNumber: number;
+  title: string;
+  summary: string;
+}
+
+export interface CoreLoopSection {
+  title: string;
+  subtitle?: string;
+  steps: CoreLoopStep[];
+  sampleTurnLinkLabel?: string;
+}
+
 export interface RuleBeginnerGuide {
   plainGoal: string;
   keyTermsTitle: string;
   keyTerms: BeginnerTermPill[];
+  coreLoop?: CoreLoopSection;
   sampleTurnTitle: string;
   sampleTurnIntro: string;
   sampleTurnSteps: SampleTurnStep[];

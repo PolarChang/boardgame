@@ -168,6 +168,22 @@
   color: var(--knowledge-text);
   font-variant-numeric: tabular-nums;
 }
+.knowledge-stat-pill.knowledge-version {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  max-width: 100%;
+  border-radius: 12px;
+  padding: 0.45rem 0.75rem;
+  line-height: 1.45;
+}
+.knowledge-version-tag {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--knowledge-accent);
+}
 
 .knowledge-reader-layout {
   display: grid;
@@ -863,4 +879,33 @@
   background: #3d7a82;
   border-color: #5ca2ab;
   color: #f7f8f8;
+}
+
+.beginner-core-loop {
+  border-radius: 12px;
+  border: 1px solid var(--knowledge-border);
+  background: var(--knowledge-surface);
+  padding: 1rem;
+}
+
+.beginner-core-loop-step {
+  border-radius: 10px;
+  border: 1px solid var(--knowledge-border);
+  background: var(--knowledge-selected);
+  padding: 0.75rem 0.875rem;
+}
+
+.beginner-core-loop-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--knowledge-accent);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }

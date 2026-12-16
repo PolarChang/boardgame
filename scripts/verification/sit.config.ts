@@ -45,6 +45,7 @@ export default defineConfig({
         "music-spotify.e2e.ts",
         "picks-comparison.e2e.ts",
         "plane21-qa-setup.e2e.ts",
+        "plane25-beginner-guide.e2e.ts",
         "site-search.e2e.ts",
         "theme-navigation.e2e.ts",
       ],
