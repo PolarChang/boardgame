@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { decodeHtmlEntities, formatComplexity } from "./game-display";
 import type { NotionGame } from "./types";
 
 export const comparisonFields = ["人數", "時間", "難度", "玩家評分", "收藏筆記"] as const;
@@ -18,13 +19,13 @@ export const outcomeSchema = z.object({decision:z.string(), savedAt:z.string(), 
 
 export function candidateSnapshot(game: NotionGame) {
   return {
-    id:game.pageId, name:game.chineseName || game.name, revision:game.collectionRevision || null,
+    id:game.pageId, name:decodeHtmlEntities(game.chineseName) || decodeHtmlEntities(game.name), revision:game.collectionRevision || null,
     values:{
       人數: game.minPlayers && game.maxPlayers ? `${game.minPlayers}–${game.maxPlayers} 人` : "未提供",
       時間: game.playTime ? `${game.playTime} 分鐘` : "未提供",
-      難度: game.complexity ? String(game.complexity) : "未提供",
+      難度: formatComplexity(game.complexity, "未提供"),
       玩家評分: game.rating ? String(game.rating) : "未提供",
-      收藏筆記: game.comment?.trim() || "未提供",
+      收藏筆記: decodeHtmlEntities(game.comment).trim() || "未提供",
     },
   };
 }

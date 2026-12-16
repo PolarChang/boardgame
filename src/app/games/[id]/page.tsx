@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCollectionGames } from "@/lib/collection-games";
 import { parseDesigners } from "@/lib/designer";
+import { decodeHtmlEntities, formatComplexity } from "@/lib/game-display";
 import GameRulesEntry from "@/components/GameRulesEntry";
 import GamePlayRecords from "@/components/GamePlayRecords";
 import SpotifyMusicRecommendation from "@/components/SpotifyMusicRecommendation";
@@ -21,15 +22,18 @@ export async function generateMetadata({
   if (!game) {
     return { title: "找不到遊戲 · 桌遊拾間" };
   }
-  const primaryName = game.chineseName?.trim() || game.name;
+  const englishName = decodeHtmlEntities(game.name);
+  const chineseName = decodeHtmlEntities(game.chineseName).trim();
+  const primaryName = chineseName || englishName;
   const title =
-    game.chineseName?.trim() && game.chineseName.trim() !== game.name
-      ? `${game.chineseName.trim()}（${game.name}）· 桌遊拾間`
+    chineseName && chineseName !== englishName
+      ? `${chineseName}（${englishName}）· 桌遊拾間`
       : `${primaryName} · 桌遊拾間`;
+  const complexityText = formatComplexity(game.complexity, "");
   const summaryParts = [
     game.minPlayers && game.maxPlayers ? `${game.minPlayers}–${game.maxPlayers} 人` : null,
     game.playTime ? `${game.playTime} 分鐘` : null,
-    game.complexity ? `難度 ${game.complexity.toFixed(1)}` : null,
+    complexityText ? `難度 ${complexityText}` : null,
     parseDesigners(game.designer).length ? `作者：${parseDesigners(game.designer).join("、")}` : null,
   ].filter(Boolean);
   const description =
@@ -57,20 +61,22 @@ export default async function GamePage({ params, searchParams }: { params: Promi
   if (!games) return <main className="mx-auto max-w-4xl p-8"><h1>暫時無法讀取遊戲</h1><Link href={collectionHref}>返回收藏重試</Link></main>;
   const game = games.find(item => item.pageId === id);
   if (!game) notFound();
+  const englishName = decodeHtmlEntities(game.name);
+  const chineseName = decodeHtmlEntities(game.chineseName).trim();
   return <main className="mx-auto max-w-4xl px-6 py-10">
     <Link href={collectionHref} className="underline">返回收藏</Link>
     <article className="my-8 grid gap-8 border-y border-grid-line py-8 sm:grid-cols-[1fr_2fr]">
       {game.image && <Image width={480} height={480} sizes="(max-width: 640px) 90vw, 280px" src={game.image} alt="" className="aspect-square w-full object-contain" />}
-      <div><h1 className="font-heading text-4xl">{game.chineseName || game.name}</h1>
-        {game.chineseName && <p className="mt-2 text-ink-light">{game.name}</p>}
+      <div><h1 className="font-heading text-4xl">{chineseName || englishName}</h1>
+        {chineseName && <p className="mt-2 text-ink-light">{englishName}</p>}
         <dl className="my-6 flex flex-wrap gap-6">{Object.entries({
           人數: game.minPlayers && game.maxPlayers ? `${game.minPlayers}–${game.maxPlayers} 人` : "待補",
           時間: game.playTime ? `${game.playTime} 分鐘` : "待補",
-          難度: game.complexity || "待補",
+          難度: formatComplexity(game.complexity, "待補"),
         }).map(([label,value]) => <div key={label}><dt>{label}</dt><dd className="font-semibold">{value}</dd></div>)}</dl>
-        <h2 className="text-xl">遊戲介紹</h2><p className="my-3 whitespace-pre-line">{game.description || "尚未收錄遊戲介紹。"}</p>
+        <h2 className="text-xl">遊戲介紹</h2><p className="my-3 whitespace-pre-line">{decodeHtmlEntities(game.description) || "尚未收錄遊戲介紹。"}</p>
         {!game.description && game.bggId > 0 && <a className="inline-block py-2 underline" href={`https://boardgamegeek.com/boardgame/${game.bggId}`}>閱讀 BoardGameGeek 遊戲介紹</a>}
-        {game.comment?.trim() && <section className="my-5"><h2 className="text-xl">收藏筆記</h2><p className="mt-2 whitespace-pre-line">{game.comment}</p></section>}
+        {game.comment?.trim() && <section className="my-5"><h2 className="text-xl">收藏筆記</h2><p className="mt-2 whitespace-pre-line">{decodeHtmlEntities(game.comment)}</p></section>}
         {parseDesigners(game.designer).length > 0 && (
           <p className="my-2">
             作者 ·{" "}

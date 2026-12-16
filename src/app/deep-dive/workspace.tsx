@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import RadarFreeParser from "@/components/RadarFreeParser";
+import { getCollectionAdmin } from "@/lib/collection-admin";
 import { claims, clock, excerpts, games, source } from "@/lib/overseas-radar";
 
 type Item = { game: string; kind: string; body: string; url: string; id: string };
@@ -27,10 +28,29 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState("");
   const [report, setReport] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const adminCheckVersion = useRef(0);
   useEffect(() => {
     function refresh() { try { setItems(read()); } catch { setMessage("本機儲存無法讀取，公開範例仍可使用。"); } }
-    refresh(); window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
+    function syncAdmin() {
+      const version = ++adminCheckVersion.current;
+      void getCollectionAdmin()
+        .then(active => { if (version === adminCheckVersion.current) setIsAdmin(active); })
+        .catch(() => { if (version === adminCheckVersion.current) setIsAdmin(false); });
+    }
+    function onVisibility() {
+      if (document.visibilityState === "visible") syncAdmin();
+    }
+    refresh();
+    syncAdmin();
+    window.addEventListener("storage", refresh);
+    window.addEventListener("focus", syncAdmin);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus", syncAdmin);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
   const names = [...new Set([...games.map(g => g.name), ...items.map(i => i.game), game])];
   const matches = names.filter(name => name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -102,7 +122,7 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
       {c.links.map(link => <a className="mr-3 inline-block py-1 underline" key={link} href={link}>{link.includes("boardgamegeek") ? "BGG 遊戲頁" : "影片 "+clock(source(link).at)}</a>)}</section>)}
     <section><h3 className="font-bold">待確認</h3><p>{game === "Timespan" ? "試玩時，並行行動會讓自己的團更投入嗎？" : "尚缺可核對的規則、評測與適團證據。"}</p></section>
     <details><summary>來源索引（{grouped.size} 個獨立來源）</summary>{Array.from(grouped, ([id, links]) => <p key={id} className="break-words">{id} {links.map(l => <a className="mr-2 underline" key={l} href={l}>開啟{source(l).at ? " "+clock(source(l).at) : "來源"}</a>)}</p>)}</details>
-    <RadarFreeParser onImportDraft={importFreeDraft} />
+    {isAdmin && <RadarFreeParser onImportDraft={importFreeDraft} />}
     <section className="space-y-3 rounded-lg border border-grid-line p-4">
       <h3 className="text-xl font-bold">我的資料</h3><p>只存在此瀏覽器，不跨裝置。公開輸出只含公開範例與來源書籤。</p>
       <label className="block">新增類別<select className={field} value={kind} onChange={e => { setKind(e.target.value); clearDraft(); setMessage(""); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></label>
@@ -121,7 +141,7 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
       {local.map(i => <details key={i.id}><summary>{i.kind} · {i.url || "使用者筆記"}</summary><p className="whitespace-pre-wrap break-words">{i.body || i.url}</p><button className={button} onClick={() => remove(i.id)}>刪除此筆</button></details>)}
       {items.length > 0 && <button className={button} onClick={() => { if (confirm("清除所有遊戲在此瀏覽器的書籤與私人筆記？")) remove(); }}>清除所有本機資料</button>}
     </section>
-    <details><summary>本機模型與手動整理</summary><p>本頁採手動整理，不呼叫模型或付費服務。已安裝本機模型的編輯者，可執行 scripts/radar-edit.py，將結果匯入「字幕摘記」。模型未啟動時仍可直接貼入內容。</p></details>
+    {isAdmin && <details><summary>本機模型與手動整理</summary><p>本頁採手動整理，不呼叫模型或付費服務。已安裝本機模型的編輯者，可執行 scripts/radar-edit.py，將結果匯入「字幕摘記」。模型未啟動時仍可直接貼入內容。</p></details>}
     <button className={button} onClick={() => setReport(!report)}>預覽公開報告</button>
     {report && <section><pre className="whitespace-pre-wrap break-words">{text}</pre><button className={button} onClick={() => {
       const href = URL.createObjectURL(new Blob([text], {type:"text/plain;charset=utf-8"}));

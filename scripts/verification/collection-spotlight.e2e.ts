@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Hero multi-game spotlight sits above search, switches dimensions, applies filters, and fits desktop & mobile viewports", async ({ page }) => {
+test("Multi-game spotlight sits below search & game list, switches dimensions, applies filters, and fits desktop & mobile viewports", async ({ page }) => {
   await page.goto("/");
 
   const spotlight = page.getByRole("region", { name: "精選桌遊" });
@@ -8,12 +8,12 @@ test("Hero multi-game spotlight sits above search, switches dimensions, applies 
   await expect(spotlight).toBeVisible();
   await expect(search).toBeVisible();
 
-  // Positioned as Hero above the search control bar
+  // Positioned below the search control bar so search & catalog appear first (Plane #29)
   const spotlightBox = await spotlight.boundingBox();
   const searchBox = await search.boundingBox();
   expect(spotlightBox).not.toBeNull();
   expect(searchBox).not.toBeNull();
-  expect(spotlightBox!.y + spotlightBox!.height).toBeLessThanOrEqual(searchBox!.y + 4);
+  expect(spotlightBox!.y).toBeGreaterThanOrEqual(searchBox!.y + searchBox!.height);
 
   // First slide (輕鬆入門) shows multiple game cards (4 matching fixture games)
   const shelf = spotlight.locator(".collection-spotlight-shelf");

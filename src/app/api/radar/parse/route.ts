@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
+import { hasCollectionSession } from "@/lib/collection-session";
 import { readPipelineConfigFromEnv, startRadarParse } from "@/lib/overseas-radar-pipeline";
 
 export async function POST(request: Request) {
+  if (!(await hasCollectionSession(request))) {
+    return NextResponse.json(
+      { error: "僅限管理員使用解析工具。" },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } }
+    );
+  }
   let body: unknown;
   try {
     body = await request.json();

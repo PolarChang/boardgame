@@ -47,6 +47,7 @@ export default defineConfig({
         "plane21-qa-setup.e2e.ts",
         "plane24-reader-ux.e2e.ts",
         "plane25-beginner-guide.e2e.ts",
+        "plane26-29.e2e.ts",
         "site-search.e2e.ts",
         "theme-navigation.e2e.ts",
       ],

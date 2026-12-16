@@ -29,8 +29,8 @@ test("從主導覽走完雷達、深挖、去重與私人資料隔離", async ({
   await expect(page.locator("pre")).not.toContainText(sentinel);
   await expect(page.locator("pre")).toContainText("t=111s");
   expect(requests.join(" ")).not.toContain(sentinel);
-  await page.getByText("本機模型與手動整理").click();
-  await expect(page.getByText(/模型未啟動時仍可/)).toBeVisible();
+  await expect(page.getByText("本機模型與手動整理")).toHaveCount(0);
+  await expect(page.getByText("貼上 YouTube 網址整理草稿")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", {name:"刪除此筆"}).click();
   await page.reload();

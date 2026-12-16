@@ -1,4 +1,5 @@
 import type { CollectionSortBy, NotionGame } from "./types";
+import { decodeHtmlEntities, parseValidBestPlayers } from "./game-display";
 
 export const VALID_SORT_OPTIONS: readonly CollectionSortBy[] = [
   "rating_desc",
@@ -40,35 +41,31 @@ export function clampWeightRange(
 /**
  * Check whether a game's `bestPlayers` string (e.g. "2", "2-4", "2,3,4", "5+")
  * matches the selected playerCount (1..4, or 5 representing "5+").
+ * Values outside `[minPlayers, maxPlayers]` (when provided) are discarded.
  * Returns true if bestPlayers is blank so the game can be surfaced under "資料不足，可能符合".
  */
 export function matchesBestPlayers(
   bestPlayers: string | undefined,
-  playerCount: number
+  playerCount: number,
+  minPlayers?: number,
+  maxPlayers?: number
 ): boolean {
   const raw = bestPlayers?.trim() ?? "";
   if (!raw) return true;
 
-  return raw.split(",").some((part) => {
-    const token = part.trim();
-    if (!token) return false;
+  const parsed = parseValidBestPlayers(raw, minPlayers, maxPlayers);
+  if (!parsed) return false;
 
-    const plusMatch = /^(\d+)\+$/.exec(token);
-    if (plusMatch) {
-      const base = Number(plusMatch[1]);
-      return playerCount === 5 ? true : playerCount >= base;
+  if (parsed.plusFrom !== null) {
+    if (playerCount === 5 || playerCount >= parsed.plusFrom) {
+      return true;
     }
+  }
 
-    const segments = token.split(/[-–]/).map((s) => Number(s.trim()));
-    const low = segments[0];
-    const high = segments.length > 1 ? segments[1] : low;
-    if (!Number.isFinite(low) || !Number.isFinite(high)) return false;
-
-    if (playerCount === 5) {
-      return high >= 5;
-    }
-    return low <= playerCount && playerCount <= high;
-  });
+  if (playerCount === 5) {
+    return parsed.numbers.some((n) => n >= 5);
+  }
+  return parsed.numbers.includes(playerCount);
 }
 
 /**
@@ -85,8 +82,8 @@ export function matchesComplexityRange(
 }
 
 function displayTitle(game: NotionGame): string {
-  const zh = game.chineseName?.trim();
-  return zh || game.name;
+  const zh = decodeHtmlEntities(game.chineseName).trim();
+  return zh || decodeHtmlEntities(game.name);
 }
 
 export function compareCollectionGames(

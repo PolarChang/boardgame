@@ -1,6 +1,7 @@
 import { Client } from "@notionhq/client";
 import type { PageObjectResponse } from "@notionhq/client/build/src/api-endpoints";
 import type { NotionGame, Player, PlayRecord, PlayLog, PlayLogPlayer } from "./types";
+import { decodeHtmlEntities } from "./game-display";
 import { getCached, getOrFetchCached, setCache, invalidateCache } from "./notion-cache";
 
 let notionClient: Client | null = null;
@@ -123,11 +124,11 @@ function parseNotionPage(page: PageObjectResponse): NotionGame | null {
   const props = page.properties;
 
   const bggId = extractNumber(props["BGG ID"]);
-  const name = extractTitle(props["Game Title"]);
-  const chineseName = extractTitleOrRichText(props["Chinese Name"]);
-  const designer = extractTitleOrRichText(props.Designer ?? props["Designer"]);
-  const publisher = extractTitleOrRichText(props.Publisher ?? props["Publisher"]);
-  const comment = extractTitleOrRichText(props.Comment ?? props["Comment"]);
+  const name = decodeHtmlEntities(extractTitle(props["Game Title"]));
+  const chineseName = decodeHtmlEntities(extractTitleOrRichText(props["Chinese Name"]));
+  const designer = decodeHtmlEntities(extractTitleOrRichText(props.Designer ?? props["Designer"]));
+  const publisher = decodeHtmlEntities(extractTitleOrRichText(props.Publisher ?? props["Publisher"]));
+  const comment = decodeHtmlEntities(extractTitleOrRichText(props.Comment ?? props["Comment"]));
 
   const rawType = extractSelect(props["Type"]);
   const type =
@@ -163,7 +164,7 @@ function parseNotionPage(page: PageObjectResponse): NotionGame | null {
     bggLink: extractUrl(props["BGG Link"]),
     mechanics: extractMultiSelect(props["Mechanics"]),
     playFeel: extractMultiSelect(props["Play Feel"]),
-    description: extractRichText(props["Description"]),
+    description: decodeHtmlEntities(extractRichText(props["Description"])),
     scoreFields: extractMultiSelect(props["Score Fields"]),
     victoryConditions: extractMultiSelect(props["Victory Conditions"]),
   };

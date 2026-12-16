@@ -20,6 +20,7 @@ import type { ViewMode } from "./ViewToggle";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { getCollectionAdmin, lockCollectionAdmin, verifyCollectionAdmin } from "@/lib/collection-admin";
 import { parseDesigners } from "@/lib/designer";
+import { decodeHtmlEntities, formatBestPlayers, formatComplexity } from "@/lib/game-display";
 import {
   clampWeightRange,
   compareCollectionGames,
@@ -172,9 +173,9 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     const searchLower = searchTerm.toLowerCase();
     return initialGames.filter((game) => {
       return (
-        (game.chineseName ?? "").toLowerCase().includes(searchLower) ||
-        game.name.toLowerCase().includes(searchLower) ||
-        (game.designer ?? "").toLowerCase().includes(searchLower)
+        decodeHtmlEntities(game.chineseName).toLowerCase().includes(searchLower) ||
+        decodeHtmlEntities(game.name).toLowerCase().includes(searchLower) ||
+        decodeHtmlEntities(game.designer).toLowerCase().includes(searchLower)
       );
     });
   }, [initialGames, searchTerm]);
@@ -293,7 +294,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
 
       // Best player count toggle: only show games where playerCount is in bestPlayers
       if (bestPlayerCountOnly && playerCount !== null) {
-        if (!matchesBestPlayers(game.bestPlayers, playerCount)) return false;
+        if (!matchesBestPlayers(game.bestPlayers, playerCount, game.minPlayers, game.maxPlayers)) return false;
       }
 
       return true;
@@ -364,7 +365,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
   function missing(game: NotionGame) {
     return [
       effective.playerCount && (!game.minPlayers || !game.maxPlayers) && "人數",
-      effective.playerCount && effective.bestPlayerCountOnly && !game.bestPlayers && "最佳人數",
+      effective.playerCount && effective.bestPlayerCountOnly && !formatBestPlayers(game.bestPlayers, game.minPlayers, game.maxPlayers) && "最佳人數",
       effective.maxPlayTime < 9999 && !game.playTime && "時間",
       (effective.minWeight > 1 || effective.maxWeight < 5) && !game.complexity && "難度",
       effective.mechanic && !game.mechanics?.length && "遊戲機制",
@@ -433,87 +434,6 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
               策略桌遊聚會
             </a>
             {isAdmin && <a href="/meet/index.html?manage=1" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold">團務後台</a>}
-            <button
-              type="button"
-              disabled={adminChecking}
-              onClick={async () => {
-                if (isAdmin) {
-                  ++adminAuthRequest.current;
-                  setLockError("");
-                  setAdminChecking(true);
-                  try {
-                    await lockCollectionAdmin();
-                    setIsAdmin(false);
-                    setAddGameError("");
-                  } catch {
-                    setLockError("無法登出管理登入，請稍後重試。");
-                  } finally { setAdminChecking(false); }
-                  return;
-                }
-                setLoginError("");
-                adminDialog.current?.showModal();
-              }}
-              className="collection-admin gap-2 px-2 text-sm text-ink-muted hover:text-ink transition-colors"
-            >
-              <LockKeyhole size={18} aria-hidden="true" />
-              {isAdmin ? "鎖定" : "管理員登入"}
-            </button>
-            {lockError && <p role="alert" className="text-sm text-wax-red">{lockError}</p>}
-            <dialog
-              ref={adminDialog}
-              aria-labelledby="collection-login-title"
-              className="card-euro m-auto w-[min(90vw,24rem)] rounded-lg p-5 backdrop:bg-black/40"
-              onCancel={event => { if (adminChecking) event.preventDefault(); }}
-              onClose={() => {
-                ++adminAuthRequest.current;
-                setAdminChecking(false);
-                setLoginPassword("");
-                setLoginError("");
-              }}
-            >
-              <form onSubmit={async event => {
-                event.preventDefault();
-                if (!loginPassword || adminChecking) return;
-                const version = ++adminAuthRequest.current;
-                setAdminChecking(true);
-                setLoginError("");
-                try {
-                  const valid = await verifyCollectionAdmin(loginPassword);
-                  if (version !== adminAuthRequest.current) return;
-                  if (!valid) {
-                    setLoginError("管理密碼不正確，請重新輸入。");
-                    return;
-                  }
-                  setIsAdmin(true);
-                  adminDialog.current?.close();
-                } catch {
-                  if (version === adminAuthRequest.current) setLoginError("無法完成管理登入，請稍後重試。");
-                } finally {
-                  if (version === adminAuthRequest.current) setAdminChecking(false);
-                }
-              }}>
-                <h2 id="collection-login-title" className="text-xl font-semibold">管理員登入</h2>
-                <p className="mt-2 text-sm text-ink-muted">登入後可管理桌遊、戰績、團務與規則庫。此瀏覽器會保留登入 30 天。</p>
-                <label className="mt-4 block text-sm">
-                  管理員密碼
-                  <input
-                    className="input-euro mt-2 min-h-11 w-full rounded-lg px-3"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={loginPassword}
-                    onChange={event => setLoginPassword(event.target.value)}
-                  />
-                </label>
-                {loginError && <p className="mt-3 text-sm text-wax-red" role="alert">{loginError}</p>}
-                <div className="mt-4 flex justify-end gap-3">
-                  <button type="button" className="btn-euro min-h-11 rounded-lg px-3" disabled={adminChecking} onClick={() => adminDialog.current?.close()}>取消</button>
-                  <button type="submit" className="btn-euro-primary min-h-11 rounded-lg px-3" disabled={adminChecking}>
-                    {adminChecking ? "驗證中…" : "登入"}
-                  </button>
-                </div>
-              </form>
-            </dialog>
           </div>
         </div>
         {isAdmin && (
@@ -569,14 +489,6 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
           </form>
         )}
       </header>
-
-      <CollectionSpotlight
-        key={JSON.stringify(spotlightItems)}
-        games={initialGames}
-        items={spotlightItems}
-        collectionSearch={collectionSearch}
-        onApply={applySpotlight}
-      />
 
       {/* Sticky Control Bar: Search + View Toggle */}
       <div className="collection-controls sticky top-0 z-30 border-b border-grid-line bg-parchment-light/95 backdrop-blur-sm">
@@ -702,6 +614,105 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
         })}</div>
       )}
 
+      {/* Spotlight moved below game list so search & catalog appear above the fold */}
+      <CollectionSpotlight
+        key={JSON.stringify(spotlightItems)}
+        games={initialGames}
+        items={spotlightItems}
+        collectionSearch={collectionSearch}
+        onApply={applySpotlight}
+      />
+
+      {/* Low-profile footer admin entry */}
+      <footer className="border-t border-grid-line bg-parchment-light/60 px-6 py-4">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
+          <span>桌遊拾間 · 私人館藏與聚會索引</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={adminChecking}
+              onClick={async () => {
+                if (isAdmin) {
+                  ++adminAuthRequest.current;
+                  setLockError("");
+                  setAdminChecking(true);
+                  try {
+                    await lockCollectionAdmin();
+                    setIsAdmin(false);
+                    setAddGameError("");
+                  } catch {
+                    setLockError("無法登出管理登入，請稍後重試。");
+                  } finally { setAdminChecking(false); }
+                  return;
+                }
+                setLoginError("");
+                adminDialog.current?.showModal();
+              }}
+              className="collection-admin inline-flex min-h-11 items-center gap-1.5 px-2 text-xs text-ink-muted hover:text-ink transition-colors"
+            >
+              <LockKeyhole size={14} aria-hidden="true" />
+              {isAdmin ? "鎖定" : "管理員登入"}
+            </button>
+            {lockError && <p role="alert" className="text-xs text-wax-red">{lockError}</p>}
+          </div>
+        </div>
+        <dialog
+          ref={adminDialog}
+          aria-labelledby="collection-login-title"
+          className="card-euro m-auto w-[min(90vw,24rem)] rounded-lg p-5 backdrop:bg-black/40"
+          onCancel={event => { if (adminChecking) event.preventDefault(); }}
+          onClose={() => {
+            ++adminAuthRequest.current;
+            setAdminChecking(false);
+            setLoginPassword("");
+            setLoginError("");
+          }}
+        >
+          <form onSubmit={async event => {
+            event.preventDefault();
+            if (!loginPassword || adminChecking) return;
+            const version = ++adminAuthRequest.current;
+            setAdminChecking(true);
+            setLoginError("");
+            try {
+              const valid = await verifyCollectionAdmin(loginPassword);
+              if (version !== adminAuthRequest.current) return;
+              if (!valid) {
+                setLoginError("管理密碼不正確，請重新輸入。");
+                return;
+              }
+              setIsAdmin(true);
+              adminDialog.current?.close();
+            } catch {
+              if (version === adminAuthRequest.current) setLoginError("無法完成管理登入，請稍後重試。");
+            } finally {
+              if (version === adminAuthRequest.current) setAdminChecking(false);
+            }
+          }}>
+            <h2 id="collection-login-title" className="text-xl font-semibold">管理員登入</h2>
+            <p className="mt-2 text-sm text-ink-muted">登入後可管理桌遊、戰績、團務與規則庫。此瀏覽器會保留登入 30 天。</p>
+            <label className="mt-4 block text-sm">
+              管理員密碼
+              <input
+                className="input-euro mt-2 min-h-11 w-full rounded-lg px-3"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={loginPassword}
+                onChange={event => setLoginPassword(event.target.value)}
+              />
+            </label>
+            {loginError && <p className="mt-3 text-sm text-wax-red" role="alert">{loginError}</p>}
+            <div className="mt-4 flex justify-end gap-3">
+              <button type="button" className="btn-euro min-h-11 rounded-lg px-3" disabled={adminChecking} onClick={() => adminDialog.current?.close()}>取消</button>
+              <button type="submit" className="btn-euro-primary min-h-11 rounded-lg px-3" disabled={adminChecking}>
+                {adminChecking ? "驗證中…" : "登入"}
+              </button>
+            </div>
+          </form>
+        </dialog>
+      </footer>
+
       {/* Scroll to top */}
       {showScrollTop ? (
         <button
@@ -739,9 +750,9 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
                 />
               </div>
             )}
-            <h2 className="font-heading text-xl font-bold text-ink">{pickedGame.chineseName || pickedGame.name}</h2>
+            <h2 className="font-heading text-xl font-bold text-ink">{decodeHtmlEntities(pickedGame.chineseName) || decodeHtmlEntities(pickedGame.name)}</h2>
             {pickedGame.chineseName && (
-              <p className="mt-1 text-sm text-ink-muted">{pickedGame.name}</p>
+              <p className="mt-1 text-sm text-ink-muted">{decodeHtmlEntities(pickedGame.name)}</p>
             )}
             <div className="mt-4 flex flex-wrap gap-3 text-sm text-ink-light">
               {pickedGame.minPlayers > 0 && pickedGame.maxPlayers > 0 && (
@@ -752,8 +763,8 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
               {pickedGame.playTime ? (
                 <span className="rounded-full border border-grid-line bg-parchment px-2.5 py-1">⏱ {pickedGame.playTime}分</span>
               ) : null}
-              {pickedGame.complexity ? (
-                <span className="rounded-full border border-grid-line bg-parchment px-2.5 py-1">⚖ {pickedGame.complexity.toFixed(1)}</span>
+              {formatComplexity(pickedGame.complexity, "") ? (
+                <span className="rounded-full border border-grid-line bg-parchment px-2.5 py-1">⚖ {formatComplexity(pickedGame.complexity, "")}</span>
               ) : null}
               {pickedGame.rating ? (
                 <span className="rounded-full border border-grid-line bg-parchment px-2.5 py-1">⭐ {pickedGame.rating.toFixed(1)}</span>

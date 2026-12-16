@@ -1,10 +1,17 @@
 import { NextResponse } from "next/server";
+import { hasCollectionSession } from "@/lib/collection-session";
 import { pollLocalRelayJob, readPipelineConfigFromEnv } from "@/lib/overseas-radar-pipeline";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ jobId: string }> }
 ) {
+  if (!(await hasCollectionSession(request))) {
+    return NextResponse.json(
+      { error: "僅限管理員查詢解析進度。" },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } }
+    );
+  }
   const { jobId } = await context.params;
   if (!jobId || !/^[\w-]{4,64}$/.test(jobId)) {
     return NextResponse.json(

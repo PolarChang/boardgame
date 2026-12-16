@@ -58,6 +58,21 @@ describe("collection-filters", () => {
     expect(matchesBestPlayers("", 4)).toBe(true);
   });
 
+  it("excludes out-of-range bestPlayers when playable range is provided while keeping valid solo control group", () => {
+    // Out-of-range bestPlayers="1" on 3-8 / 4-12 / 2-5 games must never match 1-player best
+    expect(matchesBestPlayers("1", 1, 3, 8)).toBe(false);
+    expect(matchesBestPlayers("1", 1, 4, 12)).toBe(false);
+    expect(matchesBestPlayers("1", 1, 2, 5)).toBe(false);
+    expect(matchesBestPlayers("1", 4, 3, 8)).toBe(false);
+    // Valid solo control group: Mage Knight (1-4 players, best 1)
+    expect(matchesBestPlayers("1", 1, 1, 4)).toBe(true);
+    // Partial out-of-range keeps valid values only
+    expect(matchesBestPlayers("1,3", 1, 2, 4)).toBe(false);
+    expect(matchesBestPlayers("1,3", 3, 2, 4)).toBe(true);
+    // Blank still surfaces under missing-data group
+    expect(matchesBestPlayers("", 1, 1, 4)).toBe(true);
+  });
+
   it("matches complexity range with inclusive boundaries and keeps missing complexity", () => {
     expect(matchesComplexityRange(2.5, 1.0, 2.5)).toBe(true);
     expect(matchesComplexityRange(2.6, 1.0, 2.5)).toBe(false);

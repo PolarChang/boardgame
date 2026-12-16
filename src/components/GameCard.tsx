@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { decodeHtmlEntities, formatBestPlayers, formatComplexity } from "@/lib/game-display";
 import type { NotionGame } from "@/lib/types";
 import type { ViewMode } from "./ViewToggle";
 
@@ -11,39 +12,16 @@ interface GameCardProps {
   collectionSearch?: string;
 }
 
-/** Format bestPlayers for display, e.g. "2,3" → "2–3人", "4" → "4人" */
-function formatBestPlayers(raw: string): string | null {
-  if (!raw || raw.trim() === "") return null;
-  const trimmed = raw.trim();
-  // Check if it's a range like "2-4"
-  if (/^\d+-\d+$/.test(trimmed)) {
-    return trimmed.replace("-", "–") + "人";
-  }
-  // Comma-separated list like "2,3,4"
-  if (trimmed.includes(",")) {
-    const parts = trimmed.split(",").map(s => s.trim()).filter(Boolean);
-    if (parts.length === 0) return null;
-    // For consecutive ranges like "2,3,4" compact to "2–4人"
-    const nums = parts.map(Number).sort((a, b) => a - b);
-    const isConsecutive = nums.every((n, i, arr) => i === 0 || n === arr[i - 1] + 1);
-    if (isConsecutive && nums.length > 1) {
-      return `${nums[0]}–${nums[nums.length - 1]}人`;
-    }
-    // For non-consecutive like "2,4" show as individual
-    return parts.join("、") + "人";
-  }
-  // Single number
-  return trimmed + "人";
-}
-
 export default function GameCard({ game, collectionSearch, mode = "card" }: GameCardProps) {
-  const trimmedChineseName = (game.chineseName ?? "").trim();
+  const decodedEnglishName = decodeHtmlEntities(game.name);
+  const trimmedChineseName = decodeHtmlEntities(game.chineseName).trim();
   const hasChineseName = trimmedChineseName.length > 0;
-  const primaryName = hasChineseName ? trimmedChineseName : game.name;
+  const primaryName = hasChineseName ? trimmedChineseName : decodedEnglishName;
 
   const href = `/games/${encodeURIComponent(game.pageId)}${collectionSearch ? "?" + collectionSearch : ""}`;
   const players = game.minPlayers && game.maxPlayers ? `${game.minPlayers}–${game.maxPlayers} 人` : "人數待補";
-  const bestPlayersDisplay = formatBestPlayers(game.bestPlayers);
+  const bestPlayersDisplay = formatBestPlayers(game.bestPlayers, game.minPlayers, game.maxPlayers);
+  const complexityDisplay = formatComplexity(game.complexity, "-");
 
   // --- Card Mode (default, single-column large card) ---
   if (mode === "card") {
@@ -74,7 +52,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
               )}
             </div>
             <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-[#1a1512]/85 px-2 py-1">
-              <span className="text-[10px] font-bold text-[#f2d797]">{game.complexity > 0 ? game.complexity.toFixed(1) : '-'}</span>
+              <span className="text-[10px] font-bold text-[#f2d797]">{complexityDisplay}</span>
             </div>
           </Link>
 
@@ -84,7 +62,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
                 <Link href={href}>{primaryName}</Link>
               </h2>
               {hasChineseName && (
-                <p className="mt-0.5 text-xs text-ink-muted">{game.name}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">{decodedEnglishName}</p>
               )}
             </div>
 
@@ -139,7 +117,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
               </div>
             )}
             <div className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-[#1a1512]/85 px-1.5 py-0.5">
-              <span className="text-[9px] font-bold text-[#f2d797]">{game.complexity > 0 ? game.complexity.toFixed(1) : '-'}</span>
+              <span className="text-[9px] font-bold text-[#f2d797]">{complexityDisplay}</span>
             </div>
           </Link>
 
@@ -148,7 +126,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
               <Link href={href}>{primaryName}</Link>
             </h2>
             {hasChineseName && (
-              <p className="truncate text-[10px] text-ink-muted">{game.name}</p>
+              <p className="truncate text-[10px] text-ink-muted">{decodedEnglishName}</p>
             )}
             <div className="mt-auto flex flex-wrap gap-1 pt-1">
               <span className="rounded-full border border-grid-line bg-parchment px-1.5 py-0.5 text-[9px] font-medium text-ink-light">
@@ -204,7 +182,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
             )}
           </div>
           {hasChineseName && (
-            <p className="truncate text-[11px] text-ink-muted">{game.name}</p>
+            <p className="truncate text-[11px] text-ink-muted">{decodedEnglishName}</p>
           )}
         </div>
 
@@ -220,7 +198,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
             </span>
           )}
           <span className="whitespace-nowrap rounded-full border border-grid-line bg-parchment px-2 py-0.5">
-            ⚖ {game.complexity > 0 ? game.complexity.toFixed(1) : '-'}
+            ⚖ {complexityDisplay}
           </span>
         </div>
       </Link>
