@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import net from "node:net";
-import { games, release, sourceHtml } from "./fixtures.mjs";
+import { games, picksData, release, sourceHtml } from "./fixtures.mjs";
 import { qaQuestion, qaAnswer, qaRelease, qaSourceHtml } from "./qa-fixture.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -37,13 +37,20 @@ for (const file of ["package.json", "package-lock.json", "scripts/verification/f
 await writeFile(join(snapshot, "package.json"), JSON.stringify({ private: true }));
 await writeFile(join(snapshot, "next.config.mjs"), `export default { devIndicators: false, experimental: { externalDir: true }, turbopack: { root: ${JSON.stringify(root)} } };`);
 // Keep the real Home logic; swap only its external data adapter.
-for (const path of ["src/app/page.tsx", "src/app/games/[id]/page.tsx"]) {
+for (const path of ["src/app/page.tsx", "src/app/games/[id]/page.tsx", "src/app/picks/page.tsx"]) {
   const file = join(snapshot, path);
   const page = await readFile(file, "utf8");
-  if (!page.includes('from "@/lib/collection-games"')) throw new Error("Collection adapter changed");
-  await writeFile(file, page.replace('from "@/lib/collection-games"', 'from "@/lib/verification-data"'));
+  const collectionImport = /from ["']@\/lib\/collection-games["']/;
+  if (!collectionImport.test(page)) throw new Error(`Collection adapter changed in ${path}`);
+  let nextPage = page.replace(collectionImport, 'from "@/lib/verification-data"');
+  if (path === "src/app/picks/page.tsx") {
+    const picksImport = /from ["']@\/lib\/picks-source["']/;
+    if (!picksImport.test(nextPage)) throw new Error("Picks adapter changed");
+    nextPage = nextPage.replace(picksImport, 'from "@/lib/verification-data"');
+  }
+  await writeFile(file, nextPage);
 }
-await writeFile(join(snapshot, "src/lib/verification-data.ts"), `export async function getCollectionGames() { return ${JSON.stringify(games)}; }`);
+await writeFile(join(snapshot, "src/lib/verification-data.ts"), `export async function getCollectionGames() { return ${JSON.stringify(games)}; }\nexport async function getPicks() { return ${JSON.stringify(picksData)}; }`);
 // Avoid font downloads; retain the real layout, navigation and CSS. Not a typography test.
 let layout = await readFile(join(snapshot, "src/app/layout.tsx"), "utf8");
 layout = layout.replace(/^import .* from "next\/font\/google";\r?\n/m, "");
