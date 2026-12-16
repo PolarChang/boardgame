@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import DashboardClient from "./page";
+import DashboardClient from "./DashboardClient";
 import type { PlayLog } from "@/lib/types";
 
 const remote: PlayLog = { id: "remote", gameId: "brass", gameName: "Brass", date: "2026-11-18", durationMinutes: 120, location: "桌遊店", players: [{ name: "小林", score: 90, isWinner: true }] };

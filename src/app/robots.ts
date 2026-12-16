@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site-discovery";
 
 const DISALLOWED_PATHS = ["/api/", "/knowledge/admin"];
 
@@ -21,5 +22,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: DISALLOWED_PATHS,
       },
     ],
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

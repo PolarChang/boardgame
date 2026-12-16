@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import KnowledgeTemplatePage from "./page";
+import KnowledgeTemplatePage from "./KnowledgeGameClient";
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ gameId: "bgg-1" }) }));
 
