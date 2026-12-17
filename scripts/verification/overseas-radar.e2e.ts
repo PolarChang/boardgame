@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test.use({ launchOptions: process.env.RADAR_CHROMIUM ? { executablePath: process.env.RADAR_CHROMIUM } : {} });
 test("從主導覽走完雷達、深挖、去重與私人資料隔離", async ({page}, info) => {
+  await page.route("**/api/collection/session", route => route.fulfill({ json: { authenticated: true } }));
   await page.goto("/");
   await page.getByRole("link", {name:"海外雷達"}).click();
   await expect(page.getByRole("heading", {name:"60 秒快讀"})).toBeVisible();
@@ -29,8 +30,8 @@ test("從主導覽走完雷達、深挖、去重與私人資料隔離", async ({
   await expect(page.locator("pre")).not.toContainText(sentinel);
   await expect(page.locator("pre")).toContainText("t=111s");
   expect(requests.join(" ")).not.toContain(sentinel);
-  await expect(page.getByText("本機模型與手動整理")).toHaveCount(0);
-  await expect(page.getByText("貼上 YouTube 網址整理草稿")).toHaveCount(0);
+  await expect(page.getByText("本機模型與手動整理")).toBeVisible();
+  await expect(page.getByText("貼上 YouTube 網址整理草稿")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", {name:"刪除此筆"}).click();
   await page.reload();

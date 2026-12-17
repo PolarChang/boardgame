@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site-discovery";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_TITLE_TEMPLATE } from "@/lib/site-metadata";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import SiteNavigation from "@/components/SiteNavigation";
@@ -34,9 +36,11 @@ const notoSansTC = Noto_Sans_TC({
 });
 
 export const metadata: Metadata = {
-  title: "桌遊拾間 · 找到下一場好遊戲",
-  description:
-    "BoardGameGeek collection showcase and tracker — Premium Euro-Classic Edition",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: SITE_TITLE_TEMPLATE },
+  description: SITE_DESCRIPTION,
+  openGraph: { type: "website", locale: "zh_TW", siteName: SITE_NAME },
+  twitter: { card: "summary_large_image", images: ["/opengraph-image"] },
 };
 
 export default function RootLayout({

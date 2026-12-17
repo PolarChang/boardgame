@@ -18,6 +18,7 @@ export interface KnowledgeGameSummary {
   play_time: { min: number; max: number };
   complexity: string | null;
   status: KnowledgeGameStatus;
+  updated_at?: string;
 }
 
 export interface KnowledgeGameListResponse {

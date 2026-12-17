@@ -67,6 +67,13 @@ if (fault === "ignore-time") {
   if (!source.includes(trigger)) throw new Error("Calibration mutation no longer matches");
   await writeFile(file, source.replace(trigger, "false"));
 }
+// Reader metadata uses the public knowledge catalogue server-side.
+const readerLayout = join(snapshot, "src/app/knowledge/[gameId]/reader/layout.tsx");
+const readerSource = await readFile(readerLayout, "utf8");
+await writeFile(readerLayout, readerSource.replace(
+  'import { fetchPublicKnowledgeGames } from "@/lib/site-discovery";',
+  'async function fetchPublicKnowledgeGames() { return [{ id: "harbor", name: "驗證港灣", chineseName: undefined }]; }',
+));
 const published = release(`http://127.0.0.1:${port}`);
 const qaPublished = qaRelease(`http://127.0.0.1:${port}`);
 const qaImage = await readFile(join(root, "scripts/verification/assets/hegemony-page-16.png"));

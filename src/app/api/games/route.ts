@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Client } from "@notionhq/client";
 import type { CreatePageParameters } from "@notionhq/client/build/src/api-endpoints";
 import { XMLParser } from "fast-xml-parser";
+import { decodeHtmlEntities, parseValidBestPlayers } from "@/lib/game-display";
 import { authorizeCollection } from "@/lib/collection-session";
 import { getGamesFromNotion, invalidateDashboardCache } from "@/lib/notion";
 import { invalidateCache } from "@/lib/notion-cache";
@@ -17,7 +18,7 @@ function toPositiveNumber(value: unknown): number | null {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-function parseBestPlayers(item: Record<string, unknown>): string {
+function parseBestPlayers(item: Record<string, unknown>, minPlayers?: number, maxPlayers?: number): string {
   const polls = asArray(item.poll as Record<string, unknown> | Record<string, unknown>[]);
   const suggested = polls.find((p) => p.name === "suggested_numplayers");
   if (!suggested) return "";
@@ -26,7 +27,7 @@ function parseBestPlayers(item: Record<string, unknown>): string {
   let best = "";
   for (const result of results) {
     const numPlayers = String(result.numplayers ?? "").trim();
-    if (!numPlayers) continue;
+    if (!parseValidBestPlayers(numPlayers, minPlayers, maxPlayers)) continue;
     const entries = asArray(result.result as Record<string, unknown> | Record<string, unknown>[]);
     const bestEntry = entries.find((r) => r.value === "Best");
     const votes = Number(bestEntry?.numvotes ?? 0);
@@ -131,14 +132,14 @@ export async function POST(req: NextRequest) {
 
     // 萃取資料
     const names = asArray(item.name as Record<string, string> | Record<string, string>[]);
-    const primaryName = names.find((n) => n.type === "primary")?.value || names[0]?.value || "";
-    const chineseName = names.find((n) => /[\u4e00-\u9fa5]/.test(n.value ?? ""))?.value || "";
+    const primaryName = decodeHtmlEntities(names.find((n) => n.type === "primary")?.value || names[0]?.value);
+    const chineseName = decodeHtmlEntities(names.find((n) => /[\u4e00-\u9fa5]/.test(decodeHtmlEntities(n.value)))?.value);
     const gameType = item.type === "boardgameexpansion" ? "Expansion" : item.type === "boardgame" ? "Base" : null;
     const image = typeof item.image === "string" ? item.image.trim() : "";
     const minPlayers = toPositiveNumber((item.minplayers as Record<string, unknown> | undefined)?.value);
     const maxPlayers = toPositiveNumber((item.maxplayers as Record<string, unknown> | undefined)?.value);
     const playTime = toPositiveNumber((item.playingtime as Record<string, unknown> | undefined)?.value);
-    const bestPlayers = parseBestPlayers(item);
+    const bestPlayers = parseBestPlayers(item, minPlayers ?? undefined, maxPlayers ?? undefined);
     const ratings = (item.statistics as Record<string, unknown> | undefined)?.ratings as
       | Record<string, unknown>
       | undefined;

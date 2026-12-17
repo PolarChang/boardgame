@@ -50,13 +50,17 @@ describe("site-discovery", () => {
       siteUrl: "https://boardgame-olive.vercel.app",
       games: [...sampleGames, ...sampleGames],
       knowledgeGames: sampleKnowledgeGames,
-      now: new Date("2026-12-16T00:00:00.000Z"),
     });
 
     const urls = entries.map((entry) => entry.url);
+    const excluded = ["/dashboard", "/search", "/meet/index.html", "/deep-dive"];
     for (const route of STATIC_PUBLIC_ROUTES) {
-      expect(urls).toContain(`https://boardgame-olive.vercel.app${route.path}`);
+      const url = `https://boardgame-olive.vercel.app${route.path}`;
+      if (excluded.includes(route.path)) expect(urls).not.toContain(url);
+      else expect(urls).toContain(url);
     }
+    expect(entries.find(entry => entry.url.endsWith("/radar"))?.lastModified).toBe("2026-12-04");
+    expect(entries.find(entry => entry.url.endsWith("/reader"))?.lastModified).toBeUndefined();
     expect(urls).toContain("https://boardgame-olive.vercel.app/games/abc-123");
     expect(urls).toContain("https://boardgame-olive.vercel.app/knowledge/bgg-281442");
     expect(urls).toContain("https://boardgame-olive.vercel.app/knowledge/bgg-281442/reader");

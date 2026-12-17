@@ -149,12 +149,19 @@ export async function fetchPublicKnowledgeRules(gameId: string): Promise<Knowled
 
 export function buildSitemapEntries(options: {
   siteUrl?: string;
-  games: Pick<NotionGame, "pageId">[];
-  knowledgeGames: Pick<KnowledgeGameSummary, "id">[];
-  now?: Date;
+  games: Pick<NotionGame, "pageId" | "collectionRevision">[];
+  knowledgeGames: Pick<KnowledgeGameSummary, "id" | "updated_at">[];
+
 }): MetadataRoute.Sitemap {
   const baseUrl = (options.siteUrl || SITE_URL).replace(/\/+$/, "");
-  const lastModified = options.now ?? new Date();
+  const crawlExcluded = new Set(["/dashboard", "/search", "/meet/index.html", "/deep-dive"]);
+  function knownDate(value?: string) {
+    return value && /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(value) && Number.isFinite(Date.parse(value)) ? value : undefined;
+  }
+  const dates = options.games.flatMap(game => {
+    const date = knownDate(game.collectionRevision);
+    return date ? [date] : [];
+  }).sort((a, b) => Date.parse(b) - Date.parse(a));
   const entries: MetadataRoute.Sitemap = [];
   const seen = new Set<string>();
 
@@ -165,9 +172,12 @@ export function buildSitemapEntries(options: {
   };
 
   for (const route of STATIC_PUBLIC_ROUTES) {
+    if (crawlExcluded.has(route.path)) continue;
+    // Don't substitute sitemap generation time for untracked content revisions.
+    const date = route.path === "/" ? dates[0] : route.path === "/radar" ? "2026-12-04" : undefined;
     push({
       url: `${baseUrl}${route.path}`,
-      lastModified,
+      ...(date ? { lastModified: date } : {}),
       changeFrequency: route.changeFrequency,
       priority: route.priority,
     });
@@ -175,9 +185,10 @@ export function buildSitemapEntries(options: {
 
   for (const game of options.games) {
     if (!game.pageId) continue;
+    const date = knownDate(game.collectionRevision);
     push({
       url: `${baseUrl}/games/${encodeURIComponent(game.pageId)}`,
-      lastModified,
+      ...(date ? { lastModified: date } : {}),
       changeFrequency: "weekly",
       priority: 0.7,
     });
@@ -186,15 +197,15 @@ export function buildSitemapEntries(options: {
   for (const kGame of options.knowledgeGames) {
     if (!kGame.id) continue;
     const encodedId = encodeURIComponent(kGame.id);
+    const date = knownDate(kGame.updated_at);
     push({
       url: `${baseUrl}/knowledge/${encodedId}`,
-      lastModified,
+      ...(date ? { lastModified: date } : {}),
       changeFrequency: "weekly",
       priority: 0.8,
     });
     push({
       url: `${baseUrl}/knowledge/${encodedId}/reader`,
-      lastModified,
       changeFrequency: "weekly",
       priority: 0.8,
     });

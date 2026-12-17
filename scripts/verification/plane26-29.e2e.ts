@@ -45,9 +45,10 @@ test.describe("Plane #26-#29: best-players guard, deep-dive admin gating, displa
 
     // Visitor direct open
     await page.goto("/deep-dive");
-    await expect(page.getByRole("heading", { name: "特定遊戲深挖" })).toBeVisible();
-    await expect(page.getByText("來源索引")).toBeVisible();
-    await expect(page.getByRole("button", { name: "預覽公開報告" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "想玩清單（Wantlist）" })).toBeVisible();
+    await expect(page.getByText(/不會跨裝置同步/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "預覽公開報告" })).toHaveCount(0);
+    await expect(page.getByLabel("新增類別")).toHaveCount(0);
     await expect(page.getByText("貼上 YouTube 網址整理草稿")).toHaveCount(0);
     await expect(page.getByText("本機模型與手動整理")).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText("Ollama");
@@ -56,8 +57,8 @@ test.describe("Plane #26-#29: best-players guard, deep-dive admin gating, displa
 
     // Visitor reload & switch game still keeps internal tools hidden
     await page.reload();
-    await page.getByRole("button", { name: "Dice Arcana", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Dice Arcana", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "想玩清單（Wantlist）" })).toBeVisible();
+    await expect(page.getByLabel("搜尋遊戲")).toHaveCount(0);
     await expect(page.getByText("貼上 YouTube 網址整理草稿")).toHaveCount(0);
     await expect(page.getByText("本機模型與手動整理")).toHaveCount(0);
 
@@ -66,6 +67,9 @@ test.describe("Plane #26-#29: best-players guard, deep-dive admin gating, displa
     await page.reload();
     await expect(page.getByText("貼上 YouTube 網址整理草稿")).toBeVisible();
     await expect(page.getByText("本機模型與手動整理")).toBeVisible();
+    await expect(page.getByLabel("新增類別")).toBeVisible();
+    await page.getByRole("button", { name: "Dice Arcana", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Dice Arcana", level: 2 })).toBeVisible();
 
     // Logged out admin immediately loses access on reload
     authenticated = false;

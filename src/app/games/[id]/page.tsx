@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SITE_NAME } from "@/lib/site-metadata";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,15 +21,15 @@ export async function generateMetadata({
   const games = await getCollectionGames().catch(() => null);
   const game = games?.find((item) => item.pageId === id);
   if (!game) {
-    return { title: "找不到遊戲 · 桌遊拾間" };
+    return { title: "找不到遊戲" };
   }
   const englishName = decodeHtmlEntities(game.name);
   const chineseName = decodeHtmlEntities(game.chineseName).trim();
   const primaryName = chineseName || englishName;
   const title =
     chineseName && chineseName !== englishName
-      ? `${chineseName}（${englishName}）· 桌遊拾間`
-      : `${primaryName} · 桌遊拾間`;
+      ? `${chineseName}（${englishName}）`
+      : primaryName;
   const complexityText = formatComplexity(game.complexity, "");
   const summaryParts = [
     game.minPlayers && game.maxPlayers ? `${game.minPlayers}–${game.maxPlayers} 人` : null,
@@ -45,7 +46,9 @@ export async function generateMetadata({
     title,
     description,
     openGraph: {
-      title,
+      type: "website",
+      locale: "zh_TW",
+      siteName: SITE_NAME,
       description,
       ...(game.image ? { images: [game.image] } : {}),
     },

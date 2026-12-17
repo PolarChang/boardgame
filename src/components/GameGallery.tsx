@@ -20,7 +20,7 @@ import type { ViewMode } from "./ViewToggle";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { getCollectionAdmin, lockCollectionAdmin, verifyCollectionAdmin } from "@/lib/collection-admin";
 import { parseDesigners } from "@/lib/designer";
-import { decodeHtmlEntities, formatBestPlayers, formatComplexity } from "@/lib/game-display";
+import { decodeHtmlEntities, formatBestPlayers, formatComplexity, parseValidBestPlayers } from "@/lib/game-display";
 import {
   clampWeightRange,
   compareCollectionGames,
@@ -247,6 +247,13 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
   };
   for (const [key,value] of Object.entries(parameters)) if (value) collectionQuery.set(key,String(value));
   const collectionSearch = collectionQuery.toString();
+  const pickRange = [
+    effective.playerCount ? `${effective.playerCount}${effective.playerCount === 5 ? "+" : ""} 人` : "",
+    effective.maxPlayTime < 9999 ? `${effective.maxPlayTime} 分鐘內` : "",
+    effective.playerCount && effective.bestPlayerCountOnly ? "最佳人數篩選" : "",
+    searchTerm.trim() ? `搜尋「${searchTerm.trim()}」` : "",
+    ["weight", "maxWeight", "mechanic", "feel", "designer", "preset", "theme", "expansions", "ownership"].some(key => collectionQuery.has(key)) ? "其他目前篩選條件" : "",
+  ].filter(Boolean);
   useEffect(() => {
     if (!locationReady) return;
     const url = new URL(window.location.href);
@@ -294,7 +301,8 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
 
       // Best player count toggle: only show games where playerCount is in bestPlayers
       if (bestPlayerCountOnly && playerCount !== null) {
-        if (!matchesBestPlayers(game.bestPlayers, playerCount, game.minPlayers, game.maxPlayers)) return false;
+        const best = parseValidBestPlayers(game.bestPlayers, game.minPlayers, game.maxPlayers);
+        if (best && !matchesBestPlayers(game.bestPlayers, playerCount, game.minPlayers, game.maxPlayers)) return false;
       }
 
       return true;
@@ -738,6 +746,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
               pickerVisible ? "scale-100" : "scale-95"
             }`}
             onClick={(e) => e.stopPropagation()}
+            role="dialog" aria-modal="true" aria-labelledby="picked-game-title"
           >
             {pickedGame.image && (
               <div className="relative mb-4 aspect-[3/2] w-full overflow-hidden vintage-frame">
@@ -750,7 +759,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
                 />
               </div>
             )}
-            <h2 className="font-heading text-xl font-bold text-ink">{decodeHtmlEntities(pickedGame.chineseName) || decodeHtmlEntities(pickedGame.name)}</h2>
+            <h2 id="picked-game-title" className="font-heading text-xl font-bold text-ink">{decodeHtmlEntities(pickedGame.chineseName) || decodeHtmlEntities(pickedGame.name)}</h2>
             {pickedGame.chineseName && (
               <p className="mt-1 text-sm text-ink-muted">{decodeHtmlEntities(pickedGame.name)}</p>
             )}
@@ -770,8 +779,13 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
                 <span className="rounded-full border border-grid-line bg-parchment px-2.5 py-1">⭐ {pickedGame.rating.toFixed(1)}</span>
               ) : null}
             </div>
+            <p className="mt-4 text-sm text-ink-muted">{pickRange.length ? `抽選範圍：${pickRange.join("・")}` : "全收藏隨機"}</p>
             <SpotifyMusicRecommendation game={pickedGame} />
-            <div className="mt-6 flex gap-3">
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href={`/games/${encodeURIComponent(pickedGame.pageId)}${collectionSearch ? `?${collectionSearch}` : ""}`}
+                onClick={closePicker} className="btn-euro-primary flex-1 whitespace-nowrap rounded-lg px-4 py-2.5 text-center text-sm">
+                看這款
+              </Link>
               <button
                 type="button"
                 onClick={repick}

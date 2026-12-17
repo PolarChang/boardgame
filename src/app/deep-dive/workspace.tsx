@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import RadarFreeParser from "@/components/RadarFreeParser";
 import { getCollectionAdmin } from "@/lib/collection-admin";
 import { claims, clock, excerpts, games, source } from "@/lib/overseas-radar";
@@ -29,29 +29,33 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
   const [preview, setPreview] = useState("");
   const [report, setReport] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-  const adminCheckVersion = useRef(0);
   useEffect(() => {
-    function refresh() { try { setItems(read()); } catch { setMessage("本機儲存無法讀取，公開範例仍可使用。"); } }
+    let adminCheckVersion = 0;
     function syncAdmin() {
-      const version = ++adminCheckVersion.current;
+      const version = ++adminCheckVersion;
       void getCollectionAdmin()
-        .then(active => { if (version === adminCheckVersion.current) setIsAdmin(active); })
-        .catch(() => { if (version === adminCheckVersion.current) setIsAdmin(false); });
+        .then(active => { if (version === adminCheckVersion) setIsAdmin(active); })
+        .catch(() => { if (version === adminCheckVersion) setIsAdmin(false); });
     }
     function onVisibility() {
       if (document.visibilityState === "visible") syncAdmin();
     }
-    refresh();
     syncAdmin();
-    window.addEventListener("storage", refresh);
     window.addEventListener("focus", syncAdmin);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.removeEventListener("storage", refresh);
+      adminCheckVersion++;
       window.removeEventListener("focus", syncAdmin);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
+  useEffect(() => {
+    if (!isAdmin) return;
+    function refresh() { try { setItems(read()); } catch { setMessage("本機儲存無法讀取，公開範例仍可使用。"); } }
+    refresh();
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [isAdmin]);
   const names = [...new Set([...games.map(g => g.name), ...items.map(i => i.game), game])];
   const matches = names.filter(name => name.toLowerCase().includes(query.trim().toLowerCase()));
   const evidence = claims(game);
@@ -110,6 +114,15 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
       setMessage(e instanceof Error ? e.message : "無法儲存草稿。");
     }
   }
+  if (!isAdmin) return <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
+    <Link href="/radar" className="underline">海外桌遊雷達</Link>
+    <h1 className="font-heading text-3xl font-bold">遊戲深挖</h1>
+    <section className="space-y-2">
+      <h2 className="font-heading text-xl font-bold">想玩清單（Wantlist）</h2>
+      <p>想玩清單只儲存在目前的瀏覽器，不會上傳，也不會跨裝置同步。換裝置或換瀏覽器就看不到原本的清單。</p>
+      <p>管理者可回<Link href="/" className="underline">收藏首頁</Link>登入後使用。</p>
+    </section>
+  </main>;
   return <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
     <Link href="/radar" className="underline">海外桌遊雷達</Link>
     <h1 className="font-heading text-3xl font-bold">特定遊戲深挖</h1>

@@ -1,3 +1,4 @@
+import { decodeHtmlEntities, parseValidBestPlayers } from "../src/lib/game-display";
 /**
  * BGG → Notion one-way sync script.
  * Run via: npm run sync:bgg
@@ -178,28 +179,29 @@ function extractCollectionObjectIds(xml: string): number[] {
 function parsePrimaryName(item: Record<string, unknown>): string {
   const names = asArray(item.name as Record<string, string> | Record<string, string>[]);
   const primary = names.find((n) => n["@_type"] === "primary");
-  return primary?.["@_value"] ?? names[0]?.["@_value"] ?? "Unknown";
+  return decodeHtmlEntities(primary?.["@_value"] ?? names[0]?.["@_value"]) || "Unknown";
 }
 
-function parseBestPlayers(item: Record<string, unknown>): string {
+function parseBestPlayers(item: Record<string, unknown>, minPlayers: number, maxPlayers: number): string {
   const polls = asArray(
     item.poll as Record<string, unknown> | Record<string, unknown>[]
   );
   const suggestedPoll = polls.find((p) => p["@_name"] === "suggested_numplayers");
 
   if (!suggestedPoll) {
-    return "1";
+    return "";
   }
 
   const results = asArray(
     suggestedPoll.results as Record<string, unknown> | Record<string, unknown>[]
   );
 
-  let maxBestVotes = -1;
-  let bestNumPlayers = "1";
+  let maxBestVotes = 0;
+  let bestNumPlayers = "";
 
   for (const result of results) {
-    const numPlayers = String(result["@_numplayers"] ?? "1");
+    const numPlayers = String(result["@_numplayers"] ?? "");
+    if (!parseValidBestPlayers(numPlayers, minPlayers, maxPlayers)) continue;
     const resultEntries = asArray(
       result.result as Record<string, string> | Record<string, string>[]
     );
@@ -221,13 +223,15 @@ function parseThingItem(item: Record<string, unknown>): BggGame {
     | Record<string, unknown>
     | undefined;
 
+  const minPlayers = toNumber((item.minplayers as Record<string, string>)?.["@_value"], 1);
+  const maxPlayers = toNumber((item.maxplayers as Record<string, string>)?.["@_value"], 1);
   return {
     bggId,
     name: parsePrimaryName(item),
     image: String(item.image ?? ""),
-    minPlayers: toNumber((item.minplayers as Record<string, string>)?.["@_value"], 1),
-    maxPlayers: toNumber((item.maxplayers as Record<string, string>)?.["@_value"], 1),
-    bestPlayers: parseBestPlayers(item),
+    minPlayers,
+    maxPlayers,
+    bestPlayers: parseBestPlayers(item, minPlayers, maxPlayers),
     playTime: toNumber((item.playingtime as Record<string, string>)?.["@_value"], 0),
     weight: toNumber((stats?.averageweight as Record<string, string>)?.["@_value"], 0),
     rating: toNumber((stats?.average as Record<string, string>)?.["@_value"], 0),
@@ -297,9 +301,9 @@ function buildSyncProperties(game: BggGame): CreatePageParameters["properties"] 
     "Max Players": {
       number: game.maxPlayers,
     },
-    "Best Player Count": {
+    ...(game.bestPlayers ? { "Best Player Count": {
       rich_text: [{ text: { content: game.bestPlayers } }],
-    },
+    } } : {}),
     Playtime: {
       number: game.playTime,
     },

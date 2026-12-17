@@ -50,6 +50,7 @@ export default defineConfig({
         "plane26-29.e2e.ts",
         "site-search.e2e.ts",
         "theme-navigation.e2e.ts",
+        "public-site-repair.e2e.ts",
       ],
       use: { viewport: { width: 390, height: 844 } },
     },

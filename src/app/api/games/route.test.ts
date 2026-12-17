@@ -113,6 +113,24 @@ describe("adding a game by BGG ID", () => {
     });
   });
 
+  it.each([false, true])("decodes legacy escaped names and never stores out-of-range best count (valid poll result: %s)", async valid => {
+    vi.mocked(fetch).mockResolvedValue(new Response(`
+      <items><item type="boardgame">
+        <name type="primary" value="Darwin&amp;#039;s Journey &amp;amp; Company" />
+        <minplayers value="3" /><maxplayers value="8" />
+        <poll name="suggested_numplayers">
+          <results numplayers="1"><result value="Best" numvotes="50" /></results>
+          ${valid ? '<results numplayers="4"><result value="Best" numvotes="10" /></results>' : ''}
+        </poll>
+      </item></items>
+    `));
+    expect((await submit(42)).status).toBe(200);
+    const stored = notion.create.mock.calls[0][0].properties;
+    expect(stored["Game Title"]).toEqual({ title: [{ text: { content: "Darwin's Journey & Company" } }] });
+    if (valid) expect(stored["Best Player Count"]).toEqual({ rich_text: [{ text: { content: "4" } }] });
+    else expect(stored).not.toHaveProperty("Best Player Count");
+  });
+
   it.each([["boardgame", "Base"], ["boardgameexpansion", "Expansion"], ["other", null], ["", null]])("stores BGG type %s as %s", async (source, expected) => {
     vi.mocked(fetch).mockResolvedValue(new Response(`<items><item ${source ? `type="${source}"` : ""}><name type="primary" value="Fixture"/></item></items>`));
     const response = await submit(42);
