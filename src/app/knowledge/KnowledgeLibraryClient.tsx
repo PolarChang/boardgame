@@ -136,7 +136,7 @@ export default function KnowledgeLibraryClient({
               規則庫
             </h1>
             <p className="mt-1.5 text-sm text-ink-light">
-              每條規則均附原書頁碼與逐字原文核對，供開桌教學與實戰查證。
+              核對範圍依條目而異。已核對會標明查證內容，僅附來源可自行查閱，未核對請先對照原書。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

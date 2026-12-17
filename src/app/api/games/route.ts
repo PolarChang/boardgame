@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Client } from "@notionhq/client";
 import type { CreatePageParameters } from "@notionhq/client/build/src/api-endpoints";
 import { XMLParser } from "fast-xml-parser";
+import { pollSource } from "@/lib/catalogue-notes";
 import { decodeHtmlEntities, parseValidBestPlayers } from "@/lib/game-display";
 import { authorizeCollection } from "@/lib/collection-session";
 import { getGamesFromNotion, invalidateDashboardCache } from "@/lib/notion";
@@ -27,7 +28,12 @@ function parseBestPlayers(item: Record<string, unknown>, minPlayers?: number, ma
   let best = "";
   for (const result of results) {
     const numPlayers = String(result.numplayers ?? "").trim();
-    if (!parseValidBestPlayers(numPlayers, minPlayers, maxPlayers)) continue;
+    if (!minPlayers || !maxPlayers || minPlayers > maxPlayers ||
+        !/^\d+\+?$/.test(numPlayers) || Number(numPlayers.replace("+", "")) < minPlayers ||
+        !parseValidBestPlayers(numPlayers, minPlayers, maxPlayers)) {
+      console.warn("略過超出可玩範圍或範圍不明的推薦人數", numPlayers, minPlayers, maxPlayers);
+      continue;
+    }
     const entries = asArray(result.result as Record<string, unknown> | Record<string, unknown>[]);
     const bestEntry = entries.find((r) => r.value === "Best");
     const votes = Number(bestEntry?.numvotes ?? 0);
@@ -160,7 +166,7 @@ export async function POST(req: NextRequest) {
         : {}),
       ...(minPlayers !== null ? { "Min Players": { number: minPlayers } } : {}),
       ...(maxPlayers !== null ? { "Max Players": { number: maxPlayers } } : {}),
-      ...(bestPlayers ? { "Best Player Count": { rich_text: [{ text: { content: bestPlayers } }] } } : {}),
+      ...(bestPlayers ? { "Best Player Count": { rich_text: [{ text: { content: bestPlayers, link: { url: pollSource(bggId) } } }] } } : {}),
       ...(playTime !== null ? { Playtime: { number: playTime } } : {}),
       ...(complexity !== null ? { Complexity: { number: complexity } } : {}),
       ...(rating !== null ? { "BGG Rating": { number: rating } } : {}),

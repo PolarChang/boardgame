@@ -127,8 +127,19 @@ describe("adding a game by BGG ID", () => {
     expect((await submit(42)).status).toBe(200);
     const stored = notion.create.mock.calls[0][0].properties;
     expect(stored["Game Title"]).toEqual({ title: [{ text: { content: "Darwin's Journey & Company" } }] });
-    if (valid) expect(stored["Best Player Count"]).toEqual({ rich_text: [{ text: { content: "4" } }] });
+    if (valid) expect(stored["Best Player Count"]).toEqual({ rich_text: [{ text: { content: "4", link: { url: "https://boardgamegeek.com/boardgame/42#polls" } } }] });
     else expect(stored).not.toHaveProperty("Best Player Count");
+  });
+
+  it("preserves a sourced solo vote within the playable range", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(`<items><item type="boardgame">
+      <name type="primary" value="Solo control"/><minplayers value="1"/><maxplayers value="4"/>
+      <poll name="suggested_numplayers"><results numplayers="1"><result value="Best" numvotes="10"/></results></poll>
+    </item></items>`));
+    expect((await submit(42)).status).toBe(200);
+    expect(notion.create.mock.calls[0][0].properties["Best Player Count"]).toEqual({
+      rich_text: [{ text: { content: "1", link: { url: "https://boardgamegeek.com/boardgame/42#polls" } } }],
+    });
   });
 
   it.each([["boardgame", "Base"], ["boardgameexpansion", "Expansion"], ["other", null], ["", null]])("stores BGG type %s as %s", async (source, expected) => {

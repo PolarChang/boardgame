@@ -93,6 +93,20 @@ export default function PlayerRulesOverview({
     return [];
   }
 
+  function reviewLabel(block: EditorialBlock) {
+    // Spot check against Board & Dice English PDF p.5, SHA-256 83103756…292036.
+    if (gameId === "bgg-281442" && version === "48ed46346230dd8d57e167b615abc65aa2f4f74e3b80d12b41a66e5dcbee6d59"
+      && block.id === "RULE-001" && block.fields.原文?.includes("With 4 players, do not remove any dice.")
+      && pages(block.fields.PDF頁碼).includes(5)) {
+      return "已核對 · 僅限四人設置不移除骰子（英文原書第 5 頁）";
+    }
+    const linked = blockPages(block).some(({ targetId }) => {
+      const target = document.blocks.find(item => item.id === targetId);
+      return ids(target?.fields.來源).some(id => document.blocks.some(item => item.kind === "來源" && item.id === id));
+    });
+    return linked ? "僅附來源 · 請對照原書確認" : "未核對 · 缺少可追溯的來源或頁碼";
+  }
+
   const otherRules = document.blocks.filter(
     (block) =>
       block.kind === "規則" &&
@@ -181,6 +195,7 @@ export default function PlayerRulesOverview({
                 {chapter.rules.length ? (
                   chapter.rules.map((block) => (
                     <div key={block.id}>
+                      <p className="mb-2 text-sm text-ink-light">{reviewLabel(block)}</p>
                       <EditorialBlockCard block={block} playerView />
                       {gameId && version && (
                         <PlayerRuleImages

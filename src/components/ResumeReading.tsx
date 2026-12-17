@@ -32,7 +32,7 @@ export default function ResumeReading() {
   const readableVersion =
     formatDisplayVersion(undefined, recent.version) ||
     recent.displayVersion ||
-    "已核對正式版";
+    "公開正式版";
 
   return (
     <section aria-label="繼續上次閱讀" className="mx-auto max-w-7xl px-6 py-4">

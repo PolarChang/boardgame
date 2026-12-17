@@ -1,3 +1,4 @@
+import { pollSource } from "../src/lib/catalogue-notes";
 import { decodeHtmlEntities, parseValidBestPlayers } from "../src/lib/game-display";
 /**
  * BGG → Notion one-way sync script.
@@ -201,7 +202,12 @@ function parseBestPlayers(item: Record<string, unknown>, minPlayers: number, max
 
   for (const result of results) {
     const numPlayers = String(result["@_numplayers"] ?? "");
-    if (!parseValidBestPlayers(numPlayers, minPlayers, maxPlayers)) continue;
+    if (!minPlayers || !maxPlayers || minPlayers > maxPlayers ||
+        !/^\d+\+?$/.test(numPlayers) || Number(numPlayers.replace("+", "")) < minPlayers ||
+        !parseValidBestPlayers(numPlayers, minPlayers, maxPlayers)) {
+      console.warn("略過超出可玩範圍或範圍不明的推薦人數", numPlayers, minPlayers, maxPlayers);
+      continue;
+    }
     const resultEntries = asArray(
       result.result as Record<string, string> | Record<string, string>[]
     );
@@ -279,7 +285,7 @@ async function fetchBggGames(objectIds: number[]): Promise<BggGame[]> {
 
 // --- Notion Sync ---
 
-function buildSyncProperties(game: BggGame): CreatePageParameters["properties"] {
+function buildSyncProperties(game: BggGame, isNew: boolean): CreatePageParameters["properties"] {
   const properties: CreatePageParameters["properties"] = {
     "Game Title": {
       title: [{ text: { content: game.name } }],
@@ -301,8 +307,8 @@ function buildSyncProperties(game: BggGame): CreatePageParameters["properties"] 
     "Max Players": {
       number: game.maxPlayers,
     },
-    ...(game.bestPlayers ? { "Best Player Count": {
-      rich_text: [{ text: { content: game.bestPlayers } }],
+    ...(isNew && game.bestPlayers ? { "Best Player Count": {
+      rich_text: [{ text: { content: game.bestPlayers, link: { url: pollSource(game.bggId) } } }],
     } } : {}),
     Playtime: {
       number: game.playTime,
@@ -389,7 +395,7 @@ async function syncToNotion(
   const orderedGames = [...games].sort((a, b) => Number(existing.has(b.bggId)) - Number(existing.has(a.bggId)));
   for (const game of orderedGames) {
     const record = existing.get(game.bggId);
-    const properties = buildSyncProperties(game);
+    const properties = buildSyncProperties(game, !record);
 
     if (!record) {
       await notion.pages.create({

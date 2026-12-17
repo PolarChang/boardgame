@@ -451,16 +451,16 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="knowledge-stat-pill knowledge-version">
               <span className="knowledge-version-tag">
-                {pendingId ? "待審版本" : "已核對正式版"}
+                {pendingId ? "待審版本" : "公開正式版"}
               </span>
               {displayVersion && <strong className="min-w-0 break-words">{displayVersion}</strong>}
             </span>
             <span className="knowledge-stat-pill">
-              規則條文 <strong>{ruleCount}</strong>
+              規則卡 <strong>{ruleCount}</strong>
             </span>
             {faqCount > 0 && (
               <span className="knowledge-stat-pill">
-                常見問答 <strong>{faqCount}</strong>
+                FAQ <strong>{faqCount}</strong> · 合計 {ruleCount + faqCount} 條
               </span>
             )}
           </div>
@@ -841,6 +841,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                         <h2 id="pre-game-heading" className="mt-1 font-heading text-xl font-bold text-ink">
                           開桌前複習
                         </h2>
+                        <p className="mt-2 text-sm text-ink-muted">精選自上述 FAQ 的 {reminders.length} 題，已計入總數。</p>
                         <div className="mt-4 divide-y divide-grid-line/70">
                         {reminders.map(({ faq, rules }, index) => (
                           <details key={faq.id} className="py-2">

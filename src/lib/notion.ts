@@ -1,3 +1,4 @@
+import { catalogueType, editionTitle, pollSource, recommendation } from "./catalogue-notes";
 import { Client } from "@notionhq/client";
 import type { PageObjectResponse } from "@notionhq/client/build/src/api-endpoints";
 import type { NotionGame, Player, PlayRecord, PlayLog, PlayLogPlayer } from "./types";
@@ -130,6 +131,9 @@ function parseNotionPage(page: PageObjectResponse): NotionGame | null {
   const publisher = decodeHtmlEntities(extractTitleOrRichText(props.Publisher ?? props["Publisher"]));
   const comment = decodeHtmlEntities(extractTitleOrRichText(props.Comment ?? props["Comment"]));
 
+  const best = props["Best Player Count"];
+  const pollLinked = best?.type === "rich_text" && best.rich_text.length === 1 &&
+    best.rich_text[0].href === pollSource(bggId);
   const rawType = extractSelect(props["Type"]);
   const type =
     rawType === "Expansion" || rawType === "Base" ? rawType : undefined;
@@ -147,16 +151,18 @@ function parseNotionPage(page: PageObjectResponse): NotionGame | null {
     collectionRevision: page.last_edited_time,
     bggId,
     name,
-    chineseName,
+    chineseName: editionTitle(bggId, chineseName),
     designer,
     publisher,
     comment,
-    type,
+    type: catalogueType(bggId, type),
     ownership,
     image: extractCoverImageUrl(props["Cover Image"]),
     minPlayers: extractNumber(props["Min Players"]),
     maxPlayers: extractNumber(props["Max Players"]),
-    bestPlayers: extractRichText(props["Best Player Count"]),
+    ...recommendation(bggId, extractRichText(props["Best Player Count"]),
+      extractNumber(props["Min Players"]), extractNumber(props["Max Players"]),
+      extractSelect(props["Best Player Source"]) ?? (pollLinked ? "BGG" : "")),
     playTime: extractNumber(props.Playtime),
     complexity: extractNumber(props.Complexity),
     rating: extractNumber(props["BGG Rating"]),

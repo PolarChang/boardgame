@@ -72,7 +72,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
               </span>
               {bestPlayersDisplay && (
                 <span className="rounded-full border border-brass/30 bg-brass/10 px-2 py-0.5 text-[10px] font-medium text-ink-light">
-                  ★ {bestPlayersDisplay}
+                  ★ {bestPlayersDisplay} {game.recommendationSource}
                 </span>
               )}
               <span className="rounded-full border border-grid-line bg-parchment px-2 py-0.5 text-[10px] font-medium text-ink-light">
@@ -134,7 +134,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
               </span>
               {bestPlayersDisplay && (
                 <span className="rounded-full border border-brass/30 bg-brass/10 px-1.5 py-0.5 text-[9px] font-medium text-ink-light">
-                  ★{bestPlayersDisplay}
+                  ★ {bestPlayersDisplay} {game.recommendationSource}
                 </span>
               )}
               <span className="rounded-full border border-grid-line bg-parchment px-1.5 py-0.5 text-[9px] font-medium text-ink-light">
@@ -194,7 +194,7 @@ export default function GameCard({ game, collectionSearch, mode = "card" }: Game
           </span>
           {bestPlayersDisplay && (
             <span className="whitespace-nowrap rounded-full border border-brass/30 bg-brass/10 px-2 py-0.5">
-              ★{bestPlayersDisplay}
+              ★ {bestPlayersDisplay} {game.recommendationSource}
             </span>
           )}
           <span className="whitespace-nowrap rounded-full border border-grid-line bg-parchment px-2 py-0.5">

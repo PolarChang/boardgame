@@ -67,7 +67,7 @@ test("Plane #25: Trismegistus beginner guide in-place explanations, single 4-ste
   // Existing Anna sample turn remains intact
   await expect(page.getByTestId("beginner-sample-turn")).toBeVisible();
 
-  // TC-3a: Header "已核對正式版" badge must not wrap vertically or overlap title
+  // TC-3a: Header "公開正式版" badge must not wrap vertically or overlap title
   const badgeMetrics = await page.evaluate(() => {
     const h1 = document.querySelector("header.knowledge-dossier h1");
     const tag = document.querySelector(".knowledge-version-tag");
@@ -83,7 +83,7 @@ test("Plane #25: Trismegistus beginner guide in-place explanations, single 4-ste
         tagRect!.bottom > h1Rect!.top + 1,
     };
   });
-  expect(badgeMetrics.tagText).toBe("已核對正式版");
+  expect(badgeMetrics.tagText).toBe("公開正式版");
   expect(badgeMetrics.tagHeight).toBeLessThanOrEqual(32);
   expect(badgeMetrics.tagWidth).toBeGreaterThan(badgeMetrics.tagHeight);
   expect(badgeMetrics.overlapsH1).toBe(false);

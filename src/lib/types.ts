@@ -25,6 +25,7 @@ export interface NotionGame {
   minPlayers: number;
   maxPlayers: number;
   bestPlayers: string;
+  recommendationSource?: string;
   playTime: number;
   complexity: number;
   rating: number;

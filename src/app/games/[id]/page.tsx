@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCollectionGames } from "@/lib/collection-games";
 import { parseDesigners } from "@/lib/designer";
-import { decodeHtmlEntities, formatComplexity } from "@/lib/game-display";
+import { decodeHtmlEntities, formatBestPlayers, formatComplexity } from "@/lib/game-display";
 import GameRulesEntry from "@/components/GameRulesEntry";
 import GamePlayRecords from "@/components/GamePlayRecords";
 import SpotifyMusicRecommendation from "@/components/SpotifyMusicRecommendation";
@@ -96,6 +96,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
         {game.mechanics?.length ? <p>遊戲機制 · {game.mechanics.join("、")}</p> : null}
         {game.playFeel?.length ? <p>管理者標註的遊玩感受 · {game.playFeel.join("、")}</p> : null}
         <SpotifyMusicRecommendation game={game} />
+        <p className="mt-4 text-sm text-ink-muted">最佳人數 · {game.bestPlayers ? formatBestPlayers(game.bestPlayers, game.minPlayers, game.maxPlayers) + " · " : ""}{game.recommendationSource || "未確認"}</p>
         <GameRulesEntry bggId={game.bggId} names={[game.name, game.chineseName || ""]} />
         <GamePlayRecords game={game} />
       </div>

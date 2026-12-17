@@ -6,6 +6,8 @@ import { SlidersHorizontal, Shuffle, LockKeyhole } from "lucide-react";
 import type { CollectionSortBy, NotionGame, SmartFilterTag } from "@/lib/types";
 import FilterBar from "./FilterBar";
 import GameComparison from "./GameComparison";
+import { aliases, occasions } from "@/lib/catalogue-notes";
+import GameRulesEntry from "./GameRulesEntry";
 import GameCard from "./GameCard";
 import { createSmartFilterTags } from "./SmartFilterTags";
 import SearchBar from "./SearchBar";
@@ -170,9 +172,10 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
 
   const searchedGames = useMemo(() => {
     if (!searchTerm.trim()) return initialGames;
-    const searchLower = searchTerm.toLowerCase();
+    const searchLower = searchTerm.trim().toLowerCase();
     return initialGames.filter((game) => {
       return (
+        aliases[game.bggId]?.includes(searchLower) ||
         decodeHtmlEntities(game.chineseName).toLowerCase().includes(searchLower) ||
         decodeHtmlEntities(game.name).toLowerCase().includes(searchLower) ||
         decodeHtmlEntities(game.designer).toLowerCase().includes(searchLower)
@@ -249,10 +252,11 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
   const collectionSearch = collectionQuery.toString();
   const pickRange = [
     effective.playerCount ? `${effective.playerCount}${effective.playerCount === 5 ? "+" : ""} 人` : "",
+    effective.maxWeight === 2.5 && effective.minWeight === 1 ? "新手場（難度 ≤ 2.5）" : "",
     effective.maxPlayTime < 9999 ? `${effective.maxPlayTime} 分鐘內` : "",
     effective.playerCount && effective.bestPlayerCountOnly ? "最佳人數篩選" : "",
     searchTerm.trim() ? `搜尋「${searchTerm.trim()}」` : "",
-    ["weight", "maxWeight", "mechanic", "feel", "designer", "preset", "theme", "expansions", "ownership"].some(key => collectionQuery.has(key)) ? "其他目前篩選條件" : "",
+    ["weight", "maxWeight", "mechanic", "feel", "designer", "preset", "theme", "expansions", "ownership"].some(key => collectionQuery.has(key) && !(key === "maxWeight" && effective.maxWeight === 2.5 && effective.minWeight === 1)) ? "其他目前篩選條件" : "",
   ].filter(Boolean);
   useEffect(() => {
     if (!locationReady) return;
@@ -327,30 +331,34 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     }, 200);
   }, []);
 
-  const pickOne = useCallback(() => {
-    if (filteredGames.length === 0) {
+  const complete = filteredGames.filter(game => !missing(game));
+  // Keep the existing playable-only fallback when no best-count data is available.
+  const eligible = complete.length ? complete : filteredGames.filter(game => missing(game) === "最佳人數");
+  const playableOnly = !complete.length && eligible.length > 0;
+  const pickOne = () => {
+    if (eligible.length === 0) {
       window.alert("目前條件下沒有符合的遊戲");
       return;
     }
 
     const picked =
-      filteredGames[Math.floor(Math.random() * filteredGames.length)];
+      eligible[Math.floor(Math.random() * eligible.length)];
     setPickedGame(picked);
     setPickerOpen(true);
-  }, [filteredGames]);
+  };
 
-  const repick = useCallback(() => {
-    if (filteredGames.length === 0) {
+  const repick = () => {
+    if (eligible.length === 0) {
       window.alert("目前條件下沒有符合的遊戲");
       closePicker();
       return;
     }
     const picked =
-      filteredGames[Math.floor(Math.random() * filteredGames.length)];
+      eligible[Math.floor(Math.random() * eligible.length)];
     setPickedGame(picked);
     setPickerVisible(false);
     window.setTimeout(() => setPickerVisible(true), 10);
-  }, [closePicker, filteredGames]);
+  };
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -580,7 +588,22 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
         </h2>
         <div className="collection-shortcut-actions flex-wrap">
           {(spotlightTheme || effective.mechanic || effective.feel || effective.designer) && filteredGames.length > 0 && <button type="button" onClick={resetFilters} className="collection-reset">重設所有條件</button>}
-          <button type="button" onClick={pickOne} disabled={filteredGames.length === 0} className="collection-primary"><Shuffle size={18} aria-hidden="true" />幫我選一款</button>
+          <fieldset disabled={!locationReady || isFilterExpanded} className="flex flex-wrap items-center gap-2 text-sm">
+            <legend className="sr-only">快速選桌</legend>
+            <select aria-label="開桌人數" className="min-h-11 rounded border border-grid-line bg-parchment px-2" value={playerCount ?? ""} onChange={e => { setPlayerCount(Number(e.target.value) || null); setBestPlayerCountOnly(Boolean(e.target.value) && (playerCount === null || bestPlayerCountOnly)); setSpotlightTheme(null); }}>
+              <option value="">不限人數</option>
+              {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}{n === 5 ? "+" : ""} 人</option>)}
+            </select>
+            <select aria-label="遊玩時間上限" className="min-h-11 rounded border border-grid-line bg-parchment px-2" value={maxPlayTime} onChange={e => { setMaxPlayTime(Number(e.target.value)); setActiveSmartFilterId(null); setSpotlightTheme(null); }}>
+              <option value={9999}>不限時間</option>
+              {Array.from({length:12}, (_,i) => 15*(i+1)).map(n => <option key={n} value={n}>{n} 分內</option>)}
+            </select>
+            <button type="button" className="min-h-11 rounded border border-grid-line px-2 aria-pressed:bg-ink aria-pressed:text-parchment" aria-pressed={minWeight === 1 && maxWeight === 2.5}
+              onClick={() => { setActiveSmartFilterId(null); setSpotlightTheme(null); setMinWeight(1); setMaxWeight(minWeight === 1 && maxWeight === 2.5 ? 5 : 2.5); }}>新手場 ≤ 2.5</button>
+          </fieldset>
+          {playableOnly && <span role="status" className="text-sm">最佳人數未確認，僅依可玩人數及其他條件抽選</span>}
+          {!eligible.length && <span role="status" className="text-sm">沒有符合且資料完整的遊戲可抽選</span>}
+          <button type="button" onClick={pickOne} disabled={!locationReady || !eligible.length} className="collection-primary"><Shuffle size={18} aria-hidden="true" />幫我選一款</button>
         </div>
       </div>
 
@@ -780,7 +803,8 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
               ) : null}
             </div>
             <p className="mt-4 text-sm text-ink-muted">{pickRange.length ? `抽選範圍：${pickRange.join("・")}` : "全收藏隨機"}</p>
-            <SpotifyMusicRecommendation game={pickedGame} />
+            {playableOnly && <p className="mt-2 text-sm">最佳人數未確認 · 僅符合可玩人數及其他條件</p>}
+            <p className="mt-2 text-sm">{occasions[pickedGame.bggId] && ("適合 · " + occasions[pickedGame.bggId] + " ／ ")}遊玩 {pickedGame.playTime ? pickedGame.playTime + " 分" : "時間未知"} · 含教學時間未確認</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href={`/games/${encodeURIComponent(pickedGame.pageId)}${collectionSearch ? `?${collectionSearch}` : ""}`}
                 onClick={closePicker} className="btn-euro-primary flex-1 whitespace-nowrap rounded-lg px-4 py-2.5 text-center text-sm">
@@ -789,7 +813,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
               <button
                 type="button"
                 onClick={repick}
-                className="btn-euro-primary flex-1 rounded-lg px-4 py-2.5 text-sm"
+                className="btn-euro-primary flex-1 whitespace-nowrap rounded-lg px-2 py-2.5 text-sm"
               >
                 🎲 換一個
               </button>
@@ -801,6 +825,8 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
                 關閉
               </button>
             </div>
+            <GameRulesEntry exactOnly names={[pickedGame.name]} bggId={pickedGame.bggId} />
+            <SpotifyMusicRecommendation game={pickedGame} />
           </div>
         </div>
       )}
