@@ -1,5 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  outputFileTracingExcludes: {
+    "*": [
+      "./public/knowledge/**/*",
+      "./docs/**/*",
+      "./scripts/**/*",
+    ],
+  },
   images: {
     remotePatterns: [
       {
