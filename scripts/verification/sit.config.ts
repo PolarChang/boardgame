@@ -49,6 +49,7 @@ export default defineConfig({
         "plane25-beginner-guide.e2e.ts",
         "plane26-29.e2e.ts",
         "plane30-34.e2e.ts",
+        "plane35-pilot-video.e2e.ts",
         "site-search.e2e.ts",
         "theme-navigation.e2e.ts",
         "public-site-repair.e2e.ts",

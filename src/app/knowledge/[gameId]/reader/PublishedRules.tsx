@@ -12,6 +12,7 @@ import {
   BeginnerSampleTurn,
   BeginnerSetupAndScoring,
 } from "@/components/BeginnerRuleGuide";
+import AdminPilotVideoCard from "@/components/AdminPilotVideoCard";
 import InlineRuleVisuals from "@/components/InlineRuleVisuals";
 import PlayerRuleImages from "@/components/PlayerRuleImages";
 import { getRuleBeginnerGuide } from "@/lib/rule-beginner-guide";
@@ -790,6 +791,7 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
                   </ol>
                 </section>
               )}
+              {gameId === "bgg-281442" && <AdminPilotVideoCard gameId={gameId} />}
               {beginnerGuide && <BeginnerSampleTurn guide={beginnerGuide} />}
               <PlayerRulesOverview
                 gameId={pendingId ? undefined : gameId}
