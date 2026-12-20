@@ -43,11 +43,33 @@ test.describe("Plane #26-#29: best-players guard, deep-dive admin gating, displa
       });
     });
 
+    // BOARD-36: a local draft must never become a public search result or report source.
+    await page.addInitScript(() => {
+      const key = "boardgame.overseas.private.v1";
+      if (localStorage.getItem(key) !== null) return;
+      localStorage.setItem(key, JSON.stringify([
+        { id: "note", game: "Timespan", kind: "私人筆記", body: "PRIVATE_BODY_36", url: "" },
+        { id: "draft", game: "PRIVATE_GAME_36", kind: "私人筆記", body: "PRIVATE_BODY_36", url: "" },
+        { id: "link", game: "Timespan", kind: "公開來源書籤", body: "", url: "https://www.youtube.com/watch?v=PRIVATE_036" },
+      ]));
+    });
+    const preview = page.getByRole("button", { name: "預覽公開報告" });
+    const search = page.getByLabel("搜尋遊戲");
+    const checkPublicReport = async (game: string, seconds: number) => {
+      await expect(preview).toBeVisible();
+      await preview.click();
+      const report = page.locator("main pre");
+      await expect(report).toContainText(game);
+      await expect(report).toContainText("https://www.youtube.com/watch?v=OPyea0CF4BY&t=" + seconds + "s");
+      await expect(page.locator("main")).not.toContainText(/PRIVATE_(BODY_36|GAME_36|036)/);
+      await expect(page.getByLabel("新增類別")).toHaveCount(0);
+    };
+
     // Visitor direct open
     await page.goto("/deep-dive");
     await expect(page.getByRole("heading", { name: "想玩清單（Wantlist）" })).toBeVisible();
     await expect(page.getByText(/不會跨裝置同步/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "預覽公開報告" })).toHaveCount(0);
+    await checkPublicReport("Timespan", 1440);
     await expect(page.getByLabel("新增類別")).toHaveCount(0);
     await expect(page.getByText("貼上 YouTube 網址整理草稿")).toHaveCount(0);
     await expect(page.getByText("本機模型與手動整理")).toHaveCount(0);
@@ -58,7 +80,13 @@ test.describe("Plane #26-#29: best-players guard, deep-dive admin gating, displa
     // Visitor reload & switch game still keeps internal tools hidden
     await page.reload();
     await expect(page.getByRole("heading", { name: "想玩清單（Wantlist）" })).toBeVisible();
-    await expect(page.getByLabel("搜尋遊戲")).toHaveCount(0);
+    await expect(search).toBeVisible();
+    await search.fill("PRIVATE_GAME_36");
+    await expect(page.getByText("沒有符合的公開報告。")).toBeVisible();
+    await expect(page.getByRole("button", { name: /PRIVATE_GAME_36/ })).toHaveCount(0);
+    await search.fill("Dice Arcana");
+    await page.getByRole("button", { name: "Dice Arcana", exact: true }).click();
+    await checkPublicReport("Dice Arcana", 2697);
     await expect(page.getByText("貼上 YouTube 網址整理草稿")).toHaveCount(0);
     await expect(page.getByText("本機模型與手動整理")).toHaveCount(0);
 
@@ -68,19 +96,22 @@ test.describe("Plane #26-#29: best-players guard, deep-dive admin gating, displa
     await expect(page.getByText("貼上 YouTube 網址整理草稿")).toBeVisible();
     await expect(page.getByText("本機模型與手動整理")).toBeVisible();
     await expect(page.getByLabel("新增類別")).toBeVisible();
+    await expect(page.getByRole("button", { name: "PRIVATE_GAME_36", exact: true })).toBeVisible();
+    await expect(page.locator("main")).toContainText("PRIVATE_036");
     await page.getByRole("button", { name: "Dice Arcana", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Dice Arcana", level: 2 })).toBeVisible();
 
     // Logged out admin immediately loses access on reload
     authenticated = false;
     await page.reload();
+    await checkPublicReport("Timespan", 1440);
     await expect(page.getByText("貼上 YouTube 網址整理草稿")).toHaveCount(0);
     await expect(page.getByText("本機模型與手動整理")).toHaveCount(0);
 
     expect(pageErrors).toEqual([]);
   });
 
-  test("Plane #29: homepage prioritizes search & catalog above the fold, moves spotlight below grid, and demotes admin login to footer", async ({ page }, info) => {
+  test("Plane #29: search and mobile shortcut precede first-screen spotlight, then cards; footer login remains", async ({ page }, info) => {
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
@@ -91,43 +122,39 @@ test.describe("Plane #26-#29: best-players guard, deep-dive admin gating, displa
     const footerAdminBtn = page.locator("footer").getByRole("button", { name: "管理員登入", exact: true });
     await expect(footerAdminBtn).toBeVisible();
 
-    // Search box is completely visible above the fold without scrolling
-    const metrics = await page.evaluate(() => {
-      const search = document.querySelector('input[type="search"], input[placeholder*="搜尋"]');
-      const grid = document.querySelector('[data-testid="game-grid-section"]');
-      const spotlight = document.querySelector('[aria-label="精選桌遊"]');
-      return {
-        vh: window.innerHeight,
-        vw: window.innerWidth,
-        scrollWidth: document.documentElement.scrollWidth,
-        searchBottom: search ? search.getBoundingClientRect().bottom : 99999,
-        gridTop: grid ? grid.getBoundingClientRect().top : 99999,
-        spotlightTop: spotlight ? spotlight.getBoundingClientRect().top : -1,
-      };
-    });
-
-    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.vw);
-    expect(metrics.searchBottom).toBeLessThanOrEqual(metrics.vh);
-    expect(metrics.gridTop).toBeLessThan(metrics.vh);
-    expect(metrics.spotlightTop).toBeGreaterThan(metrics.gridTop);
-
-    // Extra mobile 360x740 check on mobile project
+    // BOARD-36 TC1: the shortcut, not the first card, must fit above the fold on mobile.
+    const checkLayout = async () => {
+      const search = page.getByPlaceholder("搜尋桌遊名稱（中文/英文）...");
+      const spotlight = page.getByRole("region", { name: "精選桌遊" });
+      const grid = page.getByTestId("game-grid-section").first();
+      await expect(search).toBeEnabled();
+      await expect(spotlight).toBeVisible();
+      await expect(grid).toBeVisible();
+      const viewport = await page.evaluate(() => ({
+        width: innerWidth, height: innerHeight, top: scrollY, contentWidth: document.documentElement.scrollWidth,
+      }));
+      expect(viewport.top).toBe(0);
+      expect(viewport.contentWidth).toBeLessThanOrEqual(viewport.width);
+      const input = (await search.boundingBox())!;
+      const wall = (await spotlight.boundingBox())!;
+      const cards = (await grid.boundingBox())!;
+      expect(input.y).toBeGreaterThanOrEqual(0);
+      expect(input.y + input.height).toBeLessThanOrEqual(viewport.height);
+      expect(wall.y).toBeGreaterThanOrEqual(input.y + input.height);
+      expect(wall.y + wall.height).toBeLessThanOrEqual(viewport.height);
+      expect(cards.y).toBeGreaterThanOrEqual(wall.y + wall.height);
+      if (info.project.name === "mobile") {
+        const shortcut = page.getByRole("button", { name: /跳到桌遊清單/ });
+        await expect(shortcut).toBeInViewport();
+        const link = (await shortcut.boundingBox())!;
+        expect(link.y).toBeGreaterThanOrEqual(input.y + input.height);
+        expect(link.y + link.height).toBeLessThanOrEqual(wall.y);
+      }
+    };
+    await checkLayout();
     if (info.project.name === "mobile") {
       await page.setViewportSize({ width: 360, height: 740 });
-      const smallMetrics = await page.evaluate(() => {
-        const search = document.querySelector('input[type="search"], input[placeholder*="搜尋"]');
-        const grid = document.querySelector('[data-testid="game-grid-section"]');
-        return {
-          vh: window.innerHeight,
-          vw: window.innerWidth,
-          scrollWidth: document.documentElement.scrollWidth,
-          searchBottom: search ? search.getBoundingClientRect().bottom : 99999,
-          gridTop: grid ? grid.getBoundingClientRect().top : 99999,
-        };
-      });
-      expect(smallMetrics.scrollWidth).toBeLessThanOrEqual(smallMetrics.vw);
-      expect(smallMetrics.searchBottom).toBeLessThanOrEqual(smallMetrics.vh);
-      expect(smallMetrics.gridTop).toBeLessThan(smallMetrics.vh);
+      await checkLayout();
     }
 
     // Footer admin button opens login dialog cleanly

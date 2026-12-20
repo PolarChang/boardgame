@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test("Multi-game spotlight sits below search & game list, switches dimensions, applies filters, and fits desktop & mobile viewports", async ({ page }) => {
+test("Multi-game spotlight respects reduced motion below search, switches dimensions, applies filters, and fits desktop & mobile viewports", async ({ page }) => {
+  await page.clock.install();
   await page.goto("/");
 
   const spotlight = page.getByRole("region", { name: "精選桌遊" });
@@ -24,11 +25,21 @@ test("Multi-game spotlight sits below search & game list, switches dimensions, a
   await expect(spotlight.getByRole("heading", { level: 3, name: "BGG 高分精選" })).toBeVisible();
   await expect(shelf.getByRole("link")).toHaveCount(2);
 
-  // Move pointer away and verify auto-rotation advances even after manual control & reduced-motion
+  // BOARD-36: let a full rotation interval elapse without hover or focus holding the slide.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.mouse.move(10, 880);
-  await expect(spotlight.getByRole("heading", { level: 3, name: "機制焦點：擲骰" })).toBeVisible({ timeout: 8000 });
+  await page.mouse.move(0, 0);
+  await spotlight.getByRole("button", { name: "下一組精選" }).blur();
+  await page.clock.fastForward(6500);
+  const heading = spotlight.getByRole("heading", { level: 3 });
+  await expect(heading).toHaveText("BGG 高分精選");
+  await spotlight.getByRole("button", { name: "下一組精選" }).click();
+  await expect(heading).toHaveText("機制焦點：擲骰");
+  await spotlight.getByRole("button", { name: "上一組精選" }).click();
+  await expect(heading).toHaveText("BGG 高分精選");
+  await spotlight.getByRole("button", { name: "上一組精選" }).blur();
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.mouse.move(0, 0);
+  await expect(heading).toHaveText("機制焦點：擲骰", { timeout: 8000 });
 
   // Switch via tab to dynamic collection mechanic facet (擲骰) and apply filter
   await spotlight.getByRole("group", { name: "切換精選" }).getByRole("button", { name: /擲骰/ }).click();

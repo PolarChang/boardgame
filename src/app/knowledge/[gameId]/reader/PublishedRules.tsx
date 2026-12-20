@@ -354,18 +354,12 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
     setGlossaryOpen(true);
     setHighlightedTermId(termId);
 
-    const alignTarget = () => {
-      const target = window.document.querySelector(`[data-term-id="${termId}"]`);
-      if (target instanceof HTMLElement) {
-        target.scrollIntoView({ behavior: "auto", block: "start" });
-      }
-    };
-
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        alignTarget();
         const glossaryEl = window.document.getElementById("glossary");
-        if (!glossaryEl) return;
+        const target = glossaryEl?.querySelector(`[data-term-id="${termId}"]`);
+        if (!glossaryEl || !(target instanceof HTMLElement)) return;
+        target.scrollIntoView({ behavior: "auto", block: "start" });
 
         let active = true;
         const stop = () => {
@@ -380,15 +374,18 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
         };
 
         const onAssetLoad = () => {
-          if (active) alignTarget();
+          if (!active) return;
+          // A later navigation (including assistive scrolling) may not emit wheel or touch events.
+          const bounds = target.getBoundingClientRect();
+          if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) {
+            stop();
+            return;
+          }
+          target.scrollIntoView({ behavior: "auto", block: "start" });
         };
 
         const resizeObserver =
-          typeof ResizeObserver !== "undefined"
-            ? new ResizeObserver(() => {
-                if (active) alignTarget();
-              })
-            : null;
+          typeof ResizeObserver !== "undefined" ? new ResizeObserver(onAssetLoad) : null;
         resizeObserver?.observe(glossaryEl);
         glossaryEl.addEventListener("load", onAssetLoad, true);
         window.addEventListener("wheel", stop, { passive: true });

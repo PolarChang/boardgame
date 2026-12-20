@@ -61,3 +61,32 @@ test("collection lock opens a masked login dialog and locks again after authenti
   await page.reload();
   await expect(login).toBeVisible();
 });
+
+test("BOARD-36 footer lock remains reachable above mobile navigation and beside back-to-top", async ({ page }) => {
+  let authenticated = true;
+  await page.route("**/api/collection/session", route => {
+    if (route.request().method() === "DELETE") authenticated = false;
+    return route.fulfill({ json: { authenticated } });
+  });
+  await page.goto("/");
+  const footer = page.locator("footer");
+  const lock = footer.getByRole("button", { name: "鎖定", exact: true });
+  await expect(lock).toBeVisible();
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 740 });
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const back = page.getByRole("button", { name: "返回頂端" });
+    await expect(back).toBeVisible();
+    const target = (await lock.boundingBox())!;
+    const floating = (await back.boundingBox())!;
+    const navigation = (await page.getByRole("navigation", { name: "主要導覽" }).boundingBox())!;
+    expect(target.y + target.height).toBeLessThanOrEqual(navigation.y);
+    expect(target.x + target.width <= floating.x || target.y + target.height <= floating.y ||
+      target.y >= floating.y + floating.height).toBe(true);
+    await expect(page.getByRole("navigation", { name: "主要導覽" }).getByRole("link")).toHaveCount(7);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await lock.click();
+  await expect(footer.getByRole("button", { name: "管理員登入", exact: true })).toBeVisible();
+  expect(authenticated).toBe(false);
+});

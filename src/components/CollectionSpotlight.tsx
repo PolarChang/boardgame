@@ -104,7 +104,22 @@ export default function CollectionSpotlight({
   const [pageVisible, setPageVisible] = useState(true);
   const slideCount = slides.length;
   const safeIndex = slideCount > 0 ? index % slideCount : 0;
-  const rotationHeld = paused || hovered || focused || !pageVisible;
+  const [collapsed, setCollapsed] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(true);
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduceMotion(preference.matches);
+    update();
+    preference.addEventListener("change", update);
+    return () => preference.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const expandDesktop = () => { if (desktop.matches) setCollapsed(false); };
+    desktop.addEventListener("change", expandDesktop);
+    return () => desktop.removeEventListener("change", expandDesktop);
+  }, []);
+  const rotationHeld = collapsed || reduceMotion || paused || hovered || focused || !pageVisible;
 
   useEffect(() => {
     const updateVisibility = () => setPageVisible(!document.hidden);
@@ -157,14 +172,18 @@ export default function CollectionSpotlight({
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-ink">精選桌遊</h2>
+          <button type="button" className="min-h-11 min-w-11 text-xs underline md:hidden" aria-expanded={!collapsed}
+            aria-controls="featured-games" onClick={() => setCollapsed(!collapsed)}>
+            {collapsed ? "展開" : "收合"}
+          </button>
           {slideCount > 1 && (
-            <span className="text-xs text-ink-muted" aria-live="polite">
+            <span className={collapsed ? "hidden" : "hidden text-xs text-ink-muted min-[420px]:inline"} aria-live="polite">
               {safeIndex + 1} / {slideCount}
             </span>
           )}
         </div>
         {slideCount > 1 && (
-          <div className="flex items-center gap-1.5">
+          <div className={collapsed ? "hidden md:flex md:gap-1.5" : "flex items-center gap-1.5"}>
             <button
               type="button"
               data-rotation-control
@@ -186,19 +205,21 @@ export default function CollectionSpotlight({
             <button
               type="button"
               data-rotation-control
+              disabled={reduceMotion}
               className="collection-spotlight-control"
               onClick={() => {
                 if (paused) setFocused(false);
                 setPaused(!paused);
               }}
             >
-              {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-              {paused ? "播放輪播" : "暫停輪播"}
+              {!reduceMotion && (paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />)}
+              {reduceMotion ? "手動輪播" : paused ? "播放輪播" : "暫停輪播"}
             </button>
           </div>
         )}
       </div>
 
+      <div id="featured-games" className={collapsed ? "hidden md:block" : undefined}>
       <div className="collection-spotlight-stage" data-theme={slide.tone}>
         <div key={slide.id} className="collection-spotlight-copy">
           <span className="collection-spotlight-badge">
@@ -285,6 +306,7 @@ export default function CollectionSpotlight({
           })}
         </div>
       )}
+      </div>
     </section>
   );
 }

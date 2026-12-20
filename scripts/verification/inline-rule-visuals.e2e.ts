@@ -270,3 +270,44 @@ test("Trismegistus reader shows GitBook-style inline token & rule visuals with l
     contentType: "image/png",
   });
 });
+
+test("BOARD-36 late glossary image preserves the subsequent sample turn location", async ({ page }) => {
+  const release = await loadTrismegistusRelease();
+  await page.route("**/api/rules/knowledge/games/bgg-281442/editorial?public=1",
+    route => route.fulfill({ json: release }));
+  let resume!: () => void;
+  const pending = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/materials-raw-refined.webp", async route => {
+    await pending;
+    await route.continue();
+  });
+  await page.goto("/knowledge/bgg-281442/reader");
+  const term = page.locator('[data-term-id="TERM-005"]');
+  const first = page.getByTestId("beginner-sample-turn").locator('[data-sample-step="1"] img').first();
+  try {
+    await page.getByTestId("beginner-key-terms").getByRole("button", { name: /原料與精煉材料/ }).click();
+    await expect(term).toBeInViewport();
+    // Synchronize the second navigation with the real image's load event, before
+    // the glossary receives it, without mocking image dimensions or scroll APIs.
+    await first.evaluate(sample => {
+      document.addEventListener("load", function navigate(event) {
+        if (!(event.target instanceof HTMLImageElement) ||
+            !event.target.closest('[data-term-id="TERM-005"]') ||
+            !event.target.src.endsWith("/materials-raw-refined.webp")) return;
+        document.removeEventListener("load", navigate, true);
+        sample.scrollIntoView({ block: "center" });
+      }, true);
+    });
+  } finally {
+    resume();
+  }
+  await expect.poll(() => term.locator("img").first().evaluate(
+    el => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0
+  )).toBe(true);
+  await expect(first).toBeInViewport();
+  await expect.poll(() => first.evaluate(
+    el => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0
+  )).toBe(true);
+  await first.evaluate(el => (el as HTMLImageElement).decode());
+  await expect(term).not.toBeInViewport();
+});

@@ -18,7 +18,7 @@ const read = (): Item[] => {
 };
 
 export default function Workspace({ initial, fromRadar }: {initial: string; fromRadar: boolean}) {
-  const [game, setGame] = useState(initial);
+  const [selection, setGame] = useState(initial);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState(kinds[0]);
   const [url, setUrl] = useState("");
@@ -50,16 +50,25 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
     };
   }, []);
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin) {
+      setItems([]);
+      setGame(initial);
+      setQuery("");
+      clearDraft();
+      setMessage("");
+      setReport(false);
+      return;
+    }
     function refresh() { try { setItems(read()); } catch { setMessage("本機儲存無法讀取，公開範例仍可使用。"); } }
     refresh();
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
-  }, [isAdmin]);
-  const names = [...new Set([...games.map(g => g.name), ...items.map(i => i.game), game])];
+  }, [isAdmin, initial]);
+  const game = isAdmin || games.some(g => g.name === selection) ? selection : initial;
+  const names = [...new Set([...games.map(g => g.name), ...(isAdmin ? items.map(i => i.game) : []), game])];
   const matches = names.filter(name => name.toLowerCase().includes(query.trim().toLowerCase()));
   const evidence = claims(game);
-  const local = items.filter(i => i.game === game);
+  const local = isAdmin ? items.filter(i => i.game === game) : [];
   const linked = kind === kinds[0];
   const publicUrls = [...new Set(evidence.flatMap(c => c.links).concat(local.filter(i => i.kind === kinds[0]).map(i => i.url)))];
   const grouped = new Map<string, string[]>();
@@ -114,21 +123,13 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
       setMessage(e instanceof Error ? e.message : "無法儲存草稿。");
     }
   }
-  if (!isAdmin) return <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
-    <Link href="/radar" className="underline">海外桌遊雷達</Link>
-    <h1 className="font-heading text-3xl font-bold">遊戲深挖</h1>
-    <section className="space-y-2">
-      <h2 className="font-heading text-xl font-bold">想玩清單（Wantlist）</h2>
-      <p>想玩清單只儲存在目前的瀏覽器，不會上傳，也不會跨裝置同步。換裝置或換瀏覽器就看不到原本的清單。</p>
-      <p>管理者可回<Link href="/" className="underline">收藏首頁</Link>登入後使用。</p>
-    </section>
-  </main>;
   return <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
     <Link href="/radar" className="underline">海外桌遊雷達</Link>
     <h1 className="font-heading text-3xl font-bold">特定遊戲深挖</h1>
     <label className="block">搜尋遊戲<input className={field} value={query} onChange={e => setQuery(e.target.value)} /></label>
     <div className="flex flex-wrap gap-2">{matches.map(name => <button key={name} className={button} aria-pressed={name === game} onClick={() => select(name)}>{name}</button>)}
-    {query.trim() && !names.some(name => name.toLowerCase() === query.trim().toLowerCase()) && <button className={button} onClick={() => select(query.trim())}>建立本機深挖 · {query.trim()}</button>}</div>
+    {isAdmin && query.trim() && !names.some(name => name.toLowerCase() === query.trim().toLowerCase()) && <button className={button} onClick={() => select(query.trim())}>建立本機深挖 · {query.trim()}</button>}</div>
+    {!isAdmin && !matches.length && <p role="status">沒有符合的公開報告。</p>}
     <h2 className="font-heading text-3xl">{game}</h2>
     {fromRadar && game === initial && <p>已帶入展後影片與此遊戲的時間點。</p>}
     {evidence.map(c => <section key={c.title} className="space-y-2 border-b border-grid-line pb-4"><h3 className="font-bold">{c.title}</h3><p>{c.text}</p>
@@ -136,7 +137,7 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
     <section><h3 className="font-bold">待確認</h3><p>{game === "Timespan" ? "試玩時，並行行動會讓自己的團更投入嗎？" : "尚缺可核對的規則、評測與適團證據。"}</p></section>
     <details><summary>來源索引（{grouped.size} 個獨立來源）</summary>{Array.from(grouped, ([id, links]) => <p key={id} className="break-words">{id} {links.map(l => <a className="mr-2 underline" key={l} href={l}>開啟{source(l).at ? " "+clock(source(l).at) : "來源"}</a>)}</p>)}</details>
     {isAdmin && <RadarFreeParser onImportDraft={importFreeDraft} />}
-    <section className="space-y-3 rounded-lg border border-grid-line p-4">
+    {isAdmin && <section className="space-y-3 rounded-lg border border-grid-line p-4">
       <h3 className="text-xl font-bold">我的資料</h3><p>只存在此瀏覽器，不跨裝置。公開輸出只含公開範例與來源書籤。</p>
       <label className="block">新增類別<select className={field} value={kind} onChange={e => { setKind(e.target.value); clearDraft(); setMessage(""); }}>{kinds.map(k => <option key={k}>{k}</option>)}</select></label>
       {linked ? <><label className="block">BGG 或影片網址<input type="url" className={field} value={url} onChange={e => setUrl(e.target.value)} /></label>
@@ -153,12 +154,19 @@ export default function Workspace({ initial, fromRadar }: {initial: string; from
       <p role="status">{message}</p>
       {local.map(i => <details key={i.id}><summary>{i.kind} · {i.url || "使用者筆記"}</summary><p className="whitespace-pre-wrap break-words">{i.body || i.url}</p><button className={button} onClick={() => remove(i.id)}>刪除此筆</button></details>)}
       {items.length > 0 && <button className={button} onClick={() => { if (confirm("清除所有遊戲在此瀏覽器的書籤與私人筆記？")) remove(); }}>清除所有本機資料</button>}
-    </section>
+    </section>}
     {isAdmin && <details><summary>本機模型與手動整理</summary><p>本頁採手動整理，不呼叫模型或付費服務。已安裝本機模型的編輯者，可執行 scripts/radar-edit.py，將結果匯入「字幕摘記」。模型未啟動時仍可直接貼入內容。</p></details>}
     <button className={button} onClick={() => setReport(!report)}>預覽公開報告</button>
     {report && <section><pre className="whitespace-pre-wrap break-words">{text}</pre><button className={button} onClick={() => {
       const href = URL.createObjectURL(new Blob([text], {type:"text/plain;charset=utf-8"}));
       const a = document.createElement("a"); a.href = href; a.download = game+"-公開報告.txt"; a.click(); setTimeout(() => URL.revokeObjectURL(href), 1000);
     }}>下載公開報告</button></section>}
+    {!isAdmin && (
+      <section className="space-y-2">
+        <h2 className="font-heading text-xl font-bold">想玩清單（Wantlist）</h2>
+        <p>想玩清單只儲存在目前的瀏覽器，不會上傳，也不會跨裝置同步。換裝置或換瀏覽器就看不到原本的清單。</p>
+        <p>管理者可回<Link href="/" className="underline">收藏首頁</Link>登入後使用。</p>
+      </section>
+    )}
   </main>;
 }

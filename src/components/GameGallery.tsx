@@ -432,6 +432,40 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
     resultsHeading.current?.scrollIntoView?.({ block: "start" });
   };
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  const adminMenu = useRef<HTMLDivElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !adminMenu.current?.contains(event.target)) setMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+    };
+  }, [menuOpen]);
+
+  async function handleAdminEntry() {
+    if (isAdmin) {
+      ++adminAuthRequest.current;
+      setLockError("");
+      setAdminChecking(true);
+      try {
+        await lockCollectionAdmin();
+        setIsAdmin(false);
+        setAddGameError("");
+      } catch {
+        setLockError("無法登出管理登入，請稍後重試。");
+      } finally { setAdminChecking(false); }
+      return;
+    }
+    setLoginError("");
+    adminDialog.current?.showModal();
+  }
+
   return (
     <main className="collection-workspace min-h-screen parchment-bg">
       {/* Header */}
@@ -450,6 +484,28 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
               策略桌遊聚會
             </a>
             {isAdmin && <a href="/meet/index.html?manage=1" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold">團務後台</a>}
+            <div ref={adminMenu} className="relative md:hidden" onKeyDown={event => {
+              if (event.key === "Escape") {
+                setMenuOpen(false);
+                menuToggle.current?.focus();
+              }
+            }}>
+              <button ref={menuToggle} type="button" className="min-h-11 min-w-11 text-sm font-semibold"
+                aria-controls="collection-more" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+                更多 <span aria-hidden="true">▾</span>
+              </button>
+              <div id="collection-more" hidden={!menuOpen}
+                className="absolute right-0 z-40 mt-1 rounded-lg border border-grid-line bg-parchment-light p-1 shadow-lg">
+                <button type="button" disabled={adminChecking} className="flex min-h-11 items-center gap-2 whitespace-nowrap px-3 text-sm"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    menuToggle.current?.focus();
+                    void handleAdminEntry();
+                  }}>
+                  <LockKeyhole size={15} aria-hidden="true" />{isAdmin ? "鎖定" : "管理員登入"}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
         {isAdmin && (
@@ -524,6 +580,16 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
       </div>
 
 
+
+      <button type="button" className="mx-5 min-h-11 text-sm font-semibold underline md:hidden"
+        onClick={() => { resultsHeading.current?.focus(); resultsHeading.current?.scrollIntoView(); }}>跳到桌遊清單 ↓</button>
+      <CollectionSpotlight
+        key={JSON.stringify(spotlightItems)}
+        games={initialGames}
+        items={spotlightItems}
+        collectionSearch={collectionSearch}
+        onApply={applySpotlight}
+      />
 
       <ResumeReading />
       <CollectionMeetings key={String(isAdmin)} admin={isAdmin} />
@@ -645,15 +711,6 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
         })}</div>
       )}
 
-      {/* Spotlight moved below game list so search & catalog appear above the fold */}
-      <CollectionSpotlight
-        key={JSON.stringify(spotlightItems)}
-        games={initialGames}
-        items={spotlightItems}
-        collectionSearch={collectionSearch}
-        onApply={applySpotlight}
-      />
-
       {/* Low-profile footer admin entry */}
       <footer className="border-t border-grid-line bg-parchment-light/60 px-6 py-4">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
@@ -662,23 +719,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
             <button
               type="button"
               disabled={adminChecking}
-              onClick={async () => {
-                if (isAdmin) {
-                  ++adminAuthRequest.current;
-                  setLockError("");
-                  setAdminChecking(true);
-                  try {
-                    await lockCollectionAdmin();
-                    setIsAdmin(false);
-                    setAddGameError("");
-                  } catch {
-                    setLockError("無法登出管理登入，請稍後重試。");
-                  } finally { setAdminChecking(false); }
-                  return;
-                }
-                setLoginError("");
-                adminDialog.current?.showModal();
-              }}
+              onClick={handleAdminEntry}
               className="collection-admin inline-flex min-h-11 items-center gap-1.5 px-2 text-xs text-ink-muted hover:text-ink transition-colors"
             >
               <LockKeyhole size={14} aria-hidden="true" />

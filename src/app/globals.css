@@ -277,7 +277,17 @@
 }
 @media (max-width: 767px) {
   .collection-controls > div > div:first-child { flex: 1 0 100%; }
-  .collection-spotlight-stage { min-height: 0; padding: 16px; }
+  .collection-spotlight { padding-top: 0; }
+  .collection-spotlight-stage { min-height: 0; padding: 12px; gap: 10px; }
+  .collection-spotlight-control { padding-inline: 6px; min-width: 44px; }
+  .collection-spotlight-copy { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+  .collection-spotlight-copy h3 { margin: 0; font-size: 18px; }
+  .collection-spotlight-copy p, .collection-spotlight-badge, .collection-spotlight-card-meta { display: none; }
+  .collection-spotlight-action { margin: 0; font-size: 12px; }
+  .collection-spotlight-card { flex-direction: row; align-items: center; gap: 6px; padding: 5px; }
+  .collection-spotlight-thumb { flex: 0 0 38px; aspect-ratio: 1; }
+  .collection-spotlight-card-body { padding: 0; margin: 0; }
+  .collection-spotlight-card-title { font-size: 12px; }
   .collection-spotlight-shelf {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -317,6 +327,9 @@
   .collection-shortcut-actions button, .collection-shortcut-actions a { flex: 1; white-space: nowrap; padding: 10px; }
   .collection-controls > div { padding-left: 20px; padding-right: 20px; }
   .collection-controls > div > div:first-child { min-width: 0; }
+  /* Keep footer actions clear of the 44px floating control and fixed navigation. */
+  .collection-workspace > footer { padding-right: 4.75rem; }
+  .collection-workspace > footer .collection-admin { scroll-margin-bottom: calc(78px + env(safe-area-inset-bottom)); }
   .collection-scroll-top { bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 35; }
 }
 @media (prefers-reduced-motion: reduce) {
