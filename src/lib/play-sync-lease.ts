@@ -9,6 +9,7 @@ import {
   renameSync,
   statSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 interface SqliteStatement {
@@ -141,7 +142,11 @@ const SQLITE_DB_FILENAME = "play-sync-tx-v1.sqlite";
 export function getPlaySyncLeaseDir(): string {
   const dir =
     process.env.BOARDGAME_PLAY_LEASE_DIR ||
-    join(process.cwd(), "tmp", "play-sync-leases-v1");
+    // Serverless bundles are read-only. This is instance-local scratch space,
+    // not a cross-instance lock or a durable source of sync truth.
+    (process.env.VERCEL === "1" || process.env.NODE_ENV === "production"
+      ? join(tmpdir(), "boardgame-play-sync-leases-v1")
+      : join(process.cwd(), "tmp", "play-sync-leases-v1"));
   mkdirSync(dir, { recursive: true });
   return dir;
 }
