@@ -9,6 +9,14 @@ import { getCollectionAdmin } from "@/lib/collection-admin";
 import AddPlayLogModal, { type PlayLogPrefill } from "@/components/AddPlayLogModal";
 import AdminLoginDialog from "@/components/AdminLoginDialog";
 import { deletePlayLog, parsePlayLogs, readPlayLogs } from "@/lib/playlog-storage";
+import {
+  clearPendingMarker,
+  persistPendingMarker,
+  readSyncMarkers,
+  withCrossTabSyncLock,
+  type ExpectedSyncScore,
+  type SyncMarkerMap,
+} from "@/lib/play-sync-state";
 
 // Helper to get winner name(s) from a play log
 function getWinners(log: PlayLog): PlayLogPlayer[] {
@@ -70,6 +78,8 @@ export default function DashboardClient({ initialLogs = null }: DashboardClientP
   const loadLocal = useCallback(() => {
     try { setLocalLogs(readPlayLogs()); setLocalError(""); }
     catch { setLocalError("無法讀取本機紀錄，原資料已保留。請確認瀏覽器儲存設定，或先備份後檢查資料。"); }
+    try { setSyncMarkers(readSyncMarkers()); }
+    catch { /* Strict reads inside sync handler will block writes if storage is corrupted. */ }
   }, []);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -101,11 +111,29 @@ export default function DashboardClient({ initialLogs = null }: DashboardClientP
   const [isAdmin, setIsAdmin] = useState(false);
   const [showAdminDialog, setShowAdminDialog] = useState(false);
   const [syncingLogId, setSyncingLogId] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<{ id: string; message: string } | null>(null);
+  const [syncMarkers, setSyncMarkers] = useState<SyncMarkerMap>({});
+  const syncInFlightRef = useRef(false);
   const adminWaiter = useRef<((authenticated: boolean) => void) | null>(null);
   useEffect(() => {
-    let active = true;
-    void getCollectionAdmin().then(value => { if (active) setIsAdmin(value); }).catch(() => {});
-    return () => { active = false; };
+    let version = 0;
+    function syncAdmin() {
+      const current = ++version;
+      void getCollectionAdmin()
+        .then(value => { if (current === version) setIsAdmin(value); })
+        .catch(() => { if (current === version) setIsAdmin(false); });
+    }
+    function onVisibility() {
+      if (document.visibilityState === "visible") syncAdmin();
+    }
+    syncAdmin();
+    window.addEventListener("focus", syncAdmin);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      version++;
+      window.removeEventListener("focus", syncAdmin);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   // Player management state
@@ -284,140 +312,400 @@ export default function DashboardClient({ initialLogs = null }: DashboardClientP
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
   }, [playLogs]);
 
-  const handleSyncLocalLog = async (log: PlayLog) => {
-    if (syncingLogId) return;
+  const handleSessionExpired = useCallback((logId: string) => {
+    setIsAdmin(false);
+    setSyncError({
+      id: logId,
+      message: "管理登入已失效，請重新登入後再手動點擊「同步至 Notion」重試；本機紀錄已保留，不會自動重送。",
+    });
+    // Prompt re-login without attaching a waiter so login never auto-retries the write.
+    adminWaiter.current = null;
+    setShowAdminDialog(true);
+  }, []);
+
+  const resolveExpectedScoresReadOnly = async (
+    log: PlayLog
+  ): Promise<{ gameId: string; expectedScores: ExpectedSyncScore[] } | { handled: true }> => {
+    const gamesRes = await fetch("/api/games", { cache: "no-store" });
+    if (gamesRes.status === 401) {
+      handleSessionExpired(log.id);
+      return { handled: true };
+    }
+    if (!gamesRes.ok) throw new Error("無法讀取 Notion 遊戲清單，本機紀錄已保留。");
+    const games = (await gamesRes.json()) as { pageId: string; name: string; chineseName?: string }[];
+    const targetKey = log.gameName.trim().toLowerCase();
+    let matchedGame = games.find((g) => g.pageId === log.gameId);
+    if (!matchedGame) {
+      const nameMatches = games.filter(
+        (g) =>
+          g.name.trim().toLowerCase() === targetKey ||
+          (g.chineseName ?? "").trim().toLowerCase() === targetKey
+      );
+      if (nameMatches.length > 1) {
+        throw new Error(`Notion 遊戲庫中有多款同名遊戲「${log.gameName}」，無法自動對應唯一項目，本機紀錄已保留。`);
+      }
+      matchedGame = nameMatches[0];
+    }
+    if (!matchedGame) {
+      throw new Error(`在 Notion 遊戲庫找不到「${log.gameName}」，本機紀錄已保留。`);
+    }
+
+    const playersRes = await fetch("/api/players", { cache: "no-store" });
+    if (playersRes.status === 401) {
+      handleSessionExpired(log.id);
+      return { handled: true };
+    }
+    if (!playersRes.ok) throw new Error("無法讀取 Notion 玩家清單，本機紀錄已保留。");
+    const notionPlayers = (await playersRes.json()) as { id: string; name: string }[];
+    const playerMap = new Map(notionPlayers.map((p) => [p.name.trim().toLowerCase(), p.id]));
+
+    const expectedScores = log.players.map((p) => {
+      const playerId = playerMap.get(p.name.trim().toLowerCase());
+      if (!playerId) {
+        throw new Error(`無法對應玩家「${p.name}」的 Notion ID，缺少完整預期欄位，已保留本機紀錄。`);
+      }
+      const totalScore = p.scores && p.scores.length > 0
+        ? p.scores.reduce((sum, s) => sum + s.value, 0)
+        : p.score;
+      return {
+        playerId,
+        score: totalScore,
+        isWinner: p.isWinner,
+        firstPlay: false,
+      };
+    });
+
+    if (expectedScores.length === 0) {
+      throw new Error("此筆本機紀錄缺少完整玩家與分數資料，已保留本機紀錄。");
+    }
+
+    return { gameId: matchedGame.pageId, expectedScores };
+  };
+
+  const verifyPlayByReadback = async (
+    log: PlayLog,
+    expectedGameId: string,
+    expectedScores: ExpectedSyncScore[],
+    successPrefix: string
+  ) => {
+    if (!expectedGameId || expectedScores.length === 0) {
+      throw new Error("缺少完整的預期核對資料（遊戲或玩家分數），已保留本機紀錄。");
+    }
+
+    const res = await fetch("/api/plays/reconcile", {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientRecordId: log.id,
+        gameId: expectedGameId,
+        date: log.date,
+        expectedScores,
+      }),
+    });
+    if (res.status === 401) {
+      handleSessionExpired(log.id);
+      return;
+    }
+    const data = (await res.json().catch(() => null)) as
+      | { status?: string; id?: string | null; clientRecordId?: string; error?: string }
+      | null;
+
+    if (
+      res.ok &&
+      data?.status === "complete_committed" &&
+      data.clientRecordId === log.id &&
+      typeof data.id === "string" &&
+      data.id.trim()
+    ) {
+      deletePlayLog(log.id);
+      setSyncMarkers(clearPendingMarker(log.id));
+      loadLocal();
+      setSavedNotice(`${successPrefix}「${log.gameName}」在 Notion 的唯一完整紀錄，並移除本機暫存。`);
+      await refreshLogs();
+      return;
+    }
+
+    if (data?.status === "not_found") {
+      throw new Error("Notion 目前尚未查到對應場次（可能延遲可見或未寫入），為避免重複建立已保留本機紀錄並維持待確認；請稍後再純查詢核對。");
+    }
+    if (data?.status === "partial_pending") {
+      throw new Error("Notion 已有此場次但分數尚未齊全（待確認），已保留本機紀錄且不會重複建立。");
+    }
+    if (data?.status === "score_mismatch") {
+      throw new Error("Notion 已有此場次但分數內容不一致（待確認），已保留本機紀錄且不會覆寫。");
+    }
+    if (data?.status === "field_mismatch") {
+      throw new Error(data.error || "Notion 場次的遊戲或日期與本機紀錄不一致（待確認），已保留本機紀錄。");
+    }
+    if (data?.status === "duplicate_candidates" || data?.status === "duplicate") {
+      throw new Error("Notion 查到多筆相同同步識別（待確認），已保留本機紀錄並停止自動動作。");
+    }
+    if (data?.status === "archived_only" || data?.status === "archived") {
+      throw new Error("Notion 對應場次已封存（待確認），已保留本機紀錄。");
+    }
+    if (data?.status === "missing_expected_data") {
+      throw new Error(data.error || "缺少必要的核對欄位，已保留本機紀錄。");
+    }
+    throw new Error(
+      typeof data?.error === "string"
+        ? data.error
+        : "無法完成 Notion 純查詢核對（待確認），已保留本機紀錄且不會重複送出。"
+    );
+  };
+
+  const reconcilePendingLog = async (log: PlayLog, marker?: { gameId: string; expectedScores?: ExpectedSyncScore[] }) => {
+    let expectedGameId = marker?.gameId || "";
+    let expectedScores = marker?.expectedScores;
+
+    if (!expectedGameId || !expectedScores || expectedScores.length === 0) {
+      const resolved = await resolveExpectedScoresReadOnly(log);
+      if ("handled" in resolved) return;
+      expectedGameId = expectedGameId || resolved.gameId;
+      expectedScores = expectedScores?.length ? expectedScores : resolved.expectedScores;
+    }
+
+    await verifyPlayByReadback(log, expectedGameId, expectedScores, "已核對");
+  };
+
+  const handleReadOnlyQuery = async (log: PlayLog) => {
+    if (syncInFlightRef.current || syncingLogId) return;
+    setSyncError(null);
     setLocalError("");
     setSavedNotice("");
     if (!(await ensureAdmin())) return;
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
     setSyncingLogId(log.id);
     try {
-      if (log.endgamePhotoUrl) {
-        throw new Error("此筆本機紀錄包含終局盤面照片，Notion 尚未支援儲存本機照片，為避免遺失已保留本機紀錄。");
-      }
-
-      const gamesRes = await fetch("/api/games");
-      if (!gamesRes.ok) throw new Error("無法讀取 Notion 遊戲清單，本機紀錄已保留。");
-      const games = (await gamesRes.json()) as { pageId: string; name: string; chineseName?: string }[];
-      const targetKey = log.gameName.trim().toLowerCase();
-      let matchedGame = games.find((g) => g.pageId === log.gameId);
-      if (!matchedGame) {
-        const nameMatches = games.filter(
-          (g) =>
-            g.name.trim().toLowerCase() === targetKey ||
-            (g.chineseName ?? "").trim().toLowerCase() === targetKey
-        );
-        if (nameMatches.length > 1) {
-          throw new Error(`Notion 遊戲庫中有多款同名遊戲「${log.gameName}」，無法自動對應唯一項目，本機紀錄已保留。`);
-        }
-        matchedGame = nameMatches[0];
-      }
-      if (!matchedGame) {
-        throw new Error(`在 Notion 遊戲庫找不到「${log.gameName}」，本機紀錄已保留。`);
-      }
-
-      const playerNames = log.players.map((p) => p.name.trim()).filter(Boolean);
-      if (playerNames.length === 0) {
-        throw new Error("此筆本機紀錄沒有有效玩家名稱，本機紀錄已保留。");
-      }
-
-      const batchRes = await fetch("/api/players/batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ names: playerNames }),
-      });
-      if (!batchRes.ok) {
-        const batchData = await batchRes.json().catch(() => null);
-        const batchMsg =
-          typeof batchData?.error === "string"
-            ? batchData.error
-            : "建立或確認 Notion 玩家時結果未明（待確認），本機紀錄已保留。";
-        throw new Error(batchMsg);
-      }
-
-      const playersRes = await fetch("/api/players");
-      if (!playersRes.ok) throw new Error("無法讀取 Notion 玩家清單，本機紀錄已保留。");
-      const notionPlayers = (await playersRes.json()) as { id: string; name: string }[];
-      const playerMap = new Map(notionPlayers.map((p) => [p.name.trim().toLowerCase(), p.id]));
-
-      const playerScores = log.players.map((p) => {
-        const playerId = playerMap.get(p.name.trim().toLowerCase());
-        if (!playerId) {
-          throw new Error(`無法對應玩家「${p.name}」的 Notion ID，本機紀錄已保留。`);
-        }
-        const totalScore = p.scores && p.scores.length > 0
-          ? p.scores.reduce((sum, s) => sum + s.value, 0)
-          : p.score;
-        return {
-          playerId,
-          score: totalScore,
-          isWinner: p.isWinner,
-          firstPlay: false,
-        };
-      });
-
-      const extraNoteLines: string[] = [];
-      if (log.durationMinutes > 0) {
-        extraNoteLines.push(`遊玩時長：${log.durationMinutes} 分鐘`);
-      }
-      if (log.victoryCondition) {
-        extraNoteLines.push(`勝利方式：${log.victoryCondition}`);
-      }
-      for (const p of log.players) {
-        const playerDetails: string[] = [];
-        if (p.factionOrColor) playerDetails.push(`陣營/顏色：${p.factionOrColor}`);
-        if (p.victoryCondition) playerDetails.push(`勝利條件：${p.victoryCondition}`);
-        if (p.scores && p.scores.length > 0) {
-          playerDetails.push(`計分明細：${p.scores.map((s) => `${s.label}:${s.value}`).join(" / ")}`);
-        }
-        if (playerDetails.length > 0) {
-          extraNoteLines.push(`${p.name}（${playerDetails.join("；")}）`);
-        }
-      }
-      if (log.nextSessionReminder) {
-        extraNoteLines.push(`下次開桌提醒：${log.nextSessionReminder}`);
-      }
-      const combinedNotes = [log.notes?.trim(), ...extraNoteLines].filter(Boolean).join("\n") || undefined;
-
-      const playRes = await fetch("/api/plays", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clientRecordId: log.id,
-          gameId: matchedGame.pageId,
-          date: log.date,
-          location: log.location?.trim() || "本機同步",
-          notes: combinedNotes,
-          playerScores,
-        }),
-      });
-
-      const playData = await playRes.json().catch(() => null);
-      if (!playRes.ok) {
-        const message = typeof playData?.error === "string" ? playData.error : "同步至 Notion 失敗，本機紀錄已保留。";
-        throw new Error(message);
-      }
-
-      if (
-        !playData ||
-        typeof playData.id !== "string" ||
-        !playData.id.trim() ||
-        playData.clientRecordId !== log.id ||
-        playData.status !== "committed"
-      ) {
-        const message =
-          typeof playData?.error === "string"
-            ? playData.error
-            : "遠端同步狀態尚未確認完成（待確認），為避免遺失已保留本機紀錄。";
-        throw new Error(message);
-      }
-
-      deletePlayLog(log.id);
-      loadLocal();
-      setSavedNotice(`已將「${log.gameName}」同步至 Notion 並移除本機暫存。`);
-      await refreshLogs();
+      const marker = readSyncMarkers()[log.id];
+      await reconcilePendingLog(log, marker);
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : "同步至 Notion 失敗，本機紀錄已保留。");
+      setSyncError({ id: log.id, message: err instanceof Error ? err.message : "純查詢失敗，本機紀錄已保留。" });
     } finally {
+      syncInFlightRef.current = false;
+      setSyncingLogId(null);
+    }
+  };
+
+  const handleSyncLocalLog = async (log: PlayLog) => {
+    if (syncInFlightRef.current || syncingLogId) return;
+    setSyncError(null);
+    setLocalError("");
+    setSavedNotice("");
+    if (!(await ensureAdmin())) return;
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    setSyncingLogId(log.id);
+    try {
+      const lockOutcome = await withCrossTabSyncLock(log.id, async () => {
+        let freshMarkers: SyncMarkerMap;
+        try {
+          freshMarkers = readSyncMarkers();
+        } catch {
+          throw new Error("無法讀取本機待確認標記，為避免重複寫入已停止，原紀錄已保留。");
+        }
+        setSyncMarkers(freshMarkers);
+
+        // If a prior attempt may have written, ONLY perform pure read-only reconciliation.
+        if (freshMarkers[log.id]?.state === "pending_confirmation") {
+          await reconcilePendingLog(log, freshMarkers[log.id]);
+          return;
+        }
+
+        if (log.endgamePhotoUrl) {
+          throw new Error("此筆本機紀錄包含終局盤面照片，Notion 尚未支援儲存本機照片，為避免遺失已保留本機紀錄。");
+        }
+
+        const gamesRes = await fetch("/api/games");
+        if (gamesRes.status === 401) {
+          handleSessionExpired(log.id);
+          return;
+        }
+        if (!gamesRes.ok) throw new Error("無法讀取 Notion 遊戲清單，本機紀錄已保留。");
+        const games = (await gamesRes.json()) as { pageId: string; name: string; chineseName?: string }[];
+        const targetKey = log.gameName.trim().toLowerCase();
+        let matchedGame = games.find((g) => g.pageId === log.gameId);
+        if (!matchedGame) {
+          const nameMatches = games.filter(
+            (g) =>
+              g.name.trim().toLowerCase() === targetKey ||
+              (g.chineseName ?? "").trim().toLowerCase() === targetKey
+          );
+          if (nameMatches.length > 1) {
+            throw new Error(`Notion 遊戲庫中有多款同名遊戲「${log.gameName}」，無法自動對應唯一項目，本機紀錄已保留。`);
+          }
+          matchedGame = nameMatches[0];
+        }
+        if (!matchedGame) {
+          throw new Error(`在 Notion 遊戲庫找不到「${log.gameName}」，本機紀錄已保留。`);
+        }
+
+        const playerNames = log.players.map((p) => p.name.trim()).filter(Boolean);
+        if (playerNames.length === 0) {
+          throw new Error("此筆本機紀錄沒有有效玩家名稱，本機紀錄已保留。");
+        }
+
+        // Persist durable pending marker BEFORE the first potentially-writing request.
+        // If persisting or read-back fails, abort immediately without sending any POST.
+        try {
+          setSyncMarkers(
+            persistPendingMarker({
+              clientRecordId: log.id,
+              state: "pending_confirmation",
+              gameId: matchedGame.pageId,
+              date: log.date,
+              updatedAt: new Date().toISOString(),
+              reason: "awaiting_write_confirmation",
+            })
+          );
+        } catch {
+          throw new Error("無法在本機持久寫入「待確認」標記，為避免重複寫入已中止送出；原紀錄已保留。");
+        }
+
+        const batchRes = await fetch("/api/players/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ names: playerNames }),
+        });
+        if (batchRes.status === 401) {
+          setSyncMarkers(clearPendingMarker(log.id));
+          handleSessionExpired(log.id);
+          return;
+        }
+        if (!batchRes.ok) {
+          const batchData = await batchRes.json().catch(() => null);
+          const batchMsg =
+            typeof batchData?.error === "string"
+              ? batchData.error
+              : "建立或確認 Notion 玩家時結果未明（待確認），本機紀錄已保留；下次點擊僅會純查詢核對。";
+          throw new Error(batchMsg);
+        }
+
+        const playersRes = await fetch("/api/players");
+        if (playersRes.status === 401) {
+          handleSessionExpired(log.id);
+          return;
+        }
+        if (!playersRes.ok) throw new Error("無法讀取 Notion 玩家清單，已維持待確認並保留本機紀錄。");
+        const notionPlayers = (await playersRes.json()) as { id: string; name: string }[];
+        const playerMap = new Map(notionPlayers.map((p) => [p.name.trim().toLowerCase(), p.id]));
+
+        const playerScores = log.players.map((p) => {
+          const playerId = playerMap.get(p.name.trim().toLowerCase());
+          if (!playerId) {
+            throw new Error(`無法對應玩家「${p.name}」的 Notion ID，已維持待確認並保留本機紀錄。`);
+          }
+          const totalScore = p.scores && p.scores.length > 0
+            ? p.scores.reduce((sum, s) => sum + s.value, 0)
+            : p.score;
+          return {
+            playerId,
+            score: totalScore,
+            isWinner: p.isWinner,
+            firstPlay: false,
+          };
+        });
+
+        const extraNoteLines: string[] = [];
+        if (log.durationMinutes > 0) {
+          extraNoteLines.push(`遊玩時長：${log.durationMinutes} 分鐘`);
+        }
+        if (log.victoryCondition) {
+          extraNoteLines.push(`勝利方式：${log.victoryCondition}`);
+        }
+        for (const p of log.players) {
+          const playerDetails: string[] = [];
+          if (p.factionOrColor) playerDetails.push(`陣營/顏色：${p.factionOrColor}`);
+          if (p.victoryCondition) playerDetails.push(`勝利條件：${p.victoryCondition}`);
+          if (p.scores && p.scores.length > 0) {
+            playerDetails.push(`計分明細：${p.scores.map((s) => `${s.label}:${s.value}`).join(" / ")}`);
+          }
+          if (playerDetails.length > 0) {
+            extraNoteLines.push(`${p.name}（${playerDetails.join("；")}）`);
+          }
+        }
+        if (log.nextSessionReminder) {
+          extraNoteLines.push(`下次開桌提醒：${log.nextSessionReminder}`);
+        }
+        const combinedNotes = [log.notes?.trim(), ...extraNoteLines].filter(Boolean).join("\n") || undefined;
+
+        // Snapshot expectedScores into the durable marker BEFORE POST /api/plays so
+        // reloads or other tabs can reconcile purely read-only without re-writing.
+        try {
+          setSyncMarkers(
+            persistPendingMarker({
+              clientRecordId: log.id,
+              state: "pending_confirmation",
+              gameId: matchedGame.pageId,
+              date: log.date,
+              expectedScores: playerScores,
+              updatedAt: new Date().toISOString(),
+              reason: "awaiting_play_write_confirmation",
+            })
+          );
+        } catch {
+          throw new Error("無法在本機持久更新「待確認」預期欄位，已中止送出；原紀錄已保留。");
+        }
+
+        const playRes = await fetch("/api/plays", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            clientRecordId: log.id,
+            gameId: matchedGame.pageId,
+            date: log.date,
+            location: log.location?.trim() || "本機同步",
+            notes: combinedNotes,
+            playerScores,
+          }),
+        });
+
+        const playData = await playRes.json().catch(() => null);
+        if (playRes.status === 401) {
+          setSyncMarkers(clearPendingMarker(log.id));
+          handleSessionExpired(log.id);
+          return;
+        }
+        if (!playRes.ok) {
+          const message =
+            typeof playData?.error === "string"
+              ? playData.error
+              : "同步至 Notion 結果未確認（待確認），已保留本機紀錄；下次點擊只會進行純查詢核對。";
+          throw new Error(message);
+        }
+
+        if (
+          !playData ||
+          typeof playData.id !== "string" ||
+          !playData.id.trim() ||
+          playData.clientRecordId !== log.id ||
+          playData.status !== "committed"
+        ) {
+          const message =
+            typeof playData?.error === "string"
+              ? playData.error
+              : "遠端同步狀態尚未確認完成（待確認），為避免遺失已保留本機紀錄；下次點擊只會進行純查詢核對。";
+          throw new Error(message);
+        }
+
+        // Normal 2xx receipts must pass the SAME full read-back verification before clearing local storage.
+        await verifyPlayByReadback(log, matchedGame.pageId, playerScores, "已同步並核對");
+      });
+
+      if (!lockOutcome.acquired) {
+        setSyncError({
+          id: log.id,
+          message:
+            lockOutcome.reason === "busy"
+              ? "另一個分頁正在處理此筆紀錄，請勿重複送出。"
+              : "此瀏覽器不支援跨分頁原子同步鎖，為避免重複寫入已停止；本機紀錄已保留。",
+        });
+      }
+    } catch (err) {
+      setSyncError({ id: log.id, message: err instanceof Error ? err.message : "同步至 Notion 失敗，本機紀錄已保留。" });
+    } finally {
+      syncInFlightRef.current = false;
       setSyncingLogId(null);
     }
   };
@@ -697,7 +985,7 @@ export default function DashboardClient({ initialLogs = null }: DashboardClientP
         </div>
         {dataReady && !visibleLogs.length && (!error || playLogs.length > 0) && <div className="px-5 py-8 text-center"><h3 className="font-semibold">{playLogs.length ? "找不到符合的遊玩紀錄" : "還沒有遊玩紀錄"}</h3><p className="mt-2 text-sm leading-7">{playLogs.length ? "試試其他遊戲、玩家或地點，或清除搜尋。" : "新增第一場遊玩，保存在目前瀏覽器，之後可在這裡找回。"}</p>{playLogs.length ? <button className="mt-3 min-h-11 px-3 text-brass underline" onClick={() => search("")}>查看所有紀錄</button> : <button className="btn-euro mt-3 min-h-11 rounded-lg px-4" onClick={() => setShowAddModal(true)}>記錄第一場遊玩</button>}</div>}
         <ul className="divide-y divide-grid-line md:hidden">{visibleLogs.map(log => <li key={log.id} className="p-5">
-          <p className="text-xs text-ink-light">{log.date} · {localIds.has(log.id) ? "本機紀錄" : "Notion"}</p>
+          <p className="text-xs text-ink-light">{log.date} · {localIds.has(log.id) ? (syncMarkers[log.id] ? "本機紀錄（待確認）" : "本機紀錄") : "Notion"}</p>
           <h3 className="mt-2 break-words font-semibold">{log.gameName}</h3>
           <p className="mt-2 break-words text-sm leading-7">{log.players.map(player => `${player.name} ${formatPlayerScore(player)}${player.isWinner ? "（獲勝）" : ""}`).join("；") || "未記錄玩家"}</p>
           {log.location && <p className="mt-2 break-words text-sm text-ink-light">{log.location}</p>}
@@ -710,9 +998,21 @@ export default function DashboardClient({ initialLogs = null }: DashboardClientP
               aria-label={`同步 ${log.gameName} ${log.date} 至 Notion`}
               onClick={() => void handleSyncLocalLog(log)}
             >
-              {syncingLogId === log.id ? "同步中…" : "同步至 Notion"}
+              {syncingLogId === log.id ? "同步中…" : syncMarkers[log.id] ? "核對 Notion" : "同步至 Notion"}
             </button>
           )}
+          {localIds.has(log.id) && !syncMarkers[log.id] && (
+            <button
+              type="button"
+              disabled={syncingLogId === log.id}
+              className="ml-3 min-h-11 text-xs text-ink-light underline disabled:opacity-50"
+              aria-label={`唯讀查詢 ${log.gameName} ${log.date}`}
+              onClick={() => void handleReadOnlyQuery(log)}
+            >
+              僅查詢
+            </button>
+          )}
+          {localIds.has(log.id) && syncError?.id === log.id && <p role="alert" className="mt-2 text-sm text-wax-red">{syncError.message}</p>}
           {expandedLogId === log.id && (localIds.has(log.id) || isAdmin) && (
             <button
               type="button"
@@ -831,9 +1131,10 @@ export default function DashboardClient({ initialLogs = null }: DashboardClientP
                             aria-label={`同步 ${log.gameName} ${log.date} 至 Notion（表格）`}
                             className="text-xs text-brass hover:text-brass-dark font-semibold transition-colors mr-2 disabled:opacity-50"
                           >
-                            {syncingLogId === log.id ? "同步中…" : "☁ 同步"}
+                            {syncingLogId === log.id ? "同步中…" : syncMarkers[log.id] ? "核對" : "☁ 同步"}
                           </button>
                         )}
+                        {localIds.has(log.id) && syncError?.id === log.id && <p role="alert" className="mt-2 text-sm text-wax-red">{syncError.message}</p>}
                         {(localIds.has(log.id) || isAdmin) && <button
                           type="button"
                           onClick={() => handleDelete(log.id)}

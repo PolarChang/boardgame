@@ -437,6 +437,34 @@ export async function findPlaySessionByClientRecordId(clientRecordId: string): P
   return activePage ? { id: activePage.id } : null;
 }
 
+/**
+ * Pure read-only lookup of a play session's core fields for post-write or
+ * pending-confirmation reconciliation. Never creates, updates, or archives pages.
+ */
+export async function getPlaySessionMetadata(playId: string): Promise<{
+  id: string;
+  title: string;
+  gameIds: string[];
+  date: string;
+  location: string;
+  archived: boolean;
+} | null> {
+  const trimmed = playId.trim();
+  if (!trimmed) return null;
+  const notion = getNotionClient();
+  const page = await notion.pages.retrieve({ page_id: trimmed });
+  if (!page || page.object !== "page" || !("properties" in page)) return null;
+  const props = page.properties;
+  return {
+    id: page.id,
+    title: extractTitle(props[PLAYS_PLAY_ID_PROP]),
+    gameIds: extractRelationIds(props[PLAYS_GAME_PROP]),
+    date: extractDateStart(props[PLAYS_DATE_PROP]),
+    location: extractSelect(props[PLAYS_LOCATION_PROP]) ?? "",
+    archived: Boolean("archived" in page && page.archived),
+  };
+}
+
 export interface ReconciledPlaySessionCandidate {
   id: string;
   title: string;
@@ -490,6 +518,7 @@ export async function reconcilePlaySessionByClientRecordId(
   options?: {
     knownPlayId?: string;
     knownScoreIds?: string[];
+    requireScoreReadback?: boolean;
     expectedScores?: {
       playerId: string;
       score: number;
@@ -630,6 +659,15 @@ export async function reconcilePlaySessionByClientRecordId(
 
   const expectedScores = options?.expectedScores ?? [];
   const playerScoresDbId = process.env.NOTION_PLAYER_SCORES_DB_ID;
+  if (options?.requireScoreReadback && !playerScoresDbId?.trim()) {
+    return {
+      status: "query_failed",
+      playId: targetCandidate.id,
+      scoreIds: [],
+      missingScores: expectedScores,
+      errorMessage: "Notion 分數資料庫未設定，已保留本機紀錄。",
+    };
+  }
   const matchedScoreIds: string[] = [];
   const unexpectedScoreIds: string[] = [];
   const remainingExpected = [...expectedScores];
