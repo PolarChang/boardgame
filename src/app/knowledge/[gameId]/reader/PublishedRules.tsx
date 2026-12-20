@@ -23,6 +23,7 @@ import PlayerRulesOverview, {
   OVERVIEW_CHAPTERS,
 } from "@/components/PlayerRulesOverview";
 import { flowParts } from "@/lib/editorial-flow";
+import { addTrismegistusReaderNotes } from "@/lib/trismegistus-reader-notes";
 import { ids, pages, type EditorialDocument } from "@/lib/editorial";
 import {
   formatDisplayVersion,
@@ -120,6 +121,9 @@ function PublishedRulesContent({ gameId, view }: { gameId: string; view: View })
         return response.json();
       })
       .then(async (data: Release) => {
+        if (gameId === "bgg-281442" && data.document) {
+          data = { ...data, document: addTrismegistusReaderNotes(gameId, data.document) };
+        }
         if (gameId === "bgg-321608" && data.document && data.document.blocks.some(block => block.kind === "來源" && block.id === "SRC-001" && block.fields.名稱 === "Hegemony_-_English_Rulebook_v1.2_-_Highlighted_Changes.pdf" && block.fields.版本 === "v1.2")) {
           const { default: entries } = await import("@/lib/hegemony-player-faq.json");
           const faqs = entries.map(entry => ({ kind: "FAQ", id: entry.id, fields: { 問題: entry.question, 適用情境: entry.scope || "", 短答: entry.summary || "", 答案: entry.answer, 來源: "SRC-001", PDF頁碼: entry.pages.join(", "), 擴充: "基本遊戲" } }));
