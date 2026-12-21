@@ -118,10 +118,10 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: {
       <h2 className="text-xl font-bold">我們的評分偏好</h2>
       <p className="my-2 text-sm">比較已評分的「有這個標籤」與「確認沒有」兩組，兩邊各至少 5 款才顯示平均差。這是觀察，不是因果。</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label>比較分類<select className={control+" mt-1 block w-full"} value={group} onChange={e=>{setGroup(e.target.value as Group);setLabel("");}}>
+        <label>比較分類<select aria-label="比較分類" className={control+" mt-1 block w-full"} value={group} onChange={e=>{setGroup(e.target.value as Group);setLabel("");}}>
           {(Object.keys(groups) as Group[]).map(key=><option key={key} value={key}>{groups[key]}</option>)}
         </select></label>
-        <label>比較標籤<select className={control+" mt-1 block w-full"} value={active} disabled={!options.length} onChange={e=>setLabel(e.target.value)}>
+        <label>比較標籤<select aria-label="比較標籤" className={control+" mt-1 block w-full"} value={active} disabled={!options.length} onChange={e=>setLabel(e.target.value)}>
           {!options.length && <option value="">暫無資料</option>}
           {options.map(tag=><option key={tag}>{tag}</option>)}
         </select></label>
@@ -141,7 +141,7 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: {
       <p className="my-2 text-sm">每款一個 1 至 10 整數分數。只存在目前瀏覽器，不會同步手機或寫回 Notion；可匯出備份。</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>搜尋館藏<input className={control+" mt-1 block w-full"} value={query} onChange={e=>setQuery(e.target.value)} /></label>
-        <label>選擇遊戲<select className={control+" mt-1 block w-full"} value={selectedId??""} onChange={e=>{const id=Number(e.target.value);setSelectedId(id||null);setChoice(id&&ratings[id]?String(ratings[id]):"");}}>
+        <label>選擇遊戲<select aria-label="選擇遊戲" className={control+" mt-1 block w-full"} value={selectedId??""} onChange={e=>{const id=Number(e.target.value);setSelectedId(id||null);setChoice(id&&ratings[id]?String(ratings[id]):"");}}>
           <option value="">{visible.length ? "請選擇一款" : "查無遊戲"}</option>
           {selected&&!visible.some(g=>g.id===selectedId)&&<option value={selected.id}>{gameTitle(selected)}</option>}
           {visible.map(g=><option key={g.id} value={g.id}>{gameTitle(g)}{ratings[g.id] ? " · "+ratings[g.id]+" 分" : ""}</option>)}
