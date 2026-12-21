@@ -27,7 +27,7 @@ type Group = keyof typeof groups;
 const card = "min-w-0 rounded-xl border border-grid-line bg-parchment-light p-4 sm:p-6";
 const control = "min-h-11 rounded-md border border-grid-line bg-parchment-light px-3 py-2 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass disabled:opacity-50";
 const gameTitle = (game: AnalyzerGame) => game.english !== game.title ? game.title + " · " + game.english : game.title;
-export default function AnalyzerClient({ games, snapshotDate }: { games: AnalyzerGame[]; snapshotDate: string }) {
+export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: { games: AnalyzerGame[]; snapshotDate: string; usingSnapshot: boolean }) {
   const [ratings, setRatings] = useState<RatingMap>({});
   const [ready, setReady] = useState(false);
   const [canStore, setCanStore] = useState(false);
@@ -83,6 +83,7 @@ export default function AnalyzerClient({ games, snapshotDate }: { games: Analyze
       <p className="max-w-3xl">館藏告訴我們買了什麼，評分才用來看偏好。兩者分開，不把買得多的類型當作最喜歡。</p>
       <p className="mt-4 font-semibold">{games.length} 款已擁有本體 · BGG 標籤涵蓋 {known} 款 · 已評 {rated} 款</p>
       <p className="mt-1 text-sm">BGG 資料快照：{snapshotDate}。一款可有多個標籤；例如單人標籤只代表支援單人。</p>
+      {usingSnapshot && <p className="mt-2 rounded border border-brass/40 px-3 py-2 text-sm" role="status">即時館藏沒有可用資料，目前顯示同日擷取的公開館藏快照；新增或移除的遊戲可能尚未反映。</p>}
       <a href="https://boardgamegeek.com/" className="mt-2 inline-flex items-center underline">分類來源：BoardGameGeek</a>
       <a href="/" className="ml-4 inline-flex items-center underline">回到找遊戲</a>
     </header>
