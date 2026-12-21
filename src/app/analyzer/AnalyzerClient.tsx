@@ -92,7 +92,7 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: {
           <Image src="/powered-by-bgg.png" width={200} height={59} alt="Powered by BGG" unoptimized className="h-auto max-w-full" />
         </a>
       </div>
-      <a href="/" className="ml-4 inline-flex items-center underline">回到找遊戲</a>
+      <a href="/" className="mt-2 inline-flex items-center underline">回到找遊戲</a>
     </header>
     <div className="grid gap-4 sm:grid-cols-2">
       {(["categories","mechanics"] as const).map(key=><section key={key} className={card}>
