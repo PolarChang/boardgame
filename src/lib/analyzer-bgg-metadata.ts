@@ -5,11 +5,29 @@ export const BGG_BATCH = 20;
 const prefix = "https://boardgamegeek.com/xmlapi2/thing";
 const list = <T>(item: T | T[] | undefined): T[] => Array.isArray(item) ? item : item === undefined ? [] : [item];
 
-export function nextBggBatch(ids: number[], hour = Math.floor(Date.now() / 3_600_000)): number[] {
+export function bggBatches(ids: number[]): number[][] {
   const sorted = [...new Set(ids.filter(id => Number.isSafeInteger(id) && id > 0))].sort((a, b) => a - b);
-  if (!sorted.length) return [];
-  const offset = (hour % Math.ceil(sorted.length / BGG_BATCH)) * BGG_BATCH;
-  return sorted.slice(offset, offset + BGG_BATCH);
+  // Bound uncached work. Very large bulk imports beyond 60 need a refreshed baseline.
+  return [0, 20, 40].map(offset => sorted.slice(offset, offset + BGG_BATCH)).filter(b => b.length);
+}
+
+async function readBggBody(response: Response): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Empty BGG response");
+  const decoder = new TextDecoder();
+  let text = "", bytes = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) return text + decoder.decode();
+      bytes += part.value.byteLength;
+      if (bytes > 1_000_000) {
+        void reader.cancel().catch(() => {});
+        throw new Error("BGG response is too large");
+      }
+      text += decoder.decode(part.value,{stream:true});
+    }
+  } finally { reader.releaseLock(); }
 }
 
 type Link = { type?: string; value?: string };
@@ -43,5 +61,5 @@ export async function fetchBggBatch(ids: number[], token: string, request: typeo
     signal: AbortSignal.timeout(2_500), cache: "no-store",
   });
   if (response.status !== 200) throw new Error("BGG temporarily unavailable");
-  return parseBggTags(await response.text(), ids);
+  return parseBggTags(await readBggBody(response), ids);
 }
