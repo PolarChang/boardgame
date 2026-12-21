@@ -483,6 +483,7 @@ export default function GameGallery({ initialGames, initialSpotlightItems = defa
             <a href="/meet/index.html" className="inline-flex min-h-11 items-center rounded-lg border border-brass/40 px-3 py-2 text-sm font-semibold text-ink hover:bg-brass/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass">
               策略桌遊聚會
             </a>
+            <a href="/analyzer" className="inline-flex min-h-11 items-center rounded-lg border border-brass/40 px-3 py-2 text-sm font-semibold text-ink hover:bg-brass/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass">館藏分析</a>
             {isAdmin && <a href="/meet/index.html?manage=1" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold">團務後台</a>}
             <div ref={adminMenu} className="relative md:hidden" onKeyDown={event => {
               if (event.key === "Escape") {
