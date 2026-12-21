@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useEffect, useMemo, useState } from "react";
 import { analyzePreference, bggMembership, isScore, parseRatingBackup, RATING_KEY, tagIndex,
   type AnalyzerGame, type AnalyzerTags, type RatingMap } from "@/lib/collection-analyzer";
@@ -84,7 +86,12 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: {
       <p className="mt-4 font-semibold">{games.length} 款已擁有本體 · BGG 標籤涵蓋 {known} 款 · 已評 {rated} 款</p>
       <p className="mt-1 text-sm">BGG 資料快照：{snapshotDate}。一款可有多個標籤；例如單人標籤只代表支援單人。</p>
       {usingSnapshot && <p className="mt-2 rounded border border-brass/40 px-3 py-2 text-sm" role="status">即時館藏沒有可用資料，目前顯示同日擷取的公開館藏快照；新增或移除的遊戲可能尚未反映。</p>}
-      <a href="https://boardgamegeek.com/" className="mt-2 inline-flex items-center underline">分類來源：BoardGameGeek</a>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <span>分類來源：BoardGameGeek</span>
+        <a href="https://boardgamegeek.com/" className="inline-flex max-w-full rounded bg-white p-1.5">
+          <Image src="/powered-by-bgg.png" width={200} height={59} alt="Powered by BGG" unoptimized className="h-auto max-w-full" />
+        </a>
+      </div>
       <a href="/" className="ml-4 inline-flex items-center underline">回到找遊戲</a>
     </header>
     <div className="grid gap-4 sm:grid-cols-2">
