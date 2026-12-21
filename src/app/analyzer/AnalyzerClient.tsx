@@ -31,6 +31,7 @@ export default function AnalyzerClient({ games, snapshotDate }: { games: Analyze
   const [ratings, setRatings] = useState<RatingMap>({});
   const [ready, setReady] = useState(false);
   const [canStore, setCanStore] = useState(false);
+  const [corrupt, setCorrupt] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -40,9 +41,15 @@ export default function AnalyzerClient({ games, snapshotDate }: { games: Analyze
   useEffect(() => {
     try {
       const raw = localStorage.getItem(RATING_KEY);
-      if (raw !== null) setRatings(parseRatingBackup(raw));
       setCanStore(true);
-    } catch { setFeedback("無法讀取本機評分；原資料未覆寫。"); }
+      if (raw !== null) {
+        try { setRatings(parseRatingBackup(raw)); }
+        catch {
+          setCorrupt(true);
+          setFeedback("本機評分資料損毀，沒有覆寫。請匯入有效備份，或選擇重設後重新評分。");
+        }
+      }
+    } catch { setFeedback("這個瀏覽器不允許讀取本機儲存，評分沒有變更。"); }
     finally { setReady(true); }
   }, []);
   const counts = useMemo(() => ({ categories: tagIndex(games,"categories"), mechanics: tagIndex(games,"mechanics") }), [games]);
@@ -61,7 +68,7 @@ export default function AnalyzerClient({ games, snapshotDate }: { games: Analyze
   function persist(next: RatingMap, message: string) {
     try {
       localStorage.setItem(RATING_KEY,JSON.stringify({version:1,ratings:next}));
-      setRatings(next); setFeedback(message);
+      setRatings(next); setCorrupt(false); setFeedback(message);
     } catch { setFeedback("這個瀏覽器未能儲存評分；原評分沒有變更。"); }
   }
   function download() {
@@ -77,6 +84,7 @@ export default function AnalyzerClient({ games, snapshotDate }: { games: Analyze
       <p className="mt-4 font-semibold">{games.length} 款已擁有本體 · BGG 標籤涵蓋 {known} 款 · 已評 {rated} 款</p>
       <p className="mt-1 text-sm">BGG 資料快照：{snapshotDate}。一款可有多個標籤；例如單人標籤只代表支援單人。</p>
       <a href="https://boardgamegeek.com/" className="mt-2 inline-flex items-center underline">分類來源：BoardGameGeek</a>
+      <a href="/" className="ml-4 inline-flex items-center underline">回到找遊戲</a>
     </header>
     <div className="grid gap-4 sm:grid-cols-2">
       {(["categories","mechanics"] as const).map(key=><section key={key} className={card}>
@@ -144,13 +152,13 @@ export default function AnalyzerClient({ games, snapshotDate }: { games: Analyze
         persist({...ratings,[selectedId]:score},"已儲存評分，分析已更新。");
       }}>
         <label>評分<input className={control+" mt-1 block w-24"} type="number" min={1} max={10} step={1} value={choice} onChange={e=>setChoice(e.target.value)} /></label>
-        <button className={control} disabled={!ready||!canStore||!selected}>儲存評分</button>
+        <button className={control} disabled={!ready||!canStore||corrupt||!selected}>儲存評分</button>
         <button className={control} type="button" disabled={!canStore||!selectedId||!ratings[selectedId]} onClick={()=>{
           if(!selectedId)return; const next={...ratings}; delete next[selectedId]; persist(next,"已清除評分，分析已更新。"); setChoice("");
         }}>清除評分</button>
       </form>
       <div className="mt-4 flex flex-wrap items-start gap-3">
-        <button className={control} type="button" disabled={!ready||!canStore} onClick={download}>匯出備份</button>
+        <button className={control} type="button" disabled={!ready||!canStore||corrupt} onClick={download}>匯出備份</button>
         <label className="max-w-full text-sm">匯入備份（合併；同款以檔案為準）
           <input aria-label="匯入評分備份" className="mt-1 block max-w-full" type="file" accept=".json,application/json" disabled={!ready || !canStore} onChange={async e=>{
             const file=e.currentTarget.files?.[0]; e.currentTarget.value=""; if(!file)return;
@@ -161,6 +169,9 @@ export default function AnalyzerClient({ games, snapshotDate }: { games: Analyze
           }} />
         </label>
       </div>
+      {corrupt && <button type="button" className={control+" mt-3"} onClick={()=>{
+        if (window.confirm("要清除損毀的本機評分並重新開始嗎？")) persist({},"已清除損毀的本機資料。");
+      }}>重設損毀的評分</button>}
       <p className="mt-3 min-h-6 text-sm" role="status">{feedback}</p>
     </section>
   </main>;
