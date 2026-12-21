@@ -19,3 +19,16 @@ it("makes no upstream calls without a token", async () => {
   expect(await supplementAnalyzerTags([42])).toEqual({});
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("reuses only the existing approved Bearer authorization, not a cookie", async () => {
+  vi.stubEnv("BGG_XML_API_TOKEN", "");
+  const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response(
+    '<items><item type="boardgame" id="43"><link type="boardgamecategory" value="Economic"/><link type="boardgamemechanic" value="Dice Rolling"/></item></items>')));
+  vi.stubGlobal("fetch",fetch);
+  vi.stubEnv("BGG_AUTH_VALUE", "Session=not-a-token");
+  expect(await supplementAnalyzerTags([43])).toEqual({});
+  expect(fetch).not.toHaveBeenCalled();
+  vi.stubEnv("BGG_AUTH_VALUE", "Bearer existing-application");
+  expect(await supplementAnalyzerTags([43])).toHaveProperty("43");
+  expect(fetch).toHaveBeenCalledWith(expect.stringContaining("boardgamegeek.com"),expect.objectContaining({headers:{Authorization:"Bearer existing-application"}}));
+});
