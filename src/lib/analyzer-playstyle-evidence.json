@@ -1,0 +1,1193 @@
+{
+  "68448": {
+    "no": [],
+    "note": "輪抽拿走牌改變下家的選項；資源建築往後反覆提供建造資源。採本體共通核心，不綁版次新增內容。",
+    "yes": [
+      "actions",
+      "engine"
+    ],
+    "sources": [
+      "https://www.rprod.com/en/games/7-wonders/"
+    ]
+  },
+  "173346": {
+    "no": [
+      "team"
+    ],
+    "note": "拿走牌會改下一位可選的牌；生產建築持續供應資源，對手的生產會抬高交易價格；是雙方競爭。",
+    "yes": [
+      "actions",
+      "engine",
+      "market"
+    ],
+    "sources": [
+      "https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel/en/7du-rules-us-15990558193s5I6.pdf"
+    ]
+  },
+  "177736": {
+    "no": [],
+    "note": "玩家板遮蓋位置直接改變可領到的收入；引擎是否另列不由這條直接判定。",
+    "yes": [
+      "space"
+    ],
+    "sources": [
+      "https://www.feuerland-spiele.de/fileadmin/game/Ein_Fest_fuer_Odin/ODIN_EN_rules_2nd_Web.pdf#page=7"
+    ]
+  },
+  "383179": {
+    "no": [],
+    "note": "變地與造建築會限制其他勢力擴張並帶來鄰接利益，正反作用都建立在同一地圖。",
+    "yes": [
+      "map"
+    ],
+    "sources": [
+      "https://www.feuerland-spiele.de/en/games/age-of-innovation/"
+    ]
+  },
+  "230085": {
+    "no": [],
+    "note": "公共行動區放入工人，其他玩家須依占用情況處理選擇與成本。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://quinedgames.com/wp-content/uploads/2018/01/Rulebook-Agra-EN-WEB-compressed.pdf"
+    ]
+  },
+  "200680": {
+    "no": [],
+    "note": "共用位置本輪不能重占；增加家庭成員通常增加之後每輪可做的行動，不是固定領取工資。",
+    "yes": [
+      "actions",
+      "engine"
+    ],
+    "sources": [
+      "https://www.lookout-spiele.de/en/games/agricolare.html"
+    ]
+  },
+  "161970": {
+    "no": [],
+    "note": "玩家用實驗結果排除配方；四人局先選的售藥種類會阻擋其他人；售藥可出折扣競爭排序。",
+    "yes": [
+      "actions",
+      "market",
+      "deduction"
+    ],
+    "sources": [
+      "https://czechgames.com/files/rules/alchemists-rules-en.pdf#page=10"
+    ]
+  },
+  "342942": {
+    "no": [],
+    "note": "使用後牌移往最低力道槽，其他牌往上移；只靠個人槽這項證據不判共享競爭。",
+    "yes": [
+      "timing"
+    ],
+    "sources": [
+      "https://www.feuerland-spiele.de/fileadmin/game/Arche_Nova/Arche_Nova_Rules_EN_Low_2022_01.pdf#page=8"
+    ]
+  },
+  "431038": {
+    "no": [
+      "team"
+    ],
+    "note": "工廠／供應處拿走的花磚改變對手的選項；玩家自己的拼圖位置與鄰接影響分數。是雙方競分。",
+    "yes": [
+      "space",
+      "actions"
+    ],
+    "sources": [
+      "https://cdn.svc.asmodee.net/production-nextmove/uploads/sites/4/2025/02/EN_AzulDuel_Rulebook_compressed2.pdf#page=4"
+    ]
+  },
+  "251247": {
+    "no": [],
+    "note": "共享水路的壩與管線布局改變下游可取得的水；不以行銷簡介排其他類別。",
+    "yes": [
+      "map"
+    ],
+    "sources": [
+      "https://craniocreations.com/products/barrage-eng"
+    ]
+  },
+  "317985": {
+    "no": [],
+    "note": "研發科技解鎖後續新動作，不只是研究當下得分。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://www.riograndegames.com/games/beyond-the-sun/"
+    ]
+  },
+  "323612": {
+    "no": [],
+    "note": "公共森林行動以骰子進場，已放入的骰子及區域要求會影響其他人可採取的步驟。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://devirgames.com/bitoku"
+    ]
+  },
+  "420805": {
+    "no": [],
+    "note": "其他玩家占滿村落時可用的停留/工匠位置會受限，規則另有旅行與原地例外。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://www.feuerland-spiele.de/fileadmin/game/Black_Forest/BF_Rules_EN_Web.pdf#page=6"
+    ]
+  },
+  "413246": {
+    "no": [],
+    "note": "透過線索推斷隊友手中的線，再互相拆除；共享成功或失敗，資訊分散需要協調。",
+    "yes": [
+      "deduction",
+      "team"
+    ],
+    "sources": [
+      "https://news.pegasus.de/en/co-operation-not-detonation/"
+    ]
+  },
+  "343905": {
+    "no": [],
+    "note": "選行動和當下板塊所在位置綁定；板塊取用後重排，改變後續移船的效益與要求。",
+    "yes": [
+      "timing"
+    ],
+    "sources": [
+      "https://capstone-games.com/wp-content/uploads/2021/08/Boonlake_Capstone_US-compressed.pdf#page=4"
+    ]
+  },
+  "224517": {
+    "no": [
+      "space"
+    ],
+    "note": "連線和公共地圖的產業位置改變可用資源；固定城市位/連線歸共享版圖，不把區域網路重標為空間拼圖。",
+    "yes": [
+      "map"
+    ],
+    "sources": [
+      "https://files.roxley.com/Brass-Birmingham-Rulebook-2018.11.20-highlights.pdf#page=8"
+    ]
+  },
+  "290236": {
+    "no": [],
+    "note": "拿走共用美術卡後更改下一位可選牌；三張透明卡的堆疊順序決定保留哪些得分符號組合。",
+    "yes": [
+      "space",
+      "actions"
+    ],
+    "sources": [
+      "https://www.asmodee.co.uk/products/canvas01-canvas"
+    ]
+  },
+  "256065": {
+    "no": [],
+    "note": "玩家共同接續地貌與道路，改變對手已建立區域的連接和完成條件。",
+    "yes": [
+      "map"
+    ],
+    "sources": [
+      "https://cdn.svc.asmodee.net/production-zman/uploads/2024/10/Safari-Rulebook.pdf#page=2"
+    ]
+  },
+  "310873": {
+    "no": [],
+    "note": "擴增部門與配置員工能擴充之後觸發的部門行動。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://quinedgames.com/featured_item/carnegie/"
+    ]
+  },
+  "433074": {
+    "no": [],
+    "note": "每件玩具只有兩格，每人公開出牌同時占格並一起改變剩餘手牌價值。貓在公開軌上，不當作猜貓位置。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://theop.games/products/cat-between-us"
+    ]
+  },
+  "204141": {
+    "no": [],
+    "note": "用卡片查看隱藏街區，找出貓的位置後選擇路徑；單憑移動不標共享版圖經營。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://2plus.com.tw/product/z612-cat-town/"
+    ]
+  },
+  "300300": {
+    "no": [],
+    "note": "組合證據與嫌疑人的說法追查犯人；有合作不代表已驗證有分工判準。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://luckyduckgames.com/usa/game/37-chronicles-of-crime-1400"
+    ]
+  },
+  "302098": {
+    "no": [],
+    "note": "透過證詞和證據解決案件；與同系列單獨計館藏，不能把同款設計當多種玩法脈絡。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://luckyduckgames.com/usa/game/163-chronicles-of-crime-1900"
+    ]
+  },
+  "302312": {
+    "no": [],
+    "note": "利用已有記憶和現在可取得的證據追查案件。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://luckyduckgames.com/global/game/186-chronicles-of-crime-2400"
+    ]
+  },
+  "216132": {
+    "no": [],
+    "note": "共享地圖位置與鄰接有影響；放置生產單位可累積生產；市場買賣會調整商品價格。",
+    "yes": [
+      "map",
+      "engine",
+      "market"
+    ],
+    "sources": [
+      "https://karma-games.com/clans-of-caledonia/rules/"
+    ]
+  },
+  "316546": {
+    "no": [],
+    "note": "主動者選的骰不會留給被動者；太早取高骰會失去後續擲骰選項。被動者彼此可共用同一顆。",
+    "yes": [
+      "actions",
+      "timing"
+    ],
+    "sources": [
+      "https://www.schmidtspiele.de/files/Retail/300dpi_JPG/49384_Clever_Hoch_Drei_DE.pdf#page=4"
+    ]
+  },
+  "272739": {
+    "no": [],
+    "note": "不同樓層、病房相對位置和患者、職員動線使拼設位置影響營運。",
+    "yes": [
+      "space"
+    ],
+    "sources": [
+      "https://avstudiogames.com/img/cms/CLINICDELUXE/Clinicrulesv14.pdf"
+    ]
+  },
+  "322289": {
+    "no": [],
+    "note": "取得蠟印會永久解除之後工人的行動門檻；他人占用的探索位置會被跳過。",
+    "yes": [
+      "actions",
+      "engine"
+    ],
+    "sources": [
+      "https://thundergryph.com/wp-content/uploads/2023/02/darwins_journey_rulebook_Guido-NV-15-9.pdf#page=10"
+    ]
+  },
+  "256788": {
+    "no": [],
+    "note": "比較玩家出牌與解釋，找出沒有看到題目的混入者；不是只有私藏手牌。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://blackrockgames.fr/upload/imgs/881/Detective_Club_nutshell.pdf"
+    ]
+  },
+  "168839": {
+    "no": [],
+    "note": "有陣營推理線索，但本輪可取得的 dV 文本含進階/變體內容，暫不落實任一欄。 ／ 同車無人先知道盟友或對手身分，辨認陣營是核心；不把陣營直接算成協作分工。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.dvgiochi.com/net/castello/castle_of_the_devil_rules.pdf",
+      "https://www.adlung-spiele.de/produkt/fuer-kindereinrichtungen-geeignet/schule/die-kutschfahrt-zur-teufelsburg/"
+    ]
+  },
+  "295895": {
+    "no": [],
+    "note": "酒廠升級會往後反覆提供能力；蒸餾時有隨機移除原料，不等於玩家可選擇停下保成果。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://paversongames.com/products/distilled-board-game"
+    ]
+  },
+  "39856": {
+    "no": [],
+    "note": "從共同線索判斷哪張是說書人的隱藏圖片，其他玩家的圖片為干擾。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.libellud.com/game/dixit/"
+    ]
+  },
+  "62219": {
+    "no": [],
+    "note": "占用行動區位置後其他動物難以選同格；改變共同生物群系會影響其他物種分布與存活。",
+    "yes": [
+      "actions",
+      "map"
+    ],
+    "sources": [
+      "https://www.gmtgames.com/domspecies/DS_Rulebook_FINAL_web.pdf"
+    ]
+  },
+  "350184": {
+    "no": [],
+    "note": "新卡加入後可在未來同色行動反覆觸發收益，並可在對手採取對應行動時發動。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://insideupgames.com/our-games/earth-board-game/"
+    ]
+  },
+  "382843": {
+    "no": [],
+    "note": "新星球的長期生產等級可主動提高，且提高三項產能本身就是勝利路徑。細節仍待規則。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://deliciousgames.org/en/catalog/evacuation"
+    ]
+  },
+  "396989": {
+    "no": [],
+    "note": "在牌列建立能力、用法術和儀式推進後續效果；來源含英文基本規則下載，未把戰鬥主題直接當版圖經營。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://www.nanox.games/games-evenfall"
+    ]
+  },
+  "175914": {
+    "no": [],
+    "note": "餐飲公司透過行銷競爭需求並調整價格；影響交易的不是固定價供應點。",
+    "yes": [
+      "market"
+    ],
+    "sources": [
+      "https://www.splottershop.com/products/food-chain-magnate"
+    ]
+  },
+  "431240": {
+    "no": [],
+    "note": "透過摸到的角落資訊去猜卡片隱藏數字，是感官線索推斷，不只是翻開底牌。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://allplay.com/board-games/four-corner-detective"
+    ]
+  },
+  "217780": {
+    "no": [],
+    "note": "不同動作的時間成本會占用本輪行動空間，且雙時格時間標記跨回合的處理影響何時再有空間。未確認你的實體盒版本。",
+    "yes": [
+      "timing"
+    ],
+    "sources": [
+      "https://sde0b16cbef51efc3.jimcontent.com/download/version/1722765125/module/13323886927/name/Gentes_Rules_DE_web.pdf#page=6"
+    ]
+  },
+  "291457": {
+    "no": [],
+    "note": "不同傭兵能力互補，一同完成戰術情境；不是把所有有合作標籤的遊戲都算同一種合作。",
+    "yes": [
+      "team"
+    ],
+    "sources": [
+      "https://cephalofair.com/products/gloomhaven-jaws-of-the-lion"
+    ]
+  },
+  "182874": {
+    "no": [],
+    "note": "取共享骰會減少同動作剩餘骰數並削弱後續效果。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://www.lookout-spiele.de/upload/en_grandaustriahotel.html_Rules_GrandAustriaHotel_EN.pdf#page=7"
+    ]
+  },
+  "234452": {
+    "no": [],
+    "note": "每人先私寫答案，其他人反覆預測玩家的答案；猜測的是人的選擇，不是抽牌機率。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.zeczec.com/projects/guessclub"
+    ]
+  },
+  "250458": {
+    "no": [],
+    "note": "交換的禮物卡會留給後續玩家，新卡數值改變其他人能否使用該位置。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://guubuu.com/products/gugong"
+    ]
+  },
+  "321608": {
+    "no": [],
+    "note": "價格與需求由玩家經營相互影響；市場分別受自己與其他階級的決定影響。",
+    "yes": [
+      "market"
+    ],
+    "sources": [
+      "https://hegemonicproject.com/wp-content/uploads/2023/04/Hegemony-English-Rulebook-v1.2.pdf#page=11"
+    ]
+  },
+  "324930": {
+    "no": [],
+    "note": "玩家從彼此的微小動作推斷身分；醫師也從相同線索猜身分。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://bandjo.games/jeu/i-am-a-banana/"
+    ]
+  },
+  "422126": {
+    "no": [],
+    "note": "木製花紋的放置和嵌套是得分核心；先用算空間配置，未由概述認定各種素材都要追成套。",
+    "yes": [
+      "space"
+    ],
+    "sources": [
+      "https://deep-print-games.com/en/spiele/intarsia/"
+    ]
+  },
+  "200147": {
+    "no": [],
+    "note": "用同一張牌發展工作室後續繪畫能力；拿走會改變他人的共同選項。等待未保留已累積成果，和皇家港爆掉不同，見好就收暫不列。",
+    "yes": [
+      "actions",
+      "engine",
+      "timing"
+    ],
+    "sources": [
+      "https://iellogames.com/games/kanagawa/"
+    ]
+  },
+  "284378": {
+    "no": [],
+    "note": "訓練可持續讓玩家在部門執行更多工作，符合投資提高後續行動能力。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://www.eagle-gryphon.com/products/kanban-ev"
+    ]
+  },
+  "122515": {
+    "no": [],
+    "note": "用有顏色的工人競標各季村莊板塊，既是出價籌碼又可能保留來生產。",
+    "yes": [
+      "market"
+    ],
+    "sources": [
+      "https://quinedgames.com/featured_item/keyflower/"
+    ]
+  },
+  "341945": {
+    "no": [],
+    "note": "基本玩法把牌當農田或農場擴建，擴充往後生產或能力；豪華盒的獨立模組不納入。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://boardanddice.com/la-granja-deluxe-master-set/"
+    ]
+  },
+  "35677": {
+    "no": [],
+    "note": "自己拿走一疊供應會改變其他人選項，建築使用有占用限制。未以一句規則斷言所有切換與付費規則。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://lookout-spiele.de/upload/en_lehavre.html_Rules_LeHavre-2016_EN.pdf#page=4"
+    ]
+  },
+  "446254": {
+    "no": [],
+    "note": "數字決定可延伸方向，人際牌能在指定上下新增列，而每列獨立計分；同一圈輪抽的牌被拿走後不能由下家選。",
+    "yes": [
+      "space",
+      "actions"
+    ],
+    "sources": [
+      "https://smoox.cyberbiz.co/products/life-express"
+    ]
+  },
+  "161533": {
+    "no": [],
+    "note": "共用城市重建同一格局，公建、商店和街區的互相位置帶來得分連動。",
+    "yes": [
+      "map"
+    ],
+    "sources": [
+      "https://www.eagle-gryphon.com/products/lisboa"
+    ]
+  },
+  "328479": {
+    "no": [],
+    "note": "可隨時停止翻動物；出現第三個未抵銷的獨行符號就從兩次降為一次行動。共同供應區的動物會被取走；買入的動物進自己的牌堆供後續再用。",
+    "yes": [
+      "actions",
+      "engine"
+    ],
+    "sources": [
+      "https://www.ludonaute.fr/en/product/living-forest/"
+    ]
+  },
+  "110327": {
+    "no": [],
+    "note": "派出的代理人占用公用行動格；買入的建築在往後被使用時可反覆讓擁有者得益。",
+    "yes": [
+      "actions",
+      "engine"
+    ],
+    "sources": [
+      "https://media.wizards.com/downloads/dnd/DnD_LOW_Rulebook_EN.pdf#page=9"
+    ]
+  },
+  "203993": {
+    "no": [],
+    "note": "本體共通：取得發展牌發展可反覆生產或收成的能力；不採新版獨有模組。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://craniocreations.it/products/lorenzo-il-magnifico-nuova-edizione-multilingua"
+    ]
+  },
+  "248562": {
+    "no": [],
+    "note": "大盒基本玩法讓強力行動牌進入牌堆供後續再用。合作／競爭劇本分開，不給統一協作標記。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://wizkids.com/mage-knight-ultimate-edition/"
+    ]
+  },
+  "402366": {
+    "no": [],
+    "note": "繁中新版：輪流從共享來源拿磁磚，公用候選會變；依工坊條件湊出訂單，需要管理拿哪一組磁磚。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://jj-boardgame.com.tw/product/majolica/"
+    ]
+  },
+  "276025": {
+    "no": [],
+    "note": "專案與升級可提高後續收入和行動選擇；核對的是本體，不用 Pirates of Maracaibo。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://capstone-games.com/wp-content/uploads/2019/11/Maracaibo-3rd-Edition_Manual_EN_WEB.pdf"
+    ]
+  },
+  "344768": {
+    "no": [],
+    "note": "玩家訂價格與規格後競爭有限買家；相對價格會改變取得順序。",
+    "yes": [
+      "market"
+    ],
+    "sources": [
+      "https://www.arcanewonders.com/eu/wp-content/uploads/sites/6/2024/06/MobileMarkets-Rules.pdf#page=2"
+    ]
+  },
+  "126100": {
+    "no": [],
+    "note": "利用地點、目錄與訪查證詞重建案情；不是單純管理一疊隱藏手牌。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://weewabbit.com/wp-content/uploads/2024/07/Mythos-Tales_Rulebook_english.pdf#page=4"
+    ]
+  },
+  "396790": {
+    "no": [],
+    "note": "在公共圖上鋪鐵道、供電的連接關係會影響後續選擇；發展科技可持續改動行動能力。",
+    "yes": [
+      "map",
+      "engine"
+    ],
+    "sources": [
+      "https://boardanddice.com/nucleum/"
+    ]
+  },
+  "234277": {
+    "no": [],
+    "note": "原版規則：占用共同動作限制下家；擴大船隊往後提高漁獲，並非固定收入。",
+    "yes": [
+      "actions",
+      "engine"
+    ],
+    "sources": [
+      "https://www.lookout-spiele.de/upload/en_nusfjord.html_Rules_Nusfjord_EN.pdf"
+    ]
+  },
+  "184267": {
+    "no": [],
+    "note": "移民基地的共享建設和鄰接改變擴張空間；玩家所在的軌道／火星安排會改變該時點能執行的動作。",
+    "yes": [
+      "map",
+      "timing"
+    ],
+    "sources": [
+      "https://www.eagle-gryphon.com/products/on-mars"
+    ]
+  },
+  "352695": {
+    "no": [],
+    "note": "共享行動板以圓片標記已選位置，會限制後手的選擇；個人板用不同路段圍住建築，使建築位置與周圍設施有實質差異。",
+    "yes": [
+      "space",
+      "actions"
+    ],
+    "sources": [
+      "https://sde0b16cbef51efc3.jimcontent.com/download/version/1660115547/module/14247532927/name/Oranienburger_Kanal_Rules_EN.pdf#page=6"
+    ]
+  },
+  "164928": {
+    "no": [],
+    "note": "招募追隨者來持續擴充之後可用的行動能力，不是只換一次資源。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://www.dlp-games.de/en/spiele/orleans"
+    ]
+  },
+  "429405": {
+    "no": [],
+    "note": "共同天文鐘轉動會改變行動和對應效果，不能只用一張靜態列表理解時機。",
+    "yes": [
+      "timing"
+    ],
+    "sources": [
+      "https://devirgames.com/orloj-the-prague-astronomical-clock"
+    ]
+  },
+  "163412": {
+    "no": [
+      "map",
+      "market",
+      "deduction",
+      "team"
+    ],
+    "note": "私板形狀決定後續空間、買走會改公用三片候選；有鈕扣的布片可多次增加收入，時間成本改回合與收入時點；時間軌不是經營路網，價格印死；雙方獨立競分、沒有隱藏狀態推理。",
+    "yes": [
+      "space",
+      "actions",
+      "engine",
+      "timing"
+    ],
+    "sources": [
+      "https://www.lookout-spiele.de/upload/en_patchwork.html_Rules_Patchwork_EN.pdf#page=2"
+    ]
+  },
+  "308119": {
+    "no": [],
+    "note": "其他玩家的市場操作改變購牌價格；已打進牌列的卡可增加之後可使用的行動。",
+    "yes": [
+      "engine",
+      "market"
+    ],
+    "sources": [
+      "https://iongamedesign.com/products/pax-renaissance"
+    ]
+  },
+  "2651": {
+    "no": [],
+    "note": "鋪設連線和城市席位影響他人布局；新電廠提高後續供電能力；出價與購買會改變成交和燃料價格。",
+    "yes": [
+      "map",
+      "engine",
+      "market"
+    ],
+    "sources": [
+      "https://www.riograndegames.com/wp-content/uploads/2020/03/Power-Grid_rules1_2013.pdf#page=4"
+    ]
+  },
+  "12": {
+    "no": [],
+    "note": "用有限且不同面額的太陽牌競標公開板塊，出價決定優先權。",
+    "yes": [
+      "market"
+    ],
+    "sources": [
+      "https://25thcenturygames.com/products/ra-regular-edition"
+    ]
+  },
+  "419199": {
+    "no": [],
+    "note": "共享海域競逐多數；收集船員板塊能建立後續可用的專屬行動。",
+    "yes": [
+      "map",
+      "engine"
+    ],
+    "sources": [
+      "https://boardanddice.com/reef-project/"
+    ]
+  },
+  "262712": {
+    "no": [],
+    "note": "建造的神器與其他牌可在後續回合反覆產精華或帶來新能力。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://sandcastle-games.com/assets/PDFs/ResArcanaRulesEN20201003.pdf#page=2"
+    ]
+  },
+  "332772": {
+    "no": [],
+    "note": "永久改良牌和個人機器欄能強化以後的資源或動作效果。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://store.asmodee.com/collections/strategy/products/revive"
+    ]
+  },
+  "9220": {
+    "no": [],
+    "note": "公共隧道改接法；須推斷秘密礦工身分與金礦位置。同陣營是否符合協作分工需釐清，不把陣營本身當作已確認。",
+    "yes": [
+      "map",
+      "deduction"
+    ],
+    "sources": [
+      "https://blog.amigo-spiele.de/content/ap/rule/04900-GB-AmigoRule.pdf#page=1"
+    ]
+  },
+  "169786": {
+    "no": [],
+    "note": "地圖領地競爭限制控制權；升級會改善之後行動成本或產出。",
+    "yes": [
+      "map",
+      "engine"
+    ],
+    "sources": [
+      "https://store.stonemaiergames.com/collections/in-stock-products/products/scythe"
+    ]
+  },
+  "418059": {
+    "no": [],
+    "note": "升級可持續提高後續資料分析能力與資源流入，而非一次性分數。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://www.czechgames.com/for-press-games/seti-search-for-extraterrestrial-intelligence"
+    ]
+  },
+  "359438": {
+    "no": [],
+    "note": "可以取得能力較強的行動牌，往後再投入輪替回手的行動牌列；不因能投資就判市場價格由玩家變動。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://www.deep-print-games.com/wp-content/uploads/2025/01/Skymines_Rulebook_EN_LR.pdf#page=9"
+    ]
+  },
+  "255984": {
+    "no": [],
+    "note": "共用船隻與隊伍的同一勝負，角色能力與資源分工支援探索。",
+    "yes": [
+      "team"
+    ],
+    "sources": [
+      "https://www.redravengames.com/sleeping-gods"
+    ]
+  },
+  "246684": {
+    "no": [],
+    "note": "玩家一同訂價，價格影響可先進入哪些市場和搶到需求。",
+    "yes": [
+      "market"
+    ],
+    "sources": [
+      "https://smartphone.cosmodrome.games/"
+    ]
+  },
+  "162886": {
+    "no": [],
+    "note": "使用差異化的精靈能力合作對抗共同威脅；成長是否算引擎留待查基本規則各項成長與產能。",
+    "yes": [
+      "team"
+    ],
+    "sources": [
+      "https://shop.greaterthangames.com/pages/spirit-island"
+    ]
+  },
+  "364073": {
+    "no": [
+      "team"
+    ],
+    "note": "雙方從共用板拿寶石，會改變對手可用資源；是明確競賽，非共同勝負。寶石池不直接等同共享版圖經營。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://www.spacecowboys-games.com/game/splendor-duel/"
+    ]
+  },
+  "341530": {
+    "no": [],
+    "note": "選在哪一張九宮格劃號會改變成線得獎勵；號碼逐輪固定揭露，玩家沒有為保住本輪成果而停手或繼續的選擇。",
+    "yes": [
+      "space"
+    ],
+    "sources": [
+      "https://gamewright.com/images/original/SMLB-Rules-English-1625075889.pdf"
+    ]
+  },
+  "425445": {
+    "no": [],
+    "note": "建物配置與個人地圖共同影響區域發展；不把預覽測試版數值當成正式最終版。",
+    "yes": [
+      "space"
+    ],
+    "sources": [
+      "https://store.uchibacoya.com/blogs/news/introducing-sweet-lands"
+    ]
+  },
+  "146508": {
+    "no": [],
+    "note": "角色各有特性與身體能力，一起調查執行任務；未把所有劇本當成同一套推理難度。",
+    "yes": [
+      "team"
+    ],
+    "sources": [
+      "https://www.spacecowboys-games.com/game/time-stories/"
+    ]
+  },
+  "381715": {
+    "no": [],
+    "note": "玩家可選擇執行可升級工人的行動，提高骰子往後執行動作的能力，或當下拿較強的一次性獎勵。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://boardanddice.com/teotihuacan-deluxe-master-set/"
+    ]
+  },
+  "120677": {
+    "no": [],
+    "note": "共同版圖鄰接制約擴張；增加與升級不同建築會持續改變往後的工人、錢及其他收入。",
+    "yes": [
+      "map",
+      "engine"
+    ],
+    "sources": [
+      "https://www.feuerland-spiele.de/en/games/terra-mystica/"
+    ]
+  },
+  "167791": {
+    "no": [],
+    "note": "玩家以專案與投資提升多種資源的生產軌，增量往後反覆生效；並非骰子版。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://fryxgames.se/product/terraforming-mars/"
+    ]
+  },
+  "254713": {
+    "no": [],
+    "note": "原出版規則複本：有些採集地依骰值順序取資源，後放的低點骰可能把前面高點骰擠到拿不到；同一地點依規則有不同競爭方式。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://cdn.1j1ju.com/medias/39/60/19-the-artemis-project-rulebook.pdf#page=6"
+    ]
+  },
+  "271320": {
+    "no": [],
+    "note": "alea 版基本規則：六角板塊放進允許格，鄰接和區域完成條件影響得分，未套 Special Edition 新模組。",
+    "yes": [
+      "space"
+    ],
+    "sources": [
+      "https://www.ravensburger.org/spielanleitungen/ecm/Spielanleitungen/26925%20anl%203%202361098.pdf"
+    ]
+  },
+  "356080": {
+    "no": [],
+    "note": "共同冒險有同隊成敗，不同玩家的角色建構與能力相互補足；不把難度當分類。",
+    "yes": [
+      "team"
+    ],
+    "sources": [
+      "https://chiptheorygames.com/pages/support/the-elder-scrolls"
+    ]
+  },
+  "125153": {
+    "no": [],
+    "note": "出版規則複本：交易依藝術家名氣改變作品價值，玩家宣傳等動作會影響該價格。",
+    "yes": [
+      "market"
+    ],
+    "sources": [
+      "https://gamers-hq.de/media/pdf/a0/c8/31/The_Gallerist_rulebook_2022_v1_Public.pdf"
+    ]
+  },
+  "421006": {
+    "no": [],
+    "note": "牌列取用會翻露新的共同候選；在中洲公共地圖放勢力影響共同的領地勝利條件。",
+    "yes": [
+      "actions",
+      "map"
+    ],
+    "sources": [
+      "https://www.rprod.com/en/games/duel-for-middle-earth"
+    ]
+  },
+  "128882": {
+    "no": [],
+    "note": "由組隊與任務結果推斷身分；隊員要整合梅林的非對稱資訊與其他人的選擇，且同陣營共同勝負。",
+    "yes": [
+      "deduction",
+      "team"
+    ],
+    "sources": [
+      "https://indieboardsandcards.com/our-games/the-resistance-avalon/"
+    ]
+  },
+  "371942": {
+    "no": [],
+    "note": "取用共用三座橋上的骰，會改變下一位玩家能拿的顏色、點數與位置。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://devirgames.com/the-white-castle"
+    ]
+  },
+  "42": {
+    "no": [],
+    "note": "在共用地圖放牌會合併王國、觸發領袖衝突並改變他人的控制與連接。",
+    "yes": [
+      "map"
+    ],
+    "sources": [
+      "https://images.zmangames.com/filer_public/92/3f/923f8aba-72f1-4aa5-9622-d648ad1a9aa7/kn25_rulebook_web.pdf#page=5"
+    ]
+  },
+  "88": {
+    "no": [],
+    "note": "出版規則複本：建築高度及面積影響得分，城堡不能相接，且可與對手共用及爭奪城堡位置；判為共享區域，不重複算個人拼圖。",
+    "yes": [
+      "map"
+    ],
+    "sources": [
+      "https://fgbradleys.com/wp-content/uploads/rules/Torres%20-%20rules.pdf#page=2"
+    ]
+  },
+  "102680": {
+    "no": [],
+    "note": "每次把一格的棋子依序分到下一格，最後一格決定動作；早一步改變棋子分布就會改變往後能做的動作。",
+    "yes": [
+      "timing"
+    ],
+    "sources": [
+      "https://quinedgames.com/featured_item/trajan/"
+    ]
+  },
+  "163068": {
+    "no": [],
+    "note": "雇用人手增加以後每回合可安排的行動，符合持續擴充行動能力。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://mindclashgames.com/wp-content/uploads/2019/08/Trickerion-Retail-version-Revised-Rulebook_2019-web.pdf#page=2"
+    ]
+  },
+  "352515": {
+    "no": [],
+    "note": "從反覆翻牌與最大／最小資訊推斷藏牌；團隊變體另有玩法，本輪不對整款判協作否。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.cocktailgames.com/jeu/trio/"
+    ]
+  },
+  "281442": {
+    "no": [],
+    "note": "共用骰從各組被拿走會改變剩餘選項；每顆起始骰力取決於選取時該組有幾顆。此處不延伸繁中版本 FAQ。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://boardanddice.com/trismegistus-the-ultimate-formula/"
+    ]
+  },
+  "73439": {
+    "no": [],
+    "note": "拿其他玩家區域的骰會減少對方選項；但買骰價格依所用骰數定，不直接證成動態市場。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://cdn.svc.asmodee.net/production-asmodeees/uploads/2023/06/TROYES_RULES_ESP_final.pdf"
+    ]
+  },
+  "269210": {
+    "no": [],
+    "note": "主動者保留的骰會從其他人通常可選範圍移除；取骰先後又影響本回合後續可擲骰。",
+    "yes": [
+      "actions",
+      "timing"
+    ],
+    "sources": [
+      "https://www.schmidtspiele.de/files/Retail/72dpi_PNG/88234_Twice_as_clever_GB.pdf#page=2"
+    ]
+  },
+  "247763": {
+    "no": [],
+    "note": "蓋並升級設施會改善各個生產階段；個人板的隧道不是共享圖，不能由同一條當共享版圖經營正例。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://assets.deliciousgames.org/rules/UnderwaterCities-rules-ENG-web.pdf#page=2"
+    ]
+  },
+  "213460": {
+    "no": [],
+    "note": "出版社明列 Escape Adventures 並提供對應共用規則，線索組合與解答推理是核心。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.spacecowboys-games.com/game/unlock/"
+    ]
+  },
+  "266121": {
+    "no": [],
+    "note": "觀察線索並組合物件解謎；同盒通用規則，不因全員合作就推定需要分工。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.spacecowboys-games.com/game/unlock/"
+    ]
+  },
+  "330084": {
+    "no": [],
+    "note": "結合卡片與情境線索推斷正解；按獨立盒記，不當成不同玩法的驗證。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.spacecowboys-games.com/game/unlock/"
+    ]
+  },
+  "228867": {
+    "no": [],
+    "note": "解謎依物件與場景提供的線索。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.spacecowboys-games.com/game/unlock/"
+    ]
+  },
+  "239307": {
+    "no": [],
+    "note": "解謎依物件與場景提供的線索。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.spacecowboys-games.com/game/unlock/"
+    ]
+  },
+  "175640": {
+    "no": [],
+    "note": "葡萄園、釀酒廠和提高品質的雇員影響未來產出的酒，不只一次性獎勵；不因有賣酒就標動態市場。",
+    "yes": [
+      "engine"
+    ],
+    "sources": [
+      "https://www.eagle-gryphon.com/collections/deluxe-games/products/vinhos-deluxe"
+    ]
+  },
+  "355093": {
+    "no": [],
+    "note": "越久沒人選的行動價值越高。不是單純輪流，而是同一個行動晚取與早取報酬不同。",
+    "yes": [
+      "timing"
+    ],
+    "sources": [
+      "https://www.deliciousgames.org/en/catalog/woodcraft"
+    ]
+  },
+  "196340": {
+    "no": [],
+    "note": "共通基本流程會限制社長進入已有他人社長的區塊；保留新版元件與可變設置待核。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://cdn.svc.asmodee.net/production-asmodeeca/uploads/2024/08/EN-Yokohama-Rules_LR.pdf#page=6"
+    ]
+  },
+  "410338": {
+    "no": [],
+    "note": "現有資料能確認同名本體，但本輪未由原版操作細節定案，尤其不能把成套直接當空間。 ／ 從公開場取走某張牌會留下不同的選項給下家；旋轉手牌是湊牌型，不等於在棋盤上經營空間。",
+    "yes": [
+      "actions"
+    ],
+    "sources": [
+      "https://jellyjellycafe.com/games/rikka",
+      "https://arclightgames.jp/product/750rikka/"
+    ]
+  },
+  "451953": {
+    "no": [],
+    "note": "隱藏角色和答案產生資訊不對稱；玩家從作答與提問線索辨識隱藏角色。",
+    "yes": [
+      "deduction"
+    ],
+    "sources": [
+      "https://www.dogbarktrain.com/products/genius-examinee"
+    ]
+  }
+}

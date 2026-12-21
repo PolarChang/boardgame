@@ -1,30 +1,14 @@
 "use client";
 
 import Image from "next/image";
+import AnalyzerPlaystyles from "./AnalyzerPlaystyles";
+import { eligibleStyleGames, playstyles, styleMembership } from "@/lib/analyzer-playstyles";
 import { analyzerBggLabel } from "@/lib/analyzer-labels";
 
 import { useEffect, useMemo, useState } from "react";
 import { analyzePreference, bggMembership, isScore, parseRatingBackup, RATING_KEY, tagIndex,
   type AnalyzerGame, type AnalyzerTags, type RatingMap } from "@/lib/collection-analyzer";
 
-const customs = [{
-  label: "空間拼圖", rule: "版塊放在哪裡、如何填滿自己的版面是核心決策；只在公共地圖連線不算。",
-  evidence: {
-    177736: { yes: true, detail: "把形狀不同的貨物排進個人板，取捨覆蓋位置。", source: "https://www.feuerland-spiele.de/en/games/ein-fest-fuer-odin/" },
-    163412: { yes: true, detail: "選不同形狀的布料拼在自己的版面，空格影響得分。", source: "https://www.lookout-spiele.de/en/games/patchwork.html" },
-    224517: { yes: false, detail: "在公共地圖建立運輸網，並非在個人板拼填版塊。", source: "https://roxley.com/products/brass-birmingham" },
-  },
-}, {
-  label: "行動卡位", rule: "行動的強度因卡所在的位置改變；只是手上有多張行動卡不算。",
-  evidence: { 342942: { yes: true, detail: "五張行動卡各占一個位置，卡所在的格子決定行動強度。", source: "https://www.feuerland-spiele.de/en/games/arche-nova/" } },
-}, {
-  label: "共享網路競爭", rule: "玩家在同一地圖鋪設連線，連線或共享資源會影響對手可做的事；個人板各玩各的不算。",
-  evidence: {
-    224517: { yes: true, detail: "在同一地圖鋪設運河或鐵路，並圍繞可連通的產業與貨源做選擇。", source: "https://roxley.com/products/brass-birmingham" },
-    163412: { yes: false, detail: "布片各自拼在個人板上，沒有共同施工的運輸網。", source: "https://www.lookout-spiele.de/en/games/patchwork.html" },
-  },
-}];
-type Example = { yes: boolean; detail: string; source: string };
 const groups = { categories: "BGG 主題", mechanics: "BGG 機制", custom: "自訂玩法" } as const;
 type Group = keyof typeof groups;
 const card = "min-w-0 rounded-xl border border-grid-line bg-parchment-light p-4 sm:p-6";
@@ -57,18 +41,15 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, new
   }, []);
   const counts = useMemo(() => ({ categories: tagIndex(games,"categories"), mechanics: tagIndex(games,"mechanics") }), [games]);
   const known = games.filter(g=>g.tags!==null).length;
-  const newIdsSet = new Set(newIds);
-  const pending = games.filter(g => newIdsSet.has(g.id) && customs.some(c =>
-    !(c.evidence as Partial<Record<number, Example>>)[g.id]));
+  const styleGames = useMemo(() => eligibleStyleGames(games), [games]);
   const missingTags = games.filter(g => g.tags === null).length;
   const rated = games.filter(g=>isScore(ratings[g.id])).length;
-  const options = group === "custom" ? customs.map(x => x.label) : counts[group].map(x => x.label);
+  const options = group === "custom" ? playstyles.map(x => x.label) : counts[group].map(x => x.label);
   const active = options.includes(label) ? label : options[0] ?? "";
-  const custom = customs.find(c=>c.label===active);
-  const evidence: Partial<Record<number, Example>> = custom?.evidence ?? {};
-  const result = active ? analyzePreference(games, ratings, g => {
+  const custom = playstyles.find(c=>c.label===active);
+  const result = active ? analyzePreference(group === "custom" ? styleGames : games, ratings, g => {
     if(group !== "custom") return bggMembership(g, group, active);
-    return evidence[g.id] === undefined ? "unknown" : evidence[g.id]?.yes ? "yes" : "no";
+    return custom ? styleMembership(g.id, custom.id) : "unknown";
   }) : null;
   const visible = games.filter(g=>gameTitle(g).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const selected = games.find(g=>g.id===selectedId);
@@ -98,6 +79,7 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, new
         </a>
       </div>
       <a href="/" className="mt-2 inline-flex items-center underline">回到找遊戲</a>
+      <a href="#custom-playstyles" className="ml-4 mt-2 inline-flex min-h-11 items-center font-semibold underline">依自訂玩法找桌遊</a>
     </header>
     <div className="grid gap-4 sm:grid-cols-2">
       {(["categories","mechanics"] as const).map(key=><section key={key} className={card}>
@@ -110,30 +92,9 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, new
         {counts[key].length===0 && <p>尚無可用標籤。</p>}
       </section>)}
     </div>
+    <AnalyzerPlaystyles games={styleGames} newIds={newIds} onCompare={name=>{setGroup("custom");setLabel(name);}} />
     <section className={card}>
-      <h2 className="text-xl font-bold">自訂玩法與判斷依據</h2>
-      <p className="my-2 text-sm">只看能用原始來源說明的玩法，沒核對的不當作「沒有」。固定收入本身也不算引擎養成。</p>
-      {pending.length > 0 && <details className="my-3 rounded border border-grid-line p-3 text-sm">
-        <summary className="cursor-pointer font-semibold">新入庫玩法待核對：{pending.length} 款</summary>
-        <ul className="mt-2 list-inside list-disc">{pending.map(g => <li key={g.id} className="break-words">
-          {gameTitle(g)}（自訂玩法待核對{g.tags === null ? "；BGG 標籤尚未取得" : ""}）
-        </li>)}</ul>
-      </details>}
-      {customs.map(item=>{
-        const examples=games.flatMap(game=>{
-          const x=(item.evidence as Partial<Record<number,Example>>)[game.id];
-          return x ? [{game,...x}] : [];
-        });
-        return <details key={item.label} className="border-b border-grid-line py-3">
-          <summary className="cursor-pointer font-semibold">{item.label} · 已核對 {examples.length}/{games.length} 款</summary>
-          <p className="my-2">{item.rule}</p>
-          {examples.map(x=><p key={x.game.id} className="mb-2 break-words text-sm">{x.game.title}（{x.yes?"符合":"不符合"}）：{x.detail} <a href={x.source} className="underline">出版社來源</a></p>)}
-          <button type="button" className={control} onClick={()=>{setGroup("custom");setLabel(item.label);}}>比較這種玩法的評分</button>
-        </details>;
-      })}
-    </section>
-    <section className={card}>
-      <h2 className="text-xl font-bold">我們的評分偏好</h2>
+      <h2 id="rating-preference" className="scroll-mt-24 text-xl font-bold">我們的評分偏好</h2>
       <p className="my-2 text-sm">比較已評分的「有這個標籤」與「確認沒有」兩組，兩邊各至少 5 款才顯示平均差。這是觀察，不是因果。</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>比較分類<select aria-label="比較分類" className={control+" mt-1 block w-full"} value={group} onChange={e=>{setGroup(e.target.value as Group);setLabel("");}}>
