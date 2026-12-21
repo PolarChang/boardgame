@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { analyzerBggLabel } from "@/lib/analyzer-labels";
 
 import { useEffect, useMemo, useState } from "react";
 import { analyzePreference, bggMembership, isScore, parseRatingBackup, RATING_KEY, tagIndex,
@@ -99,7 +100,7 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: {
         <h2 className="text-xl font-bold">{groups[key]}</h2>
         <ul className="mt-3 space-y-2">{counts[key].slice(0,6).map(({label:tag,count})=><li key={tag}>
           <button type="button" onClick={()=>{setGroup(key);setLabel(tag);}} className="flex w-full items-start justify-between gap-3 rounded border border-grid-line px-3 py-2 text-left hover:border-brass">
-            <span className="break-words">{tag}</span><span className="shrink-0 tabular-nums">{count} 款</span>
+            <span className="min-w-0 break-words">{analyzerBggLabel(key, tag).zh ? <><span className="block font-medium">{analyzerBggLabel(key, tag).zh}</span><span lang="en" className="block text-sm">{tag}</span></> : <span lang="en">{tag}</span>}</span><span className="shrink-0 tabular-nums">{count} 款</span>
           </button>
         </li>)}</ul>
         {counts[key].length===0 && <p>尚無可用標籤。</p>}
@@ -130,7 +131,7 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: {
         </select></label>
         <label>比較標籤<select aria-label="比較標籤" className={control+" mt-1 block w-full"} value={active} disabled={!options.length} onChange={e=>setLabel(e.target.value)}>
           {!options.length && <option value="">暫無資料</option>}
-          {options.map(tag=><option key={tag}>{tag}</option>)}
+          {options.map(tag=><option key={tag} value={tag}>{group === "custom" ? tag : analyzerBggLabel(group, tag).bilingual}</option>)}
         </select></label>
       </div>
       {result && <div className="mt-3" aria-live="polite">
