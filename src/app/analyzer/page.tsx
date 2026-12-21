@@ -2,6 +2,7 @@ import { getCollectionGames } from "@/lib/collection-games";
 import type { AnalyzerGame, AnalyzerTags } from "@/lib/collection-analyzer";
 import snapshot from "@/lib/analyzer-bgg-snapshot.json";
 import publicCatalogue from "@/lib/analyzer-public-catalogue.json";
+import { supplementAnalyzerTags } from "@/lib/analyzer-bgg-server";
 import AnalyzerClient from "./AnalyzerClient";
 
 export const metadata = { title: "館藏分析" };
@@ -20,6 +21,11 @@ export default async function AnalyzerPage() {
     }
   } catch { /* Keep the read-only snapshot usable; mark its source in the UI. */ }
   const usingSnapshot = owned.size === 0;
-  const games = (usingSnapshot ? publicCatalogue.map(displayGame) : [...owned.values()]).sort((a,b) => a.title.localeCompare(b.title,"zh-TW"));
-  return <AnalyzerClient games={games} snapshotDate={snapshot.date} usingSnapshot={usingSnapshot} />;
+  const batch = usingSnapshot ? {} : await supplementAnalyzerTags([...owned.values()].filter(g => g.tags === null).map(g => g.id));
+  const games = (usingSnapshot ? publicCatalogue.map(displayGame) : [...owned.values()].map(g =>
+    g.tags === null && batch[g.id] ? { ...g, tags: batch[g.id] } : g
+  )).sort((a,b) => a.title.localeCompare(b.title,"zh-TW"));
+  const originalIds = new Set(publicCatalogue.map(g => g.bggId));
+  const newIds = usingSnapshot ? [] : games.filter(g => !originalIds.has(g.id)).map(g => g.id);
+  return <AnalyzerClient games={games} snapshotDate={snapshot.date} usingSnapshot={usingSnapshot} newIds={newIds} />;
 }

@@ -30,7 +30,7 @@ type Group = keyof typeof groups;
 const card = "min-w-0 rounded-xl border border-grid-line bg-parchment-light p-4 sm:p-6";
 const control = "min-h-11 rounded-md border border-grid-line bg-parchment-light px-3 py-2 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass disabled:opacity-50";
 const gameTitle = (game: AnalyzerGame) => game.english !== game.title ? game.title + " · " + game.english : game.title;
-export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: { games: AnalyzerGame[]; snapshotDate: string; usingSnapshot: boolean }) {
+export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, newIds = [] }: { games: AnalyzerGame[]; snapshotDate: string; usingSnapshot: boolean; newIds?: number[] }) {
   const [ratings, setRatings] = useState<RatingMap>({});
   const [ready, setReady] = useState(false);
   const [canStore, setCanStore] = useState(false);
@@ -57,6 +57,10 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: {
   }, []);
   const counts = useMemo(() => ({ categories: tagIndex(games,"categories"), mechanics: tagIndex(games,"mechanics") }), [games]);
   const known = games.filter(g=>g.tags!==null).length;
+  const newIdsSet = new Set(newIds);
+  const pending = games.filter(g => newIdsSet.has(g.id) && customs.some(c =>
+    !(c.evidence as Partial<Record<number, Example>>)[g.id]));
+  const missingTags = games.filter(g => g.tags === null).length;
   const rated = games.filter(g=>isScore(ratings[g.id])).length;
   const options = group === "custom" ? customs.map(x => x.label) : counts[group].map(x => x.label);
   const active = options.includes(label) ? label : options[0] ?? "";
@@ -85,7 +89,7 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: {
       <h1 className="my-2 text-3xl font-bold sm:text-4xl">我們喜歡怎樣的桌遊？</h1>
       <p className="max-w-3xl">館藏告訴我們買了什麼，評分才用來看偏好。兩者分開，不把買得多的類型當作最喜歡。</p>
       <p className="mt-4 font-semibold">{games.length} 款已擁有本體 · BGG 標籤涵蓋 {known} 款 · 已評 {rated} 款</p>
-      <p className="mt-1 text-sm">BGG 資料快照：{snapshotDate}。一款可有多個標籤；例如單人標籤只代表支援單人。</p>
+      <p className="mt-1 text-sm">BGG 基礎快照：{snapshotDate}；新入庫標籤另補。{missingTags > 0 && `另有 ${missingTags} 款尚未取得 BGG 標籤。`} 一款可有多個標籤；例如單人標籤只代表支援單人。</p>
       {usingSnapshot && <p className="mt-2 rounded border border-brass/40 px-3 py-2 text-sm" role="status">即時館藏沒有可用資料，目前顯示同日擷取的公開館藏快照；新增或移除的遊戲可能尚未反映。</p>}
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <span>分類來源：BoardGameGeek</span>
@@ -109,6 +113,12 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot }: {
     <section className={card}>
       <h2 className="text-xl font-bold">自訂玩法與判斷依據</h2>
       <p className="my-2 text-sm">只看能用原始來源說明的玩法，沒核對的不當作「沒有」。固定收入本身也不算引擎養成。</p>
+      {pending.length > 0 && <details className="my-3 rounded border border-grid-line p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">新入庫玩法待核對：{pending.length} 款</summary>
+        <ul className="mt-2 list-inside list-disc">{pending.map(g => <li key={g.id} className="break-words">
+          {gameTitle(g)}（自訂玩法待核對{g.tags === null ? "；BGG 標籤尚未取得" : ""}）
+        </li>)}</ul>
+      </details>}
       {customs.map(item=>{
         const examples=games.flatMap(game=>{
           const x=(item.evidence as Partial<Record<number,Example>>)[game.id];
