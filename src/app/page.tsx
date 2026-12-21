@@ -22,6 +22,9 @@ export default async function Home() {
       <div className="mx-auto max-w-7xl px-6 py-20 sm:px-8">
         <div className="rounded-sm border border-red-300 bg-red-50 p-6 text-center">
           <p className="text-lg text-red-800">{error}</p>
+          <div className="mt-4">
+            <a href="/analyzer" className="inline-flex min-h-11 items-center rounded-lg border border-brass/40 px-3 py-2 text-sm font-semibold text-ink hover:bg-brass/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass">館藏分析</a>
+          </div>
         </div>
       </div>
     );
