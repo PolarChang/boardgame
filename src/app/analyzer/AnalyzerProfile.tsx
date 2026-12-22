@@ -25,7 +25,7 @@ import {
   type RecommendationReason,
 } from '@/lib/analyzer-profile';
 
-const pool: ProfileGame[] = snapshot.games;
+const pool: ProfileGame[] = snapshot.games.map(game => ({ ...game, sourceType: game.sourceType === 'boardgame' ? 'boardgame' : undefined }));
 const groupNames: Record<ProfileGroup, string> = {
   categories: 'BGG 主題', mechanics: 'BGG 機制', styles: '自訂玩法',
   weight: '遊戲重度', designer: '設計師', artist: '美術',
@@ -380,9 +380,9 @@ export function AnalyzerProfile({ games, ratings, usingSnapshot, ready }: {
         <h2 id="analyzer-profile-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">我的桌遊喜好分析</h2>
         {!ready ? <p role="status" className="text-sm text-ink-muted">正在讀取收藏與本機評分。</p> : <>
           <p className="text-base font-medium">{profile.modeLabel} · 有效收藏 {profile.total} 款 · 已評分 {profile.rated} 款 · 未評分 {profile.total - profile.rated} 款</p>
-          <p className="text-sm leading-6 text-ink-muted">依{usingSnapshot ? '備援收藏快照' : '目前收藏清單'}、本機評分與指定喜好分析，已排除已知擴充與重複遊戲。</p>
-          <details className="text-sm text-ink-muted"><summary className="cursor-pointer">如何判斷偏好？</summary><p className="mt-2 leading-6">收藏數只是擁有的數量。評分兩組各至少 5 款才列均分與分差，未知不列入。分差達 +0.5 判為偏好，達 −0.5 判為較不喜歡；分析僅在本機完成。</p></details>
-          {!profile.rated && <p className="text-sm font-medium text-amber-900 dark:text-amber-300">常見項目只描述收藏分布。可以先指定喜好，或使用下方原有的評分功能累積比較樣本。</p>}
+
+          <details className="text-sm text-ink-muted"><summary className="cursor-pointer">如何判斷偏好？</summary><p className="mt-2 leading-6">依{usingSnapshot ? '備援收藏快照' : '目前收藏清單'}分析，排除已知擴充與重複。收藏數只是擁有的數量；評分兩組各至少 5 款才列均分與分差，未知不列入。分差達 +0.5 判為偏好，達 −0.5 判為較不喜歡；分析僅在本機完成。</p></details>
+          {!profile.rated && <p className="text-sm text-ink-muted">目前尚無評分，可先指定喜好。</p>}
         </>}
       </div>
       {ready && <>

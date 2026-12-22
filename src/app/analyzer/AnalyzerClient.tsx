@@ -68,23 +68,23 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, new
   }
   return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
     <header className={card}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-brass">桌遊拾間 · 館藏與偏好</p>
-          <h1 className="mt-1 text-2xl font-bold sm:text-3xl">我們喜歡怎樣的桌遊？</h1>
-          <p className="mt-2 text-sm text-ink-muted">館藏來源 {games.length} 筆 · BGG 標籤涵蓋 {known} 筆 · 已評 {rated} 款</p>
+          <p className="text-xs font-medium text-brass">桌遊拾間 · 館藏</p>
+          <h1 className="mt-1 text-2xl font-bold sm:text-3xl">桌遊喜好分析</h1>
+          <p className="mt-2 text-sm text-ink-muted">館藏 {games.length} 筆 · BGG {known} 筆 · 評分 {rated} 款</p>
         </div>
         <a href="https://boardgamegeek.com/" className="inline-flex max-w-full rounded bg-white p-1.5" aria-label="分類來源：Powered by BGG">
-          <Image src="/powered-by-bgg.png" width={160} height={47} alt="Powered by BGG" unoptimized className="h-auto max-w-full" />
+          <Image src="/powered-by-bgg.png" width={128} height={38} alt="Powered by BGG" unoptimized className="h-auto max-w-full" />
         </a>
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
-        <a href="#profile-discovery" className="inline-flex min-h-11 items-center rounded-md bg-brass/15 px-3 underline">查看未購入推薦</a>
-        <a href="/" className="inline-flex min-h-11 items-center underline">回到找遊戲</a>
-        <a href="#custom-playstyles" className="inline-flex min-h-11 items-center underline">依自訂玩法找桌遊</a>
-        <a href="#buy-comparison" className="inline-flex min-h-11 items-center underline">買前比較</a>
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0 text-sm font-medium">
+        <a href="#profile-discovery" className="inline-flex min-h-10 items-center rounded-md bg-brass/15 px-2 underline">查看未購入推薦</a>
+        <a href="/" className="inline-flex min-h-10 items-center underline">回到找遊戲</a>
+        <a href="#custom-playstyles" className="inline-flex min-h-10 items-center underline">依自訂玩法找桌遊</a>
+        <a href="#buy-comparison" className="inline-flex min-h-10 items-center underline">買前比較</a>
       </div>
-      {usingSnapshot && <p className="mt-2 rounded border border-brass/40 px-3 py-2 text-sm" role="status">即時館藏暫不可用，正在使用公開館藏快照；新增或移除可能尚未反映。</p>}
+      {usingSnapshot && <p className="mt-2 rounded border border-brass/40 px-3 py-2 text-sm" role="status">館藏暫用備援快照，可能尚未更新。</p>}
       <details className="mt-1 text-sm text-ink-muted">
         <summary className="cursor-pointer">館藏與分類來源</summary>
         <p>館藏告訴我們買了什麼，評分才用來看偏好。兩者分開，不把買得多的類型當作最喜歡。</p>

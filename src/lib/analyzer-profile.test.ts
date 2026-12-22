@@ -20,7 +20,7 @@ import {
 function game(id: number, categories = ['Alpha'], mechanics = ['Move']): ProfileGame {
   return {
     id, title: `測試 ${id}`, english: `Synthetic ${id}`, tags: { categories, mechanics },
-    minPlayers: 2, maxPlayers: 4, playTime: 60, baseVerified: true,
+    minPlayers: 2, maxPlayers: 4, playTime: 60, baseVerified: true, sourceType: 'boardgame',
   };
 }
 
@@ -112,11 +112,11 @@ describe('deterministic discovery', () => {
     const owned = [game(940001)];
     const pool = [owned[0], game(280885), game(940002), game(940002),
       { ...game(940003), baseVerified: false }, { ...game(940004), baseVerified: undefined },
-      { ...game(940005), tags: null }, game(940006, []), game(940007, ['Alpha'], [])];
+      { ...game(940005), tags: null }, game(940006, []), game(940007, ['Alpha'], []), { ...game(940008), sourceType: 'boardgameexpansion' }, { ...game(940009), sourceType: undefined }];
     const result = rankRecommendations(owned, pool, {}, []);
-    expect(result.pool).toBe(9);
+    expect(result.pool).toBe(11);
     expect(result.eligible).toBe(1);
-    expect(result.excluded).toMatchObject({ owned: 1, expansion: 1, duplicate: 1, unverified: 2, incomplete: 3 });
+    expect(result.excluded).toMatchObject({ owned: 1, expansion: 2, duplicate: 1, unverified: 3, incomplete: 3 });
     expect(result.recommendations.map((entry) => entry.game.id)).toEqual([940002]);
   });
 

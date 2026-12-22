@@ -9,6 +9,7 @@ describe("official discovery metadata snapshot", () => {
     for(const g of snapshot.games) {
       expect(Number.isSafeInteger(g.id)&&g.id>0&&g.id!==280885).toBe(true);
       expect(g.baseVerified).toBe(true);
+      expect(g.sourceType).toBe("boardgame");
       expect(g.tags.categories.length).toBeGreaterThan(0);
       expect(g.tags.mechanics.length).toBeGreaterThan(0);
       expect(g.title.length).toBeGreaterThan(0);

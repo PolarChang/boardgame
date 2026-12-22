@@ -12,6 +12,7 @@ import { buyFit } from '@/lib/analyzer-buy-comparison';
 export type ProfileGame = AnalyzerGame & {
   weight?: number;
   baseVerified?: boolean;
+  sourceType?: 'boardgame' | 'boardgameexpansion';
 };
 
 export type PreferenceGroup = 'categories' | 'mechanics' | 'styles';
@@ -129,7 +130,7 @@ export function facetKey(facet: { group: string; label: string }): string {
 export function enrichOwnedGames(owned: AnalyzerGame[], snapshot: ProfileGame[]): ProfileGame[] {
   const metadata = new Map<number, ProfileGame>();
   for (const game of snapshot) {
-    if (game.baseVerified === true && validId(game.id) && game.id !== 280885 && !metadata.has(game.id)) {
+    if (game.baseVerified === true && game.sourceType === 'boardgame' && validId(game.id) && game.id !== 280885 && !metadata.has(game.id)) {
       metadata.set(game.id, game);
     }
   }
@@ -342,9 +343,9 @@ export function rankRecommendations(
   const ranked: Array<{ item: ProfileRecommendation; explicitMatch: boolean; score: number }> = [];
   let eligible = 0;
   for (const game of pool) {
-    if (game.id === 280885) { excluded.expansion++; continue; }
+    if (game.id === 280885 || game.sourceType === 'boardgameexpansion') { excluded.expansion++; continue; }
     if (ownedIds.has(game.id)) { excluded.owned++; continue; }
-    if (!validId(game.id) || game.baseVerified !== true) { excluded.unverified++; continue; }
+    if (!validId(game.id) || game.baseVerified !== true || game.sourceType !== 'boardgame') { excluded.unverified++; continue; }
     if (!completeTags(game) || !game.tags || !metadataText(game.english)) { excluded.incomplete++; continue; }
     if (seen.has(game.id)) { excluded.duplicate++; continue; }
     seen.add(game.id);
@@ -373,6 +374,7 @@ export function rankRecommendations(
       }
     }
     if (veto) { excluded.disliked++; continue; }
+    // Eligibility means passed verified base/ownership/constraints/explicit veto, even if no positive reason.
     eligible++;
     let score = 0;
     for (const group of tagGroups) {
@@ -395,7 +397,7 @@ export function rankRecommendations(
           contribution += frequent.owned / profile.total;
         }
       }
-      score += contribution / labels.length;
+      if (labels.length) score += contribution / labels.length;
     }
     if (!reasons.length) { excluded.noReason++; continue; }
     const explicitMatch = explicitCount > 0;

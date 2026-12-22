@@ -89,7 +89,7 @@ def fetch_batch(ids, token):
         if not cats or not mechanics:
             continue
         game = {"id": i, "title": title.get("value"), "english": title.get("value"),
-                "tags": {"categories": cats, "mechanics": mechanics}, "baseVerified": True}
+                "tags": {"categories": cats, "mechanics": mechanics}, "baseVerified": True, "sourceType": item.get("type")}
         for key, field in (("minPlayers", "minplayers"), ("maxPlayers", "maxplayers"), ("playTime", "maxplaytime")):
             v = value(field)
             if v is not None:

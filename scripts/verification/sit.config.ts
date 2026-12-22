@@ -18,7 +18,8 @@ export default defineConfig({
   forbidOnly: true,
   timeout: 45000,
   expect: { timeout: 10000 },
-  globalTimeout: 180000,
+  // 92 browser journeys: preserve each 45s test limit; allow setup and the expanded suite time.
+  globalTimeout: 240000,
   outputDir: "../../tmp/verification/sit-results",
   reporter: [
     ["list"],
