@@ -34,9 +34,11 @@ test("reader separates FAQ selections from the total and flags missing sources",
   first.fields.來源 = "";
   await page.route("**/games/bgg-281442/editorial?public=1", route => route.fulfill({json:{version:"fixture",document}}));
   await page.goto("/knowledge/bgg-281442/reader");
-  await expect(page.getByText(/FAQ 8 · 合計 23 條/)).toBeVisible();
+  // FAQ-009 was explicitly added in b8ef584: the 15 rules and original 8 FAQ now render as 24, without double-counting the review selection.
+  await expect(page.getByText(/FAQ 9 · 合計 24 條/)).toBeVisible();
   await expect(page.getByText(/精選自上述 FAQ/)).toBeAttached();
   await page.getByRole("button",{ name:"展開全部章節" }).click();
   await expect(page.getByText(/未核對 · 缺少/).first()).toBeAttached();
+  await expect(page.getByText("完成黑色實驗卡，是任選一個元素欄插入嗎？", {exact:true}).first()).toBeAttached();
 });
 
