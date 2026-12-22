@@ -39,6 +39,7 @@ export default defineConfig({
       name: "mobile",
       testMatch: [
         "flows.e2e.ts",
+        "analyzer-profile.e2e.ts",
         "collection-return.e2e.ts",
         "collection-high-priority.e2e.ts",
         "inline-rule-visuals.e2e.ts",

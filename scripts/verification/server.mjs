@@ -51,6 +51,12 @@ for (const path of ["src/app/page.tsx", "src/app/games/[id]/page.tsx", "src/app/
   await writeFile(file, nextPage);
 }
 await writeFile(join(snapshot, "src/lib/verification-data.ts"), `export async function getCollectionGames() { return ${JSON.stringify(games)}; }\nexport async function getPicks() { return ${JSON.stringify(picksData)}; }`);
+// Analyzer coverage uses the tracked public catalogue snapshot, not a live collection.
+const analyzerPage = join(snapshot, "src/app/analyzer/page.tsx");
+const analyzerSource = await readFile(analyzerPage, "utf8");
+const analyzerImport = 'import { getCollectionGames } from "@/lib/collection-games";';
+if (!analyzerSource.includes(analyzerImport)) throw new Error("Analyzer collection adapter changed");
+await writeFile(analyzerPage, analyzerSource.replace(analyzerImport, "async function getCollectionGames(): Promise<import('@/lib/types').NotionGame[]> { return []; }"));
 // Avoid font downloads; retain the real layout, navigation and CSS. Not a typography test.
 let layout = await readFile(join(snapshot, "src/app/layout.tsx"), "utf8");
 layout = layout.replace(/^import .* from "next\/font\/google";\r?\n/m, "");

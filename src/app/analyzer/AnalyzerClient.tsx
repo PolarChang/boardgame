@@ -3,6 +3,7 @@
 import Image from "next/image";
 import AnalyzerPlaystyles from "./AnalyzerPlaystyles";
 import AnalyzerBuyComparison from "./AnalyzerBuyComparison";
+import AnalyzerProfile from "./AnalyzerProfile";
 import { eligibleStyleGames, playstyles, styleMembership } from "@/lib/analyzer-playstyles";
 import { analyzerBggLabel } from "@/lib/analyzer-labels";
 
@@ -67,22 +68,31 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, new
   }
   return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
     <header className={card}>
-      <p className="text-sm font-bold text-brass">桌遊拾間 · 館藏與偏好</p>
-      <h1 className="my-2 text-3xl font-bold sm:text-4xl">我們喜歡怎樣的桌遊？</h1>
-      <p className="max-w-3xl">館藏告訴我們買了什麼，評分才用來看偏好。兩者分開，不把買得多的類型當作最喜歡。</p>
-      <p className="mt-4 font-semibold">{games.length} 款已擁有本體 · BGG 標籤涵蓋 {known} 款 · 已評 {rated} 款</p>
-      <p className="mt-1 text-sm">BGG 基礎快照：{snapshotDate}；新入庫標籤另補。{missingTags > 0 && `另有 ${missingTags} 款尚未取得 BGG 標籤。`} 一款可有多個標籤；例如單人標籤只代表支援單人。</p>
-      {usingSnapshot && <p className="mt-2 rounded border border-brass/40 px-3 py-2 text-sm" role="status">即時館藏沒有可用資料，目前顯示同日擷取的公開館藏快照；新增或移除的遊戲可能尚未反映。</p>}
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <span>分類來源：BoardGameGeek</span>
-        <a href="https://boardgamegeek.com/" className="inline-flex max-w-full rounded bg-white p-1.5">
-          <Image src="/powered-by-bgg.png" width={200} height={59} alt="Powered by BGG" unoptimized className="h-auto max-w-full" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-brass">桌遊拾間 · 館藏與偏好</p>
+          <h1 className="mt-1 text-2xl font-bold sm:text-3xl">我們喜歡怎樣的桌遊？</h1>
+          <p className="mt-2 text-sm text-ink-muted">館藏來源 {games.length} 筆 · BGG 標籤涵蓋 {known} 筆 · 已評 {rated} 款</p>
+        </div>
+        <a href="https://boardgamegeek.com/" className="inline-flex max-w-full rounded bg-white p-1.5" aria-label="分類來源：Powered by BGG">
+          <Image src="/powered-by-bgg.png" width={160} height={47} alt="Powered by BGG" unoptimized className="h-auto max-w-full" />
         </a>
       </div>
-      <a href="/" className="mt-2 inline-flex items-center underline">回到找遊戲</a>
-      <a href="#custom-playstyles" className="ml-4 mt-2 inline-flex min-h-11 items-center font-semibold underline">依自訂玩法找桌遊</a>
-      <a href="#buy-comparison" className="ml-4 mt-2 inline-flex min-h-11 items-center font-semibold underline">買前比較</a>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+        <a href="#profile-discovery" className="inline-flex min-h-11 items-center rounded-md bg-brass/15 px-3 underline">查看未購入推薦</a>
+        <a href="/" className="inline-flex min-h-11 items-center underline">回到找遊戲</a>
+        <a href="#custom-playstyles" className="inline-flex min-h-11 items-center underline">依自訂玩法找桌遊</a>
+        <a href="#buy-comparison" className="inline-flex min-h-11 items-center underline">買前比較</a>
+      </div>
+      {usingSnapshot && <p className="mt-2 rounded border border-brass/40 px-3 py-2 text-sm" role="status">即時館藏暫不可用，正在使用公開館藏快照；新增或移除可能尚未反映。</p>}
+      <details className="mt-1 text-sm text-ink-muted">
+        <summary className="cursor-pointer">館藏與分類來源</summary>
+        <p>館藏告訴我們買了什麼，評分才用來看偏好。兩者分開，不把買得多的類型當作最喜歡。</p>
+        <p>BGG 基礎快照：{snapshotDate}；新入庫標籤另補。{missingTags > 0 && `另有 ${missingTags} 款尚未取得 BGG 標籤。`} 一款可有多個標籤；例如單人標籤只代表支援單人。分析表會排除已知誤列擴充。</p>
+        <p>分類來源：BoardGameGeek</p>
+      </details>
     </header>
+    <AnalyzerProfile games={games} ratings={ratings} usingSnapshot={usingSnapshot} ready={ready} />
     <div className="grid gap-4 sm:grid-cols-2">
       {(["categories","mechanics"] as const).map(key=><section key={key} className={card}>
         <h2 className="text-xl font-bold">{groups[key]}</h2>
