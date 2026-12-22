@@ -72,7 +72,7 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, new
         <div className="min-w-0">
           <p className="text-xs font-medium text-brass">桌遊拾間 · 館藏</p>
           <h1 className="mt-1 text-2xl font-bold sm:text-3xl">桌遊喜好分析</h1>
-          <p className="mt-2 text-sm text-ink-muted">館藏 {games.length} 筆 · BGG {known} 筆 · 評分 {rated} 款</p>
+          <p className="mt-2 text-sm text-ink-muted">了解自己的桌遊喜好，找找下一款想入手的遊戲。</p>
         </div>
         <a href="https://boardgamegeek.com/" className="inline-flex max-w-full rounded bg-white p-1.5" aria-label="分類來源：Powered by BGG">
           <Image src="/powered-by-bgg.png" width={128} height={38} alt="Powered by BGG" unoptimized className="h-auto max-w-full" />
@@ -84,11 +84,12 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, new
         <a href="#custom-playstyles" className="inline-flex min-h-10 items-center underline">依自訂玩法找桌遊</a>
         <a href="#buy-comparison" className="inline-flex min-h-10 items-center underline">買前比較</a>
       </div>
-      {usingSnapshot && <p className="mt-2 rounded border border-brass/40 px-3 py-2 text-sm" role="status">館藏暫用備援快照，可能尚未更新。</p>}
+      {usingSnapshot && <p className="mt-2 rounded border border-brass/40 px-3 py-2 text-sm" role="status">暫時顯示上次的收藏清單，可能還沒更新。</p>}
       <details className="mt-1 text-sm text-ink-muted">
-        <summary className="cursor-pointer">館藏與分類來源</summary>
+        <summary className="cursor-pointer">收藏資料從哪裡來？</summary>
+        <p>收藏共 {games.length} 筆，{known} 筆已有 BGG 分類，你已評分 {rated} 款。</p>
         <p>館藏告訴我們買了什麼，評分才用來看偏好。兩者分開，不把買得多的類型當作最喜歡。</p>
-        <p>BGG 基礎快照：{snapshotDate}；新入庫標籤另補。{missingTags > 0 && `另有 ${missingTags} 款尚未取得 BGG 標籤。`} 一款可有多個標籤；例如單人標籤只代表支援單人。分析表會排除已知誤列擴充。</p>
+        <p>BGG 分類資料更新日期：{snapshotDate}；新購入的遊戲會另查分類。{missingTags > 0 && `另有 ${missingTags} 款尚未取得 BGG 標籤。`} 一款可有多個標籤；例如單人標籤只代表支援單人。分析表會排除已知誤列擴充。</p>
         <p>分類來源：BoardGameGeek</p>
       </details>
     </header>
