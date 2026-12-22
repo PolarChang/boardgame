@@ -40,11 +40,11 @@ export default function AnalyzerPlaystyles({ games, newIds, onCompare }: { games
       {list.slice(0,limit).map(g=>{
         const evidence=getStyleAudit(g.id);
         return <li key={g.id} className="min-w-0 break-words py-2">
-          {status==="unknown" ? <p className="py-1">{g.title}{g.title!==g.english && <span lang="en" className="ml-2 text-sm">{g.english}</span>}</p> :
+          {!evidence?.note || !evidence.sources.length ? <p className="py-1">{g.title}{g.title!==g.english && <span lang="en" className="ml-2 text-sm">{g.english}</span>}</p> :
             <details>
               <summary className="min-h-11 cursor-pointer py-3 font-medium">{g.title}{g.title!==g.english && <span lang="en" className="ml-2 text-sm font-normal">{g.english}</span>}</summary>
-              <p className="mb-2 text-sm">{evidence?.note}</p>
-              <div className="flex flex-wrap gap-x-4 text-sm">{evidence?.sources.map((url,i)=><a key={url} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">查核來源 {i+1}</a>)}</div>
+              <p className="mb-2 text-sm">{evidence.note}</p>
+              <div className="flex flex-wrap gap-x-4 text-sm">{evidence.sources.map((url,i)=><a key={url} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">查核來源 {i+1}</a>)}</div>
             </details>}
         </li>;
       })}
