@@ -56,8 +56,8 @@ function constraintValue(text: string) {
   return /^[1-9]\d*$/.test(normalized) && positiveInteger(value) ? value : null;
 }
 
-const fieldClass = "w-full min-w-0 max-w-full rounded-lg border border-current/25 bg-transparent px-3 py-2 text-base";
-const buttonClass = "rounded-lg border border-current/30 px-4 py-2 text-sm font-semibold disabled:opacity-50";
+const fieldClass = "min-h-11 w-full min-w-0 max-w-full rounded-md border border-grid-line bg-parchment-light px-3 py-2 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass";
+const buttonClass = "min-h-11 rounded-md border border-grid-line bg-parchment-light px-4 py-2 text-sm font-semibold text-ink hover:border-brass focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass disabled:opacity-50";
 
 export function AnalyzerBuyComparison({ games, ratings }: Props) {
   const uid = useId();
@@ -139,8 +139,8 @@ export function AnalyzerBuyComparison({ games, ratings }: Props) {
     }
   }
 
-  return <details className="min-w-0 max-w-full rounded-2xl border border-current/15 p-4 [overflow-wrap:anywhere] sm:p-6">
-    <summary className="cursor-pointer min-h-11 text-lg font-semibold"><h2 className="inline">買前比較</h2></summary>
+  return <details id="buy-comparison" className="scroll-mt-24 min-w-0 max-w-full rounded-xl border border-grid-line bg-parchment-light p-4 [overflow-wrap:anywhere] sm:p-6">
+    <summary className="cursor-pointer min-h-11 text-xl font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"><h2 className="inline">買前比較</h2></summary>
     <div className="mt-4 min-w-0 space-y-5">
       <p className="text-sm">核對基本遊戲與館藏的共同特色。名稱搜尋只查目前載入的館藏，非館藏遊戲須提供確切的 BGG ID。比較條件只在本次使用。非館藏以 BGG 最長時間為準；館藏採入庫時的遊玩時間，未記錄則未知。</p>
       <form onSubmit={lookup} className="space-y-3">
@@ -157,11 +157,11 @@ export function AnalyzerBuyComparison({ games, ratings }: Props) {
           <span>{mode === "id" ? "確切的 BGG ID" : "中文或英文遊戲名稱"}</span>
           <input className={fieldClass} inputMode={mode === "id" ? "numeric" : "text"} value={query} onChange={event => { resetLookup(); setQuery(event.target.value); }} autoComplete="off" required />
         </label>
-        <button className={buttonClass} type="submit" disabled={busy || !query.trim()}>{busy ? "查詢中…" : "查找遊戲"}</button>
+        <button className="min-h-11 rounded-md border border-ink bg-ink px-4 py-2 text-sm font-semibold text-parchment-light hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass disabled:opacity-50" type="submit" disabled={busy || !query.trim()}>{busy ? "查詢中…" : "查找遊戲"}</button>
       </form>
       <p role="status" className="text-sm">{message}</p>
       {choices.length > 0 && <ul className="max-h-96 space-y-3 overflow-y-auto">
-        {choices.map(game => <li key={game.id} className="min-w-0 space-y-2 rounded-xl border border-current/15 p-3">
+        {choices.map(game => <li key={game.id} className="min-w-0 space-y-2 border-t border-grid-line pt-3">
           <GameName game={game} />
           <p className="text-sm">{ownedIds.has(game.id) ? "已在館藏中" : "未在目前館藏中"}</p>
           <Metadata game={game} />
@@ -227,7 +227,7 @@ export function AnalyzerBuyComparison({ games, ratings }: Props) {
             <p className="text-sm">依 BGG 分類與機制的交集占聯集比例排序，同分時優先顯示雙方都已確認的共同玩法較多者。設計師、美術與個人評分僅供參考。未評分不計為零。</p>
             {!result.matches.length && <p>目前沒有可確認共同特色且符合條件的館藏。資料未知不代表沒有共同特色。</p>}
             <ol className="space-y-3">
-              {result.matches.map((match, index) => <li key={match.game.id} className="min-w-0 space-y-2 rounded-xl border border-current/15 p-3">
+              {result.matches.map((match, index) => <li key={match.game.id} className="min-w-0 space-y-2 border-t border-grid-line pt-3">
                 <h4>{index + 1}. <GameName game={match.game} /></h4>
                 <Metadata game={match.game} />
                 <p className="text-sm">BGG 標籤重疊：{match.jaccard === null ? "未知" : `${Math.round(match.jaccard * 1000) / 10}%`}</p>

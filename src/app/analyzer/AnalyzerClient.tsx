@@ -81,6 +81,7 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, new
       </div>
       <a href="/" className="mt-2 inline-flex items-center underline">回到找遊戲</a>
       <a href="#custom-playstyles" className="ml-4 mt-2 inline-flex min-h-11 items-center font-semibold underline">依自訂玩法找桌遊</a>
+      <a href="#buy-comparison" className="ml-4 mt-2 inline-flex min-h-11 items-center font-semibold underline">買前比較</a>
     </header>
     <div className="grid gap-4 sm:grid-cols-2">
       {(["categories","mechanics"] as const).map(key=><section key={key} className={card}>
