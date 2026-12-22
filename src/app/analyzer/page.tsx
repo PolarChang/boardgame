@@ -8,8 +8,8 @@ import AnalyzerClient from "./AnalyzerClient";
 export const metadata = { title: "館藏分析" };
 export const revalidate = 60;
 const tags: Partial<Record<number, AnalyzerTags>> = snapshot.games;
-function displayGame(game: { bggId: number; name: string; chineseName?: string }): AnalyzerGame {
-  return { id: game.bggId, title: game.chineseName || game.name, english: game.name, tags: tags[game.bggId] ?? null };
+function displayGame(game: { bggId: number; name: string; chineseName?: string; minPlayers?: number; maxPlayers?: number; playTime?: number; designer?: string }): AnalyzerGame {
+  return { id: game.bggId, title: game.chineseName || game.name, english: game.name, tags: tags[game.bggId] ?? null, minPlayers: game.minPlayers, maxPlayers: game.maxPlayers, playTime: game.playTime, designer: game.designer };
 }
 export default async function AnalyzerPage() {
   const owned = new Map<number, AnalyzerGame>();

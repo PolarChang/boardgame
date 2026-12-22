@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import AnalyzerPlaystyles from "./AnalyzerPlaystyles";
+import AnalyzerBuyComparison from "./AnalyzerBuyComparison";
 import { eligibleStyleGames, playstyles, styleMembership } from "@/lib/analyzer-playstyles";
 import { analyzerBggLabel } from "@/lib/analyzer-labels";
 
@@ -93,6 +94,7 @@ export default function AnalyzerClient({ games, snapshotDate, usingSnapshot, new
       </section>)}
     </div>
     <AnalyzerPlaystyles games={styleGames} newIds={newIds} onCompare={name=>{setGroup("custom");setLabel(name);}} />
+    <AnalyzerBuyComparison games={styleGames} ratings={ratings} />
     <section className={card}>
       <h2 id="rating-preference" className="scroll-mt-24 text-xl font-bold">我們的評分偏好</h2>
       <p className="my-2 text-sm">比較已評分的「有這個標籤」與「確認沒有」兩組，兩邊各至少 5 款才顯示平均差。這是觀察，不是因果。</p>

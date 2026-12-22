@@ -11,7 +11,7 @@ export function bggBatches(ids: number[]): number[][] {
   return [0, 20, 40].map(offset => sorted.slice(offset, offset + BGG_BATCH)).filter(b => b.length);
 }
 
-async function readBggBody(response: Response): Promise<string> {
+export async function readBggBody(response: Response): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Empty BGG response");
   const decoder = new TextDecoder();

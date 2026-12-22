@@ -1,5 +1,5 @@
 export type AnalyzerTags = { categories: string[]; mechanics: string[] };
-export type AnalyzerGame = { id: number; title: string; english: string; tags: AnalyzerTags | null };
+export type AnalyzerGame = { id: number; title: string; english: string; tags: AnalyzerTags | null; minPlayers?: number; maxPlayers?: number; playTime?: number; designer?: string; artist?: string };
 export type RatingMap = Record<string, number>;
 export type Membership = "yes" | "no" | "unknown";
 export const RATING_KEY = "boardgame-collection-analyzer:v1";
