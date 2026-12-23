@@ -135,18 +135,36 @@ export default function AnalyzerClient({ games: supplied, snapshotDate, usingSna
     try {
       if (file.size > MAX_BACKUP_BYTES) throw new Error();
       const backup = parseAnalyzerBackup(await file.text(), profile.facets, ids);
-      const merged = { ...ratings, ...backup.ratings };
+      const beforeRatings = window.localStorage.getItem(RATING_KEY);
+      if (beforeRatings !== ratingRaw.current) { setMessage('評分已在其他分頁變更，請重新整理後再匯入。'); return; }
+      let currentRatings: RatingMap = {};
+      if (beforeRatings !== null) {
+        try { currentRatings = parseRatingBackup(beforeRatings); }
+        catch { /* A valid backup can repair corrupt local ratings. */ }
+      }
+      const merged = { ...currentRatings, ...backup.ratings };
       const encodedRatings = ratingJSON(merged);
       parseRatingBackup(encodedRatings);
-      if (window.localStorage.getItem(RATING_KEY) !== ratingRaw.current) { setMessage('評分已在其他分頁變更，請重新整理後再匯入。'); return; }
       if (backup.version === 1) {
         if (persist(merged, '已匯入評分，分析已更新。')) { setSelectedId(null); setChoice(''); }
         return;
       }
-      if (window.localStorage.getItem(FEEDBACK_KEY) !== feedbackRaw.current) { setMessage('回饋已在其他分頁變更，請重新整理後再匯入。'); return; }
-      if (!window.confirm('新版備份會合併評分，同款以檔案為準，並以檔案取代指定喜好與本機回饋。確定匯入？')) return;
+      const beforePreferences = window.localStorage.getItem(PREFERENCE_STORAGE_KEY);
+      const beforeFeedback = window.localStorage.getItem(FEEDBACK_KEY);
+      if (beforeFeedback !== feedbackRaw.current) { setMessage('回饋已在其他分頁變更，請重新整理後再匯入。'); return; }
+      const encodedPreferences = JSON.stringify(backup.preferences);
       const encodedFeedback = JSON.stringify(backup.feedback);
-      writeAnalyzerStorage(window.localStorage, [[RATING_KEY, encodedRatings], [PREFERENCE_STORAGE_KEY, JSON.stringify(backup.preferences)], [FEEDBACK_KEY, encodedFeedback]]);
+      if (!window.confirm('新版備份會合併評分，同款以檔案為準，並以檔案取代指定喜好與本機回饋。確定匯入？')) return;
+      // Let storage updates queued while the native dialog was open reach this tab.
+      await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+      const currentRatingRaw = window.localStorage.getItem(RATING_KEY);
+      const currentPreferenceRaw = window.localStorage.getItem(PREFERENCE_STORAGE_KEY);
+      const currentFeedbackRaw = window.localStorage.getItem(FEEDBACK_KEY);
+      if (currentRatingRaw !== beforeRatings || currentPreferenceRaw !== beforePreferences || currentFeedbackRaw !== beforeFeedback) {
+        setMessage('確認匯入期間，其他分頁已更新本機資料。已取消匯入，請重新整理後再試。');
+        return;
+      }
+      writeAnalyzerStorage(window.localStorage, [[RATING_KEY, encodedRatings], [PREFERENCE_STORAGE_KEY, encodedPreferences], [FEEDBACK_KEY, encodedFeedback]]);
       ratingRaw.current = encodedRatings; feedbackRaw.current = encodedFeedback;
       setRatings(merged); setFeedback(backup.feedback); setCorrupt(false); setFeedbackCorrupt(false); setFeedbackError(''); setNotice(''); setUndo(null); setRevision(value => value + 1); setSelectedId(null); setChoice('');
       setMessage('已匯入評分、指定喜好和本機回饋，分析已更新。');

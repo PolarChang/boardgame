@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import snapshot from "../../src/lib/analyzer-discovery-snapshot.json";
 import collection from "../../src/lib/analyzer-public-catalogue.json";
+import { RATING_KEY } from '../../src/lib/collection-analyzer';
+import { PREFERENCE_STORAGE_KEY } from '../../src/lib/analyzer-profile';
+import { FEEDBACK_KEY } from '../../src/lib/analyzer-report';
 
 test("personal profile and unowned recommendations load, respond to preferences and constraints, and keep legacy tools", async ({page}) => {
   const writes:string[]=[];
@@ -224,6 +227,85 @@ test('BOARD-38 legacy imports preserve feedback and full backups restore all loc
   await expect(page.getByText('備份無法讀取，原有評分未變更。')).toBeVisible();
   await expect(page.getByRole('button', { name: /想買 1 款 · 跳過 0 款/ })).toBeVisible();
 });
+
+for (const change of ['wish', 'rating', 'preference'] as const) {
+  test(`BOARD-38 cancels v2 import when another tab changes ${change} during confirmation`, async ({ page, context }) => {
+    const writes: string[] = [];
+    context.on('request', request => {
+      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())) writes.push(request.url());
+    });
+    const other = await context.newPage();
+    await Promise.all([page.goto('/analyzer'), other.goto('/analyzer')]);
+    const upload = page.getByLabel('匯入評分備份');
+    await expect(upload).toBeEnabled();
+    await expect(other.getByLabel('匯入評分備份')).toBeEnabled();
+    const keys = [RATING_KEY, PREFERENCE_STORAGE_KEY, FEEDBACK_KEY];
+    const readRaw = () => other.evaluate(names => names.map(name => localStorage.getItem(name)), keys);
+    const initial = await readRaw();
+    expect(initial).toEqual([null, null, null]);
+    const id = collection.find(game => game.bggId !== 280885)!.bggId;
+    const backup = { version: 2, ratings: { [id]: 3 }, preferences: { version: 1, preferences: [] }, feedback: { version: 1, games: {}, quiz: [] } };
+    const card = other.locator('#discover article').filter({ has: other.locator('a[href$="/434367"]') });
+    const editor = other.locator('#profile-preference-editor');
+    const rating = other.locator('#rating-tools');
+    if (change === 'wish') {
+      await expect(card.getByRole('button', { name: '加入想買清單' })).toBeVisible();
+    } else if (change === 'rating') {
+      await rating.getByLabel('選擇遊戲').selectOption(String(id));
+      await rating.getByRole('spinbutton', { name: '評分', exact: true }).fill('9');
+    } else {
+      await editor.locator('summary').click();
+      await editor.getByLabel('偏好類別').selectOption('mechanics');
+      await editor.getByLabel('收藏中的項目').selectOption('Cooperative Game');
+    }
+    const [afterEdit] = await Promise.all([
+      page.waitForEvent('dialog').then(async dialog => {
+        try {
+          expect(dialog.type()).toBe('confirm');
+          expect(dialog.message()).toBe('新版備份會合併評分，同款以檔案為準，並以檔案取代指定喜好與本機回饋。確定匯入？');
+          if (change === 'wish') {
+            await card.getByRole('button', { name: '加入想買清單' }).click();
+            await expect(card.getByRole('button', { name: '已在想買清單' })).toBeVisible();
+          } else if (change === 'rating') {
+            await rating.getByRole('button', { name: '儲存評分', exact: true }).click();
+            await expect(rating.getByRole('status')).toHaveText('已儲存評分，分析已更新。');
+          } else {
+            await editor.getByRole('button', { name: '喜歡', exact: true }).click();
+            await expect(editor.getByRole('status')).toHaveText('目前設定 1 項');
+          }
+          const raw = await readRaw();
+          const changedIndex = change === 'rating' ? 0 : change === 'preference' ? 1 : 2;
+          expect(raw.map((value, index) => value !== initial[index])).toEqual(keys.map((_, index) => index === changedIndex));
+          if (change === 'wish') expect(JSON.parse(raw[2]!).games['434367']).toEqual({ wish: true });
+          if (change === 'rating') expect(JSON.parse(raw[0]!).ratings[id]).toBe(9);
+          if (change === 'preference') expect(JSON.parse(raw[1]!).preferences).toEqual([{ group: 'mechanics', label: 'Cooperative Game', value: 'like' }]);
+          return raw;
+        } finally {
+          await dialog.accept();
+        }
+      }),
+      upload.setInputFiles({ name: 'race-v2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) }),
+    ]);
+    await expect(page.locator('#rating-tools').getByRole('status')).toHaveText('確認匯入期間，其他分頁已更新本機資料。已取消匯入，請重新整理後再試。');
+    await expect(page.getByText('已匯入評分、指定喜好和本機回饋，分析已更新。', { exact: true })).toHaveCount(0);
+    expect(await page.evaluate(names => names.map(name => localStorage.getItem(name)), keys)).toEqual(afterEdit);
+    expect(await readRaw()).toEqual(afterEdit);
+    await other.reload();
+    await expect(other.getByLabel('匯入評分備份')).toBeEnabled();
+    if (change === 'wish') {
+      await expect(card.getByRole('button', { name: '已在想買清單' })).toBeVisible();
+    } else if (change === 'rating') {
+      await rating.getByLabel('選擇遊戲').selectOption(String(id));
+      await expect(rating.getByRole('spinbutton', { name: '評分', exact: true })).toHaveValue('9');
+    } else {
+      await editor.locator('summary').click();
+      await expect(editor.getByRole('status')).toHaveText('目前設定 1 項');
+      await expect(editor.getByRole('button', { name: /移除BGG 機制 · 合作遊戲/ })).toBeVisible();
+    }
+    expect(await readRaw()).toEqual(afterEdit);
+    expect(writes).toEqual([]);
+  });
+}
 
 for (const width of [1440, 390, 320]) {
   test(`BOARD-38 report and discovery fit ${width}px with keyboard navigation`, async ({ page }) => {
