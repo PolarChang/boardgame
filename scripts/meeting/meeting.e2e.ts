@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import dotenv from "dotenv";
 
 function registrationRow(page: Page, name: string) {
-  return page.locator(".roster-player").filter({ has: page.locator("strong").getByText(name, { exact: true }) });
+  return page.locator(".roster-player").filter({ has: page.getByLabel(name + "的操作", { exact: true }) });
 }
 
 async function openRegistrationActions(page: Page, name: string) {
@@ -123,6 +123,22 @@ test("collection login manages an event, invitation signs up, player management 
   await expect(playerPage.getByRole("heading", { name: title, exact: true })).toBeVisible();
   await expect(playerPage.locator('form[data-action="registration"]')).toBeVisible();
   await expect(playerPage.getByText("團務工具", { exact: true })).toHaveCount(0);
+  if (!production) {
+    const expectNoInviteControls = async (visitor: Page) => {
+      await expect(visitor.locator("#inviteOutput")).toHaveCount(0);
+      await expect(visitor.locator("#copyInvite")).toHaveCount(0);
+    };
+    await expectNoInviteControls(playerPage);
+    const anonymous = await browser.newContext({ viewport: info.project.use.viewport });
+    try {
+      const anonymousPage = await anonymous.newPage();
+      await anonymousPage.goto(`${origin}/meet/index.html`);
+      await expect(anonymousPage.getByRole("heading", { name: "進入受邀場次", exact: true })).toBeVisible();
+      await expectNoInviteControls(anonymousPage);
+    } finally {
+      await anonymous.close();
+    }
+  }
   const before = await (await player.request.get(`${origin}/api/meet`)).json();
   for (const action of ["create", "invite", "backup", "stop"]) {
     const response = await player.request.post(`${origin}/api/meet`, { data: { action, event: before.events.find((e: any) => e.title === title).id } });
@@ -194,7 +210,7 @@ test("collection login manages an event, invitation signs up, player management 
     await page.getByRole("button", { name: "更新名單", exact: true }).click();
     await openRegistrationActions(page, "驗收同行");
     await page.getByRole("button", { name: "駁回變更", exact: true }).click();
-    await expect(page.getByRole("status")).toHaveText("已更新同行申請");
+    await expect(page.locator("#msg")).toHaveText("已更新同行申請");
     await playerPage.reload();
     const myRegistration = playerPage.locator("#my-registration");
     await expect(myRegistration.getByText("變更申請未通過")).toBeVisible();
@@ -281,8 +297,45 @@ test("collection login manages an event, invitation signs up, player management 
     await inviteForm.getByLabel("受邀玩家暱稱", { exact: true }).fill(inviteName);
     await inviteForm.getByRole("button", { name: "產生個人邀請連結" }).click();
     const inviteOutput = page.getByLabel("新邀請連結");
-    await expect(inviteOutput).toBeVisible();
-    const oldLink = await inviteOutput.inputValue();
+    const copyInvite = page.locator("#copyInvite");
+    const expectInviteControls = async () => {
+      await expect(inviteOutput).toBeVisible();
+      await expect(inviteOutput.locator("xpath=ancestor::details")).toHaveCount(2);
+      await expect(inviteOutput.locator("xpath=ancestor::details[@open]")).toHaveCount(2);
+      await expect(copyInvite).toBeVisible();
+      await expect(copyInvite).toBeEnabled();
+      const link = await inviteOutput.inputValue();
+      expect(URL.canParse(link)).toBe(true);
+      const url = new URL(link);
+      expect(url.origin === origin).toBe(true);
+      expect(url.pathname === "/meet/index.html").toBe(true);
+      const invite = new URLSearchParams(url.hash.slice(1)).get("invite");
+      expect(/^[a-f0-9]{64}$/.test(invite ?? "")).toBe(true);
+      return link;
+    };
+    const oldLink = await expectInviteControls();
+    const clipboardPermission = await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin })
+      .then(() => true, () => false);
+    await page.bringToFront();
+    await copyInvite.click();
+    const copyStatus = page.locator("#msg");
+    await expect(copyStatus).toHaveText(/^(邀請連結已複製|請手動複製已選取的連結)$/);
+    if (await copyStatus.textContent() === "邀請連結已複製" && clipboardPermission) {
+      const clipboardMatches = await inviteOutput.evaluate(async (element: HTMLTextAreaElement) => {
+        try {
+          return (await navigator.clipboard.readText()) === element.value;
+        } catch {
+          return null;
+        }
+      });
+      if (clipboardMatches === null) {
+        console.log("NOT_RUN: clipboard read unavailable");
+      } else {
+        expect(clipboardMatches).toBe(true);
+      }
+    } else {
+      console.log("NOT_RUN: clipboard permission unavailable or manual copy fallback");
+    }
     page.once("dialog", dialog => dialog.accept());
     await page.locator(".row").filter({ hasText: inviteName }).getByRole("button", { name: "刪除邀請" }).click();
     await expect(page.getByText("邀請已刪除", { exact: true })).toBeVisible();
@@ -290,11 +343,20 @@ test("collection login manages an event, invitation signs up, player management 
     expect((await player.request.post(`${origin}/api/meet`, {
       data: { action: "login", key: token },
     })).status()).toBe(401);
+    for (const title of ["團務工具", "邀請與會員管理"]) {
+      const summary = page.locator("summary").getByText(title, { exact: true });
+      const fold = page.locator(`details:has(> summary:text-is("${title}"))`);
+      if (!(await fold.evaluate((element: HTMLDetailsElement) => element.open))) {
+        await fold.locator(":scope > summary").click();
+      }
+    }
     await page.getByText("已刪除的邀請", { exact: true }).click();
     page.once("dialog", dialog => dialog.accept());
     await page.locator(".row").filter({ hasText: inviteName }).getByRole("button", { name: "恢復並產生新連結" }).click();
-    await expect(inviteOutput).toBeVisible();
-    expect(await inviteOutput.inputValue()).not.toBe(oldLink);
+    const restoredLink = await expectInviteControls();
+    expect(restoredLink !== oldLink).toBe(true);
+    const restoredToken = new URLSearchParams(new URL(restoredLink).hash.slice(1)).get("invite");
+    expect(restoredToken !== token).toBe(true);
 
     await test.step("Keep a group together on the waitlist and promote both when seats open", async () => {
       const adminPost = (data: Record<string, unknown>) =>
@@ -351,6 +413,7 @@ test("collection login manages an event, invitation signs up, player management 
         await expectCancelled(page, "占位玩家一");
         await promote.click();
         await expect(registrationRow(page, "候補同行")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "本場報名名單 · 正取 3／3 人 · 候補 1 人", exact: true })).toBeVisible();
         const updated = await readGroup();
         expect(updated.rows.filter((row: { groupId?: string }) => row.groupId === leader.groupId).map((row: { status: string }) => row.status))
           .toEqual(["正取", "正取"]);

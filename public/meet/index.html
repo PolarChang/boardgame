@@ -157,7 +157,7 @@ async function request(action,data={}){
   throw Error('操作已儲存，重新讀取失敗。請更新名單確認。')
  }
 }
-state=result;render();if(result.invite){const out=document.querySelector('#inviteOutput');out.closest("details").open=true;out.hidden=false;document.querySelector("#copyInvite").hidden=false;document.querySelector("#invName").textContent="給 "+result.recipient+" 的專屬連結";const params=new URLSearchParams({invite:result.invite});if(action==='invite'&&data.currentEvent&&state.events.some(event=>event.id===selected&&!event.draft))params.set('event',selected);out.value=location.origin+'/meet/index.html#'+params;out.select();msg.textContent='請複製這個專屬連結，私下交給一位玩家。'}}
+state=result;render();if(result.invite){const out=document.querySelector('#inviteOutput');for(let fold=out.closest("details");fold;fold=fold.parentElement?.closest("details"))fold.open=true;out.hidden=false;document.querySelector("#copyInvite").hidden=false;document.querySelector("#invName").textContent="給 "+result.recipient+" 的專屬連結";const params=new URLSearchParams({invite:result.invite});if(action==='invite'&&data.currentEvent&&state.events.some(event=>event.id===selected&&!event.draft))params.set('event',selected);out.value=location.origin+'/meet/index.html#'+params;out.select();msg.textContent='請複製這個專屬連結，私下交給一位玩家。'}}
 const hidden=(name,v)=>`<input type="hidden" name="${name}" value="${esc(v)}">`;
 const defaultPlan=()=>({name:'A 桌',capacity:4,minutes:120,backups:[]});
 function scheduleField(formId,name,label,value='',type='text',constraints=''){
