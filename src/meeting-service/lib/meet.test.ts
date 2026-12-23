@@ -486,9 +486,15 @@ describe("meeting roles and existing registrations", () => {
       { game: "卡斯卡迪亞", voteCount: 1 },
     ];
 
+    type LineupOptions = Omit<NonNullable<Parameters<typeof recommendTableLineup>[0]>, "games" | "wishes"> & {
+      games: typeof games;
+      wishes: typeof wishes;
+    };
+    const recommendFixtureLineup = recommendTableLineup as (options: LineupOptions) => ReturnType<typeof recommendTableLineup>;
+
     // Scenario A: 4 players, 90 min, 1 newbie, teacher available -> Brass (90+30=120) excluded by time, Duel excluded by players;
     // Wingspan (65+20=85, 3 votes) is primary, Heat (60+20=80, 2 votes) is backup.
-    const withTeacher = recommendTableLineup({ games, wishes, playerCount: 4, availableMinutes: 90, hasNewbie: true, hasTeacher: true });
+    const withTeacher = recommendFixtureLineup({ games, wishes, playerCount: 4, availableMinutes: 90, hasNewbie: true, hasTeacher: true });
     expect(withTeacher.primary?.name).toBe("展翅翱翔");
     expect(withTeacher.primary?.totalMinutes).toBe(85);
     expect(withTeacher.backup?.name).toBe("極速賽車");
@@ -496,7 +502,7 @@ describe("meeting roles and existing registrations", () => {
 
     // Scenario B: 4 players, 90 min, 1 newbie, NO teacher -> Wingspan (2.5) and Brass (3.87) excluded by teaching gate;
     // Heat (2.2, 2 votes) becomes primary, Cascadia (1.85, 1 vote) becomes backup.
-    const withoutTeacher = recommendTableLineup({ games, wishes, playerCount: 4, availableMinutes: 90, hasNewbie: true, hasTeacher: false });
+    const withoutTeacher = recommendFixtureLineup({ games, wishes, playerCount: 4, availableMinutes: 90, hasNewbie: true, hasTeacher: false });
     expect(withoutTeacher.primary?.name).toBe("極速賽車");
     expect(withoutTeacher.backup?.name).toBe("卡斯卡迪亞");
     expect(withoutTeacher.excluded.teaching).toBe(2);

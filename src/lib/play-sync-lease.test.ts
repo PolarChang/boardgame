@@ -22,7 +22,8 @@ const hooks = vi.hoisted(() => ({
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:fs")>();
+  type FsModule = typeof import("node:fs");
+  const actual = await importOriginal<FsModule & { default: FsModule }>();
   const writeFileSync = (...args: Parameters<typeof actual.writeFileSync>) => {
     const hook = hooks.beforeCreate;
     if (hook && typeof args[2] === "object" && args[2]?.flag === "wx") {

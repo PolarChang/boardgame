@@ -324,7 +324,8 @@ it("rejects ambiguous duplicate game names and blocks lossy deletion when a loca
   fireEvent.click(screen.getByRole("button", { name: "同步 照片遊戲 2026-11-18 至 Notion" }));
   expect(await within(screen.getByRole("button", { name: "同步 照片遊戲 2026-11-18 至 Notion" }).closest("li")!).findByRole("alert")).toHaveTextContent("此筆本機紀錄包含終局盤面照片");
 
-  expect(fetchMock.mock.calls.some(([u, i]) => u === "/api/plays" && i?.method === "POST")).toBe(false);
+  const fetchCalls: ReadonlyArray<[url: string, init?: RequestInit]> = fetchMock.mock.calls;
+  expect(fetchCalls.some(([u, i]) => u === "/api/plays" && i?.method === "POST")).toBe(false);
   expect(JSON.parse(localStorage.getItem("boardgame_playlogs")!)).toHaveLength(2);
 });
 

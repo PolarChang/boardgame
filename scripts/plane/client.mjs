@@ -219,7 +219,7 @@ export class PlaneClient {
     return Array.isArray(data) ? data : data?.results ?? [];
   }
 
-  async createWorkItem({ name, descriptionMd = "", stateId = undefined, priority = "medium", projectId = this.projectId }) {
+  async createWorkItem({ name, descriptionMd = "", stateId = /** @type {string | undefined} */ (undefined), priority = "medium", projectId = this.projectId }) {
     const payload = {
       name,
       priority,

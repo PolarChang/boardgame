@@ -10,6 +10,7 @@ import os
 import pathlib
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -27,6 +28,31 @@ def integer(v):
         return n if n > 0 else None
     except (TypeError, ValueError):
         return None
+
+def verified_image(item):
+    """Choose an approved BGG image from the already verified XML item.
+
+    >>> url = 'https://cf.geekdo-images.com/fixture.jpg'
+    >>> verified_image(ET.fromstring(f'<item><thumbnail>{url}</thumbnail><image>{url}?full</image></item>')) == url
+    True
+    >>> verified_image(ET.fromstring(f'<item><thumbnail>http://cf.geekdo-images.com/invalid.jpg</thumbnail><image>{url}</image></item>')) == url
+    True
+    >>> verified_image(ET.fromstring('<item><thumbnail>https://cf.geekdo-images.com.invalid/cover.jpg</thumbnail></item>')) is None
+    True
+    >>> verified_image(ET.fromstring('<item/>')) is None
+    True
+    """
+    for field in ("thumbnail", "image"):
+        value = (item.findtext(field) or "").strip()
+        try:
+            url = urllib.parse.urlsplit(value)
+        except ValueError:
+            continue
+        if (url.scheme == "https" and url.netloc.lower() in ("cf.geekdo-images.com", "cf.geekdo-images.com:443")
+                and url.path not in ("", "/") and "\\" not in value
+                and not any(ord(c) < 32 for c in value)):
+            return value
+    return None
 
 def valid_base(row):
     return row.get("is_expansion", "").strip().lower() in ("0", "false") and integer(row.get("id")) is not None
@@ -90,6 +116,9 @@ def fetch_batch(ids, token):
             continue
         game = {"id": i, "title": title.get("value"), "english": title.get("value"),
                 "tags": {"categories": cats, "mechanics": mechanics}, "baseVerified": True, "sourceType": item.get("type")}
+        image = verified_image(item)
+        if image:
+            game["image"] = image
         for key, field in (("minPlayers", "minplayers"), ("maxPlayers", "maxplayers"), ("playTime", "maxplaytime")):
             v = value(field)
             if v is not None:

@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { confirmImportedDraft, editorialDiff, pages, parseEditorial, searchEditorial, selectReaderDocument } from "./editorial";
 
@@ -196,7 +196,7 @@ PDF頁碼：2
     expect(parsed.issues.every(i => i.id === "LOCAL-P002-R001")).toBe(true);
   });
   it("selectReaderDocument hides raw English NATIVE fragments and no-rule OCR noise blocks", () => {
-    const doc = {
+    const doc: Parameters<typeof selectReaderDocument>[0] = {
       blocks: [
         { kind: "文件", id: "META", fields: { 遊戲: "Ark Nova", 版本: "v2" } },
         { kind: "規則", id: "NATIVE-P001-R001", fields: { 大項: "開始遊戲", 標題: "Setup", 內容: "English", PDF頁碼: "1" } },

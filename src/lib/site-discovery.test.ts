@@ -6,7 +6,7 @@ import type { NotionGame, PlayLog } from "@/lib/types";
 const sampleGames: NotionGame[] = [
   {
     pageId: "abc-123",
-    bggId: "281442",
+    bggId: 281442,
     name: "Trismegistus: The Ultimate Formula",
     chineseName: "煉金大師",
     minPlayers: 1,
@@ -15,8 +15,11 @@ const sampleGames: NotionGame[] = [
     complexity: 4.1,
     rating: 7.7,
     designer: "Federico Pierlorenzi, Daniele Tascini",
-    isExpansion: false,
-    categories: [],
+    type: "Base",
+    image: "",
+    bestPlayers: "",
+    playCount: 0,
+    bggLink: "",
     mechanics: [],
   },
 ];
@@ -26,6 +29,11 @@ const sampleKnowledgeGames: KnowledgeGameSummary[] = [
     id: "bgg-281442",
     name: "Trismegistus",
     chineseName: "煉金大師",
+    publisher: null,
+    designer: [],
+    player_count: { min: 1, max: 4 },
+    play_time: { min: 120, max: 120 },
+    complexity: null,
     status: "published",
   },
 ];

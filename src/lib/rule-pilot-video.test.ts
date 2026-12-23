@@ -39,15 +39,17 @@ describe("rule-pilot-video helpers", () => {
   });
 
   it("defaults to disabled when unconfigured or explicitly disabled", () => {
-    expect(resolvePilotVideoSource({})).toEqual({ kind: "none" });
+    expect(resolvePilotVideoSource({ NODE_ENV: "test" })).toEqual({ kind: "none" });
     expect(
       resolvePilotVideoSource({
+        NODE_ENV: "test",
         RULE_VIDEO_PILOT_ENABLED: "0",
         RULE_VIDEO_PILOT_LOCAL_FILE: "tmp/test.mp4",
       })
     ).toEqual({ kind: "none" });
     expect(
       resolvePilotVideoSource({
+        NODE_ENV: "test",
         RULE_VIDEO_PILOT_DRIVE_FILE_ID: "bad/id",
         RULE_VIDEO_DRIVE_ACCESS_TOKEN: "tok",
       })
@@ -57,12 +59,14 @@ describe("rule-pilot-video helpers", () => {
   it("blocks local test file mode on Vercel deployments", () => {
     expect(
       resolvePilotVideoSource({
+        NODE_ENV: "test",
         VERCEL: "1",
         RULE_VIDEO_PILOT_LOCAL_FILE: "tmp/neutral-test.mp4",
       })
     ).toEqual({ kind: "none" });
 
     const local = resolvePilotVideoSource({
+      NODE_ENV: "test",
       RULE_VIDEO_PILOT_LOCAL_FILE: "tmp/neutral-test.mp4",
     });
     expect(local.kind).toBe("local");
@@ -76,6 +80,7 @@ describe("rule-pilot-video helpers", () => {
     });
 
     const source = resolvePilotVideoSource({
+      NODE_ENV: "test",
       RULE_VIDEO_PILOT_DRIVE_FILE_ID: "1AbCdEfGhIjKlMnOpQrStUvWxYz",
       RULE_VIDEO_DRIVE_CLIENT_EMAIL: "pilot-reader@example.iam.gserviceaccount.com",
       RULE_VIDEO_DRIVE_PRIVATE_KEY: privateKey,
@@ -121,7 +126,7 @@ describe("rule-pilot-video helpers", () => {
     await writeFile(mp4Path, bytes);
 
     try {
-      const env = { RULE_VIDEO_PILOT_LOCAL_FILE: mp4Path } as NodeJS.ProcessEnv;
+      const env: NodeJS.ProcessEnv = { NODE_ENV: "test", RULE_VIDEO_PILOT_LOCAL_FILE: mp4Path };
 
       const fullRes = await streamPilotVideo(new Request("http://localhost/api/video"), { env });
       expect(fullRes.status).toBe(200);
@@ -158,10 +163,11 @@ describe("rule-pilot-video helpers", () => {
   });
 
   it("streams private Drive file with Range forwarding and hides Drive details on failure", async () => {
-    const env = {
+    const env: NodeJS.ProcessEnv = {
+      NODE_ENV: "test",
       RULE_VIDEO_PILOT_DRIVE_FILE_ID: "1AbCdEfGhIjKlMnOpQrStUvWxYz",
       RULE_VIDEO_DRIVE_ACCESS_TOKEN: "ya29.readonly-token",
-    } as NodeJS.ProcessEnv;
+    };
 
     const mockFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
       new Response("chunk-data", {

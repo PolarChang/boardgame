@@ -51,10 +51,10 @@ it("reads source pages and coverage while preserving the selected rule and retur
     {kind:"FAQ",id:"F1",fields:{問題:"如何支付？",答案:"支付資源",引用:"R1"}},
     {kind:"涵蓋",id:"C1",fields:{章節:"封底",來源:"S1",PDF頁碼:"3",狀態:"不適用",說明:"出版資訊"}},
   ]}} />);
-  expect(screen.getByLabelText("PDF 實際頁次")).toHaveValue("2");
+  expect(screen.getByLabelText("原書頁次")).toHaveValue("2");
   expect(screen.getByRole("status")).toHaveTextContent("找到 2 筆");
   expect(screen.getByRole("link", {name:"校對此條"}).getAttribute("href")).toContain("view%3Dpages");
-  fireEvent.change(screen.getByLabelText("PDF 實際頁次"), {target:{value:"3"}});
+  fireEvent.change(screen.getByLabelText("原書頁次"), {target:{value:"3"}});
   expect(screen.getByText(/封底 · 不適用：出版資訊/)).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("找到 0 筆");
   expect(screen.getByRole("heading", {name:"跨頁規則"})).toBeInTheDocument();

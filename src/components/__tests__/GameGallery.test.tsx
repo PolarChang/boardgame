@@ -99,7 +99,8 @@ describe('GameGallery', () => {
 
     const spotlight = screen.getByRole('region', { name: '精選桌遊' });
     const search = screen.getByPlaceholderText('搜尋桌遊名稱（中文/英文）...');
-    expect(Boolean(spotlight.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    // BOARD-36 F04 places search before the spotlight in document order.
+    expect(Boolean(spotlight.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_PRECEDING)).toBe(true);
 
     // Default first slide (重策燒腦) renders multiple game links
     expect(within(spotlight).getAllByRole('link').length).toBeGreaterThanOrEqual(2);

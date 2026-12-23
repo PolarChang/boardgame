@@ -54,9 +54,9 @@ await writeFile(join(snapshot, "src/lib/verification-data.ts"), `export async fu
 // Analyzer coverage uses the tracked public catalogue snapshot, not a live collection.
 const analyzerPage = join(snapshot, "src/app/analyzer/page.tsx");
 const analyzerSource = await readFile(analyzerPage, "utf8");
-const analyzerImport = 'import { getCollectionGames } from "@/lib/collection-games";';
-if (!analyzerSource.includes(analyzerImport)) throw new Error("Analyzer collection adapter changed");
-await writeFile(analyzerPage, analyzerSource.replace(analyzerImport, "async function getCollectionGames(): Promise<import('@/lib/types').NotionGame[]> { return []; }"));
+const analyzerImport = /^[\t ]*import\s*\{\s*getCollectionGames\s*,?\s*\}\s*from\s*(['"])@\/lib\/collection-games\1[\t ]*;?[\t ]*\r?$/gm;
+if (analyzerSource.match(analyzerImport)?.length !== 1 || analyzerSource.match(/(['"])@\/lib\/collection-games\1/g)?.length !== 1) throw new Error("Analyzer collection adapter changed");
+await writeFile(analyzerPage, analyzerSource.replace(analyzerImport, "async function getCollectionGames(): Promise<import('@/lib/types').NotionGame[]> { throw new Error('Fixture collection provider unavailable'); }"));
 // Avoid font downloads; retain the real layout, navigation and CSS. Not a typography test.
 let layout = await readFile(join(snapshot, "src/app/layout.tsx"), "utf8");
 layout = layout.replace(/^import .* from "next\/font\/google";\r?\n/m, "");
@@ -120,7 +120,7 @@ try {
 const metadata = { port, head: execFileSync("git", ["rev-parse", "HEAD"], {cwd:root, encoding:"utf8"}).trim(),
   scope: "browser E2E with fixture adapters; not real backend integration", snapshot, fault, sourceHashes: hashes,
   fixtureHash: createHash("sha256").update(JSON.stringify({games, release:published,sourceHtml,qaPublished,qaQuestion,qaAnswer,qaSourceHtml})).digest("hex"),
-  adapters: ["Home data import", "Google fonts disabled", "API handlers replaced", "synthetic HTML original"] };
+  adapters: ["Home data import", "Analyzer collection provider unavailable", "Google fonts disabled", "API handlers replaced", "synthetic HTML original"] };
 await writeFile(join(root, "tmp/verification/version.json"), JSON.stringify(metadata, null, 2));
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(PATH|SYSTEMROOT|WINDIR|TEMP|TMP|COMSPEC|PATHEXT|USERPROFILE|APPDATA|LOCALAPPDATA)$/i.test(key)));
 const child = spawn(process.execPath, [join(root,"node_modules/next/dist/bin/next"), "dev", snapshot, "--hostname", "127.0.0.1", "--port", String(port)], { cwd: snapshot, env: {...env, NEXT_TELEMETRY_DISABLED:"1"}, stdio:"inherit", windowsHide:true });

@@ -110,7 +110,7 @@ describe('deterministic discovery', () => {
 
   it('excludes owned, expansion, duplicates, unverified and incomplete entries', () => {
     const owned = [game(940001)];
-    const pool = [owned[0], game(280885), game(940002), game(940002),
+    const pool: ProfileGame[] = [owned[0], game(280885), game(940002), game(940002),
       { ...game(940003), baseVerified: false }, { ...game(940004), baseVerified: undefined },
       { ...game(940005), tags: null }, game(940006, []), game(940007, ['Alpha'], []), { ...game(940008), sourceType: 'boardgameexpansion' }, { ...game(940009), sourceType: undefined }];
     const result = rankRecommendations(owned, pool, {}, []);

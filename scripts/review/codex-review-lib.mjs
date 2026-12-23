@@ -8,7 +8,7 @@
 export function buildCodexReviewPrompt({
   stage = "verify",
   taskTitle = "",
-  changedFiles = [],
+  changedFiles = /** @type {string[]} */ ([]),
   testPlanMd = "",
   ciSummaryMd = "",
   extraContext = "",
